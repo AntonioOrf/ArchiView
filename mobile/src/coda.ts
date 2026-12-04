@@ -7,8 +7,10 @@ import { elencaLotti, fileDellaPagina, manifest, segnaInviato, type Bozza } from
 import { DOPO_INVIO_PREDEFINITO, type DopoInvio } from './pagine';
 import { leggiJson, scriviJson } from './fileJson';
 import type { Lingua } from './lingua';
+import type { Tema } from './theme';
+import type { Modo } from './scanner/lavora';
 
-export type Impostazioni = { dopoInvio: DopoInvio; archivio?: { nome: string; nuovo: boolean }; aperte?: Record<string, string[]>; account?: string; documenti?: boolean; copiaDocumenti?: boolean; viste?: Record<string, string[]>; lingua?: Lingua };
+export type Impostazioni = { dopoInvio: DopoInvio; archivio?: { nome: string; nuovo: boolean }; aperte?: Record<string, string[]>; account?: string; documenti?: boolean; copiaDocumenti?: boolean; viste?: Record<string, string[]>; lingua?: Lingua; tema?: Tema; modoScatto?: Modo; aiutaScanner?: boolean; idAnonimo?: string };
 
 const IMPOSTAZIONI_PREDEFINITE: Impostazioni = { dopoInvio: DOPO_INVIO_PREDEFINITO };
 

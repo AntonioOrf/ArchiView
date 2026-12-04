@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Linking, Platform } from 'react-native';
+import { Alert, AppState, BackHandler, Linking, Platform } from 'react-native';
 import { attesa as avvisoInCorso, Avvisi, avviso, notizia } from './src/ui/Avviso';
 import { useIncomingShare } from 'expo-sharing';
-import { nuovoDocumento } from './src/documenti';
+import { impostaFiltro, nuovoDocumento } from './src/documenti';
+import type { Filtro } from './src/filtri';
 import { nomeAutomatico, spostata } from './src/elencoDocumenti';
 import { StatusBar } from 'expo-status-bar';
+import { BarraStato } from './src/ui/BarraStato';
+import { setTema } from './src/theme';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useNetworkState, NetworkStateType } from 'expo-network';
@@ -12,11 +15,12 @@ import * as Crypto from 'expo-crypto';
 import { launchDocumentScannerAsync, ResultFormatOptions, ScannerModeOptions } from '@infinitered/react-native-mlkit-document-scanner';
 import { CloudUpload, FilePlus, LogIn, Plus, ScanLine, SlidersHorizontal } from 'lucide-react-native';
 import { accedi, esci, utenteSilenzioso, type Utente } from './src/accesso';
+import { conAiuto } from './src/aiutoScanner';
 import { chiediFotocamera, prontoAScansionare } from './src/consenso';
 import { azzeraCartelle, type Avanzamento } from './src/drive';
 import { Dividi } from './src/Dividi';
 import { messaggioErrore } from './src/errori';
-import { aggiungiPagina, chiudiAperti, controllaSfocate, dividiPagina, elencaLotti, eliminaLotto, leggiLotti, recuperaLotto, etichettaPagina, notaPagina, nuovoLotto, pulisciInviati, rimuoviPagina, riordinaLotti, ritagliaPagina, ruotaPagina, salvaBozza, sostituisciPagina, uriAnteprima, type Bozza } from './src/lotti';
+import { aggiungiPagina, chiudiAperti, controllaSfocate, dividiPagina, elencaLotti, eliminaLotto, leggiLotti, recuperaLotto, etichettaPagina, notaPagina, nuovoLotto, originaleDi, pulisciInviati, rimuoviPagina, riordinaLotti, ritagliaPagina, ruotaPagina, salvaBozza, sostituisciPagina, uriAnteprima, type Bozza } from './src/lotti';
 import { aggiornaArchivi, aggiornaElenco, archiviLocali, benvenutoFatto, controllaArrivi, elencoLocale, leggiImpostazioni, leggiInvii, lottoInInvio, reteAdatta, salvaImpostazioni, salvaSchedeNuove, schedeNuove, segnaBenvenuto, svuotaCoda, type EventoCoda, type Impostazioni as ImpostazioniApp } from './src/coda';
 import { alternaCartella, chiaveDestinazione, destinazioneDi, perArchivio, percorsoLeggibile, type SchedaScelta } from './src/scelta';
 import { prossimaEtichetta } from './src/etichette';
@@ -31,6 +35,11 @@ import { Fotocamera } from './src/schermate/Fotocamera';
 import { Archivio, type RigaInvio, type SchedaInAttesa } from './src/schermate/Archivio';
 import { Benvenuto } from './src/schermate/Benvenuto';
 import { Impostazioni } from './src/schermate/Impostazioni';
+import { ProvaBordi } from './src/schermate/ProvaBordi';
+import { Scanner } from './src/schermate/Scanner';
+import { filiDi, type PaginaScattata } from './src/scanner/lavora';
+import type { Angoli } from './src/scanner/bordi';
+import { VerificaFoto } from './src/schermate/VerificaFoto';
 import { Nuovo } from './src/schermate/Nuovo';
 import { Ritaglia } from './src/schermate/Ritaglia';
 import { ScegliCartella } from './src/schermate/ScegliCartella';
@@ -56,6 +65,14 @@ function sceltaDelLotto(b: Pick<Bozza, 'id' | 'titolo' | 'nota' | 'destinazione'
   return { tipo: 'nuova', id: d.schedaId || b.id, segnatura: d.campi.segnatura || b.titolo || '', nota: b.nota, cartella: d.cartella };
 }
 
+type ExtraPagina = (i: number) => { larghezza?: number; altezza?: number; originale?: string; angoli?: Angoli; filtro?: Filtro | null };
+
+function cancellaScattate(pagine: PaginaScattata[]) {
+  for (const u of pagine.flatMap(filiDi)) {
+    try { const f = new File(u); if (f.exists) f.delete(); } catch (e) { console.warn('[app] foto temporanea non eliminata', u, e); }
+  }
+}
+
 const ORDINE_RIGA = ['caricamento', 'telefono', 'drive', 'arrivato'];
 
 const chiaveScelta = (s: SchedaScelta) => (s.tipo === 'smistare' ? '' : s.id);
@@ -72,6 +89,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
   const [impostazioni, setImpostazioni] = useState<ImpostazioniApp>(() => {
     const i = leggiImpostazioni();
     impostaLingua(i.lingua);
+    setTema(i.tema);
     return i;
   });
   const archivio = impostazioni.archivio;
@@ -80,7 +98,8 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
   const [elenco, setElenco] = useState(() => elencoLocale(archivio?.nome));
   const [nuove, setNuove] = useState(schedeNuove);
   const [scheda, setScheda] = useState<SchedaScelta | null>(null);
-  const [vista, setVista] = useState<'archivio' | 'impostazioni'>(riapriImpostazioni ? 'impostazioni' : 'archivio');
+  const [scannerScheda, setScannerScheda] = useState<{ s: SchedaScelta; precedenti: Pagina[] } | null>(null);
+  const [vista, setVista] = useState<'archivio' | 'impostazioni' | 'provaBordi' | 'scanner' | 'verificaFoto'>(riapriImpostazioni ? 'impostazioni' : 'archivio');
   const [benvenuto, setBenvenuto] = useState(() => !benvenutoFatto());
   const documenti = !!impostazioni.documenti;
   const [foglioNuovo, setFoglioNuovo] = useState(false);
@@ -102,7 +121,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
   const [abbinamento, setAbbinamento] = useState<{ a: Abbinamento; archivio: string } | null>(null);
   const rete = useNetworkState();
 
-  const cambiaImpostazioni = (i: ImpostazioniApp) => { salvaImpostazioni(i); impostaLingua(i.lingua); setImpostazioni(i); };
+  const cambiaImpostazioni = (i: ImpostazioniApp) => { salvaImpostazioni(i); impostaLingua(i.lingua); setTema(i.tema); setImpostazioni(i); };
 
   const wifi = reteAdatta(rete, true);
   const [elencoChiesto, setElencoChiesto] = useState<string>();
@@ -408,12 +427,14 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
       if (appenaCreata && s.tipo === 'nuova') togliSchedaNuova(s.id);
       return;
     }
+    const apertura = Date.now();
     const r = await launchDocumentScannerAsync({
       pageLimit: 100,
       galleryImportAllowed: false,
       scannerMode: ScannerModeOptions.BASE,
       resultFormats: ResultFormatOptions.JPEG
     });
+    if (__DEV__ && r.pages?.length) console.log(`[scansione] ML Kit: ${r.pages.length} pagine in ${Date.now() - apertura} ms, ${Math.round((Date.now() - apertura) / r.pages.length)} ms/pagina`);
     if (r.canceled || !r.pages?.length) {
       if (appenaCreata && s.tipo === 'nuova') togliSchedaNuova(s.id);
       return;
@@ -421,7 +442,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     await salvaPagine(s, r.pages, 'documento', precedenti);
   });
 
-  const salvaPagine = async (s: SchedaScelta, uris: string[], modalita: Modalita, precedenti: Pagina[]) => {
+  const salvaPagine = async (s: SchedaScelta, uris: string[], modalita: Modalita, precedenti: Pagina[], extra?: ExtraPagina) => {
     if (!archivio) return;
     let b = nuovoLotto(destinazioneDi(s), {
       archivio: archivio.nome,
@@ -430,13 +451,28 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
       nota: s.tipo === 'nuova' ? s.nota : s.tipo === 'smistare' ? notaSmistare.trim() || undefined : undefined
     });
     if (s.tipo === 'smistare') { setTitoloSmistare(''); setNotaSmistare(''); }
-    b = await riempiLotto(b, uris, modalita, x => (modalita === 'grezza' ? undefined : etichettaNuova([...precedenti, ...x.pagine])), true);
+    b = await riempiLotto(b, uris, modalita, x => (modalita === 'grezza' ? undefined : etichettaNuova([...precedenti, ...x.pagine])), true, extra);
     misuraSfocate(b, b.pagine.map(p => p.file));
     if (b.pagine.length && s.tipo === 'esistente' && elenco?.schede.some(x => x.id === s.id && x.daVedere)) {
       const ora = leggiImpostazioni();
       const gia = ora.viste?.[archivio.nome] || [];
       if (!gia.includes(s.id)) cambiaImpostazioni({ ...ora, viste: { ...ora.viste, [archivio.nome]: [...gia, s.id] } });
     }
+  };
+
+  const fineScannerProprio = (s: SchedaScelta, precedenti: Pagina[], pagine: PaginaScattata[]) => {
+    setScannerScheda(null);
+    if (!pagine.length) return;
+    esegui(t('Scansione'), async () => {
+      try {
+        await salvaPagine(s, pagine.map(p => p.filtrata ?? p.pagina), 'documento', precedenti, i => {
+          const p = pagine[i];
+          return { larghezza: p.larghezza, altezza: p.altezza, ...(p.originale !== p.pagina ? { originale: p.originale, angoli: p.angoli ?? undefined, filtro: p.filtrata ? p.filtro : null } : {}) };
+        });
+      } finally {
+        cancellaScattate(pagine);
+      }
+    });
   };
 
   const fineFotoLibera = (s: SchedaScelta, uris: string[], precedenti: Pagina[]) => {
@@ -455,10 +491,10 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     await riempiLotto(nuovoLotto({ tipo: 'nessuna' }, { archivio: archivio.nome, archivioNuovo: archivio.nuovo || undefined, titolo }), uris, 'documento');
   };
 
-  const riempiLotto = async (b: Bozza, uris: string[], modalita: Modalita, etichetta?: (b: Bozza) => string | undefined, sposta = false) => {
+  const riempiLotto = async (b: Bozza, uris: string[], modalita: Modalita, etichetta?: (b: Bozza) => string | undefined, sposta = false, extra?: ExtraPagina) => {
     const inizio = Date.now();
     try {
-      for (const uri of uris) b = await aggiungiPagina(b, uri, modalita, { etichetta: etichetta?.(b), sposta });
+      for (const [i, uri] of uris.entries()) b = await aggiungiPagina(b, uri, modalita, { etichetta: etichetta?.(b), sposta, ...extra?.(i) });
     } finally {
       if (b.pagine.length) aggiorna(salvaBozza({ ...b, stato: 'in_coda' }));
       else scarta(b);
@@ -542,9 +578,10 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
           dopoInvio={impostazioni.dopoInvio}
           email={utente?.email}
           onAccedi={accedere}
-          onFine={dopoInvio => {
+          aiutaScanner={!!impostazioni.aiutaScanner}
+          onFine={(dopoInvio, aiuta) => {
             try {
-              cambiaImpostazioni({ ...impostazioni, dopoInvio });
+              cambiaImpostazioni(conAiuto({ ...impostazioni, dopoInvio }, aiuta));
               segnaBenvenuto();
             } catch (e: any) {
               avviso(t('Errore'), t('Scelte del benvenuto non salvate: {motivo}', { motivo: e?.message || String(e) }));
@@ -552,7 +589,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
             setBenvenuto(false);
           }}
         />
-        <StatusBar style="auto" />
+        <BarraStato />
       </Schermo>
     );
   }
@@ -583,21 +620,90 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     const b = lotti.find(l => l.id === daRitagliare.lotto);
     const pg = b?.pagine.find(p => p.file === daRitagliare.file);
     if (b && pg) {
+      const orig = originaleDi(b, pg.file);
       return (
         <Schermo>
           <Ritaglia
             titolo={pg.etichetta ? t('Ritaglia {etichetta}', { etichetta: pg.etichetta }) : t('Ritaglia la pagina')}
-            uri={uriAnteprima(b, pg)}
+            uri={orig ? orig.uri : uriAnteprima(b, pg)}
+            iniziali={orig?.angoli}
             onAnnulla={() => setDaRitagliare(null)}
             onRitaglia={async r => {
               await modifica(b, () => ritagliaPagina(b, pg.file, r));
               setDaRitagliare(null);
             }}
           />
-          <StatusBar style="auto" />
+          <BarraStato />
         </Schermo>
       );
     }
+  }
+
+  if (__DEV__ && vista === 'provaBordi') {
+    return (
+      <Schermo>
+        <ProvaBordi onIndietro={() => setVista('impostazioni')} />
+        <BarraStato />
+      </Schermo>
+    );
+  }
+
+  if (__DEV__ && vista === 'verificaFoto') {
+    return (
+      <Schermo>
+        <VerificaFoto onIndietro={() => setVista('impostazioni')} />
+        <BarraStato />
+      </Schermo>
+    );
+  }
+
+  if (__DEV__ && scannerScheda) {
+    return (
+      <Schermo>
+        <Scanner
+          titolo={scannerScheda.s.tipo === 'smistare' ? t('Senza scheda') : scannerScheda.s.segnatura || scannerScheda.s.id}
+          modo={impostazioni.modoScatto}
+          onModo={modoScatto => cambiaImpostazioni({ ...leggiImpostazioni(), modoScatto })}
+          onFine={pagine => fineScannerProprio(scannerScheda.s, scannerScheda.precedenti, pagine)}
+          onChiudi={() => setScannerScheda(null)}
+        />
+        <StatusBar style="light" />
+      </Schermo>
+    );
+  }
+
+  if (__DEV__ && vista === 'scanner') {
+    return (
+      <Schermo>
+        <Scanner
+          titolo="Prova scanner"
+          modo={impostazioni.modoScatto}
+          onModo={modoScatto => cambiaImpostazioni({ ...leggiImpostazioni(), modoScatto })}
+          onFine={pagine => {
+            setVista('archivio');
+            if (archivio && !documenti) {
+              const s: SchedaScelta = { tipo: 'smistare' };
+              apriScheda(s);
+              fineScannerProprio(s, delArchivio.filter(l => l.destinazione.tipo === 'nessuna').flatMap(l => l.pagine), pagine);
+              return;
+            }
+            if (!pagine.length) return;
+            esegui(t('Scansione'), async () => {
+              try {
+                let d = await nuovoDocumento(nomeAutomatico(new Date()), '', pagine.map(p => p.pagina), true);
+                // ponytail: il filtro si ricalcola qui anche se la pagina è già filtrata (doppio calcolo), per tenerlo reversibile dal visore.
+                for (const [i, p] of pagine.entries()) if (d && p.filtro && d.pagine[i]) d = await impostaFiltro(d, d.pagine[i].file, p.filtro);
+                if (d) setArrivi(n => n + 1);
+              } finally {
+                cancellaScattate(pagine);
+              }
+            });
+          }}
+          onChiudi={() => setVista('impostazioni')}
+        />
+        <StatusBar style="light" />
+      </Schermo>
+    );
   }
 
   if (vista === 'impostazioni' && !scheda) {
@@ -623,17 +729,25 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
           copiaDocumenti={!!impostazioni.copiaDocumenti}
           ultimaCopia={statoCopia().ultima}
           onCopiaDocumenti={v => cambiaImpostazioni({ ...impostazioni, copiaDocumenti: v })}
+          aiutaScanner={!!impostazioni.aiutaScanner}
+          idAnonimo={impostazioni.idAnonimo}
+          onAiutaScanner={v => cambiaImpostazioni(conAiuto(impostazioni, v))}
           onRipristina={() => esegui(t('Ripristino dei Documenti'), async () => {
             const n = await ripristinaDocumenti();
             avviso(t('Ripristino'), n === 1 ? t('Un documento ripristinato da Drive.') : n ? t('{n} documenti ripristinati da Drive.', { n }) : t('Su Drive non c\'è nessun documento che manchi qui.'));
           })}
+          tema={impostazioni.tema || 'chiaro'}
+          onTema={tema => cambiaImpostazioni({ ...impostazioni, tema })}
           lingua={impostazioni.lingua || 'auto'}
           onLingua={l => { cambiaImpostazioni({ ...impostazioni, lingua: l === 'auto' ? undefined : l }); onLingua(); }}
           onIndietro={() => setVista('archivio')}
+          onProvaBordi={() => setVista('provaBordi')}
+          onScanner={() => setVista('scanner')}
+          onVerificaFoto={() => setVista('verificaFoto')}
           nuova={nuova}
           onAggiorna={installaNuova}
         />
-        <StatusBar style="auto" />
+        <BarraStato />
       </Schermo>
     );
   }
@@ -658,7 +772,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
           onDocumenti={apriDocumenti}
           testa={utente ? null : <Pulsante variante="primario" icona={LogIn} titolo={t('Accedi con Google')} onPress={accedere} style={{ marginHorizontal: 16 }} />}
         />
-        <StatusBar style="auto" />
+        <BarraStato />
       </Schermo>
     );
   }
@@ -692,7 +806,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
         <Schermo>
           <ScegliCartella titolo={t('Cartella di «{nome}»', { nome: titoloScheda })} sotto={archivio.nome} cartelle={cartelleArchivio} attuale={scheda.cartella || ''}
             onScegli={v => { setSceltaCartella(false); aggiornaSchedaNuova(scheda, { cartella: v }); }} onIndietro={() => setSceltaCartella(false)} />
-          <StatusBar style="auto" />
+          <BarraStato />
         </Schermo>
       );
     }
@@ -766,7 +880,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
             onDividi={su((b, p) => setDaDividere({ lotto: b.id, file: p.file }))}
             onElimina={su((b, p) => elimina(b, p, sorgenti.length === 1))}
           />
-          <StatusBar style="auto" />
+          <BarraStato />
         </Schermo>
       );
     }
@@ -807,12 +921,13 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
           centro={{ etichetta: scheda.tipo === 'smistare' ? t('Scansiona pagine senza scheda') : t('Scansiona pagine di {nome}', { nome: scheda.segnatura }), icona: ScanLine, onPress: () => scansiona(scheda, precedenti), disabilitata: !!occupato }}
           destra={vaiImpostazioni}
         />
-        <StatusBar style="auto" />
+        <BarraStato />
       </Schermo>
     );
   }
 
   const gruppi = new Map<string, SchedaInAttesa>();
+  const recente = new Map<string, string>();
   for (const l of delArchivio) {
     if (l.stato === 'inviato') continue;
     const s = sceltaDelLotto(l);
@@ -820,6 +935,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     const g = gruppi.get(k) ?? { scelta: s, pagine: 0 };
     gruppi.set(k, g);
     g.pagine += l.pagine.length;
+    if (l.pagine.length && (!g.miniatura || l.creatoIl > (recente.get(k) ?? ''))) { g.miniatura = uriAnteprima(l, l.pagine[0]); recente.set(k, l.creatoIl); }
   }
   const righeInvio: RigaInvio[] = [
     ...delArchivio.filter(l => l.stato !== 'inviato').map(l => ({
@@ -872,7 +988,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
         onChiudi={() => setFoglioNuovo(false)}
         onNuova={(segnatura, nota, cartella) => { const s = nuovaScheda(segnatura, nota, cartella); if (s) scansiona(s, [], true); }}
       />
-      <StatusBar style="auto" />
+      <BarraStato />
     </Schermo>
   );
 }

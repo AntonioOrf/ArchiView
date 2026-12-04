@@ -1,5 +1,5 @@
 appId: com.antonioorf.archiview.scanner
-name: Benvenuto - informativa, dopo l'invio, riepilogo e Impostazioni
+name: Benvenuto - informativa, dopo l'invio, aiuto allo scanner, riepilogo e Impostazioni
 ---
 - launchApp
 - extendedWaitUntil:
@@ -20,9 +20,16 @@ name: Benvenuto - informativa, dopo l'invio, riepilogo e Impostazioni
 - tapOn: Avanti
 - assertVisible: Collega il tuo Drive
 - tapOn: Più tardi
+- assertVisible: Aiuta a migliorare lo scanner
+- back
+- assertVisible: Collega il tuo Drive
+- tapOn: Più tardi
+- tapOn: No, grazie
 - assertVisible: Tutto pronto
 - assertVisible: Conserva 8 giorni
 - assertVisible: Non collegato
+- assertVisible: Aiuta lo scanner
+- assertVisible: "No"
 - tapOn: Vai all'app
 - tapOn: Documenti
 - tapOn: Impostazioni
@@ -32,6 +39,9 @@ name: Benvenuto - informativa, dopo l'invio, riepilogo e Impostazioni
 - scrollUntilVisible:
     element: Gestisci nelle impostazioni di Android
 - assertVisible: Fotocamera consentita
+- assertVisible:
+    text: Aiuta a migliorare lo scanner
+    checked: false
 - stopApp
 - launchApp
 - extendedWaitUntil:

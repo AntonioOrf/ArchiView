@@ -1,6 +1,6 @@
 # ArchiScanner — informativa sulla privacy
 
-Ultimo aggiornamento: 13 ottobre 2026. In inglese: [PRIVACY_POLICY.en.md](PRIVACY_POLICY.en.md).
+Ultimo aggiornamento: 4 dicembre 2026. In inglese: [PRIVACY_POLICY.en.md](PRIVACY_POLICY.en.md).
 
 ArchiScanner è l'app Android companion di ArchiView: fotografa documenti d'archivio e li
 consegna all'ArchiView desktop dello stesso utente. Ha anche una sezione **Documenti**, uno
@@ -39,10 +39,33 @@ scanner generico che resta sul telefono.
   Impostazioni. La copia va nel **tuo** Drive, in `ArchiView/Documenti telefono/`, solo col Wi-Fi,
   con lo stesso scope `drive.file`; serve a ripristinarli su un altro telefono.
 
-Nessun server dello sviluppatore riceve dati. Nessuna pubblicità, nessuna statistica d'uso,
-nessuna condivisione con terzi oltre a Google come fornitore del tuo Drive.
+Nessuna pubblicità, nessuna condivisione con terzi oltre a Google come fornitore del tuo Drive e
+a Cloudflare per i dati descritti in «Aiuta a migliorare lo scanner». Se non accendi quell'opzione,
+nessun server dello sviluppatore riceve dati.
 
 I dati dell'app sono esclusi dal backup di Android su Google Drive.
+
+## Aiuta a migliorare lo scanner (facoltativo)
+
+Di default è spento. Si accende nella prima schermata dell'app o in Impostazioni → Privacy, e si
+spegne da lì in qualsiasi momento: da quel momento non parte più nulla.
+
+Quando è acceso, per ogni pagina scansionata partono solo numeri: gli angoli del foglio proposti
+dall'app e quelli dopo la tua correzione; proporzioni del foglio, luminosità media della foto,
+distanza del foglio dai bordi della foto, se è una pagina doppia; se lo scatto automatico è partito
+e dopo quanto tempo, se la pagina è stata segnata come sfocata o rifatta; inoltre modello del
+telefono, versione di Android e versione dell'app. **Nessuna immagine**, nessun testo, titolo,
+segnatura o nome di archivio, nessun dato dell'account Google.
+
+I dati sono legati a un codice casuale generato all'installazione, che non identifica né te né il
+telefono e che trovi in Impostazioni → Privacy. Partono a gruppi, verso il server di ArchiView su
+Cloudflare (Cloudflare, Inc., che li tratta per conto dello sviluppatore e può conservarli anche
+fuori dall'Unione europea, con le garanzie previste dal GDPR). Servono solo a migliorare lo
+scanner, non vengono venduti né ceduti, e si cancellano dopo 24 mesi.
+
+La base giuridica è il tuo consenso, che puoi revocare spegnendo l'opzione. Per far cancellare i
+dati già inviati, scrivi ad archiview2026@gmail.com indicando il codice casuale: li cancelliamo
+tutti.
 
 ## Permessi
 
@@ -65,10 +88,12 @@ I dati dell'app sono esclusi dal backup di Android su Google Drive.
 ## Cancellazione
 
 Esci dall'account nell'app e disinstallala: sul telefono non resta nulla, Documenti compresi.
+I dati di «Aiuta a migliorare lo scanner» già inviati si cancellano come spiegato in quella
+sezione.
 I lotti già inviati sono nel tuo Drive o sul tuo computer e si cancellano da lì; la copia dei
 Documenti, se l'hai accesa, sta in `ArchiView/Documenti telefono/` del tuo Drive. L'accesso
 dell'app al Drive si revoca da <https://myaccount.google.com/permissions>.
 
 ## Contatti
 
-Per domande: le issue del repository di ArchiView su GitHub.
+Per domande: archiview2026@gmail.com o le issue del repository di ArchiView su GitHub.
