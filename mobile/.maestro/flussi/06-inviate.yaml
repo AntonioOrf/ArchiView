@@ -16,7 +16,7 @@ name: Pagine inviate tenute sul telefono
 - tapOn: Rimuovi dal telefono
 - assertVisible: Rimuovere dal telefono?
 - tapOn: "(?i)annulla"
-- tapOn: Chiudi
+- tapOn: Indietro
 - tapOn: Rimuovi tutte
 - assertVisible: Rimuovere le pagine inviate?
 - tapOn: "(?i)rimuovi tutte"

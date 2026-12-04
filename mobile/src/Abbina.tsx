@@ -1,11 +1,11 @@
 import { useCallback, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Camera as IconaCamera, QrCode } from 'lucide-react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Camera as IconaCamera } from 'lucide-react-native';
 import { Camera, useCameraDevice, useCameraPermission } from 'react-native-vision-camera';
 import { useBarcodeScannerOutput, type Barcode } from 'react-native-vision-camera-barcode-scanner';
 import { t } from './lingua';
 import { colori } from './theme/colori';
-import { spazio, useColori } from './theme';
+import { raggio, spazio, useColori } from './theme';
 import { Intestazione } from './ui/Intestazione';
 import { Pulsante } from './ui/Pulsante';
 import { Testo } from './ui/Testo';
@@ -17,6 +17,13 @@ type Props = {
 };
 
 const scuro = colori.scuro;
+
+const angolo = (v: 'top' | 'bottom', h: 'left' | 'right') => ({
+  position: 'absolute', [v]: 0, [h]: 0, width: 44, height: 44,
+  [h === 'left' ? 'borderLeftWidth' : 'borderRightWidth']: 4, [v === 'top' ? 'borderTopWidth' : 'borderBottomWidth']: 4,
+  borderColor: scuro.info,
+  [(v === 'top' ? 'borderTop' : 'borderBottom') + (h === 'left' ? 'LeftRadius' : 'RightRadius')]: 14
+}) as const;
 
 export function Abbina({ onAbbinato, onAnnulla }: Props) {
   const c = useColori();
@@ -64,11 +71,31 @@ export function Abbina({ onAbbinato, onAnnulla }: Props) {
   }
   return (
     <View style={{ flex: 1, backgroundColor: scuro.bgBase }}>
-      <Camera style={StyleSheet.absoluteFill} device={device} isActive outputs={[qr]} />
-      <View accessibilityLiveRegion="polite" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: spazio.md, paddingBottom: spazio.xl, flexDirection: 'row', alignItems: 'center', gap: spazio.md, backgroundColor: 'rgba(0,0,0,0.65)' }}>
-        <QrCode size={24} color={scuro.textMain} />
-        <Testo style={{ flex: 1, color: scuro.textMain }}>{stato}</Testo>
-        <Pulsante variante="secondario" titolo={t('Annulla')} onPress={onAnnulla} />
+      <View style={{ paddingHorizontal: 20, paddingTop: 28, paddingBottom: spazio.md, gap: spazio.xs }}>
+        <Testo variante="aiuto" style={{ fontSize: 12, color: scuro.textMuted }}>{t('Wi-Fi diretto')}</Testo>
+        <Testo variante="titolo" accessibilityRole="header" style={{ fontSize: 24, color: scuro.textMain }}>{t('Abbina col computer')}</Testo>
+      </View>
+      <View style={{ flex: 1, marginHorizontal: spazio.md, borderRadius: 20, overflow: 'hidden' }}>
+        <Camera style={StyleSheet.absoluteFill} device={device} isActive outputs={[qr]} />
+        <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+          <View style={{ width: 240, height: 240 }}>
+            <View style={angolo('top', 'left')} />
+            <View style={angolo('top', 'right')} />
+            <View style={angolo('bottom', 'left')} />
+            <View style={angolo('bottom', 'right')} />
+          </View>
+        </View>
+        <View accessibilityLiveRegion="polite" style={{ position: 'absolute', left: spazio.md, right: spazio.md, bottom: 20, alignSelf: 'center', alignItems: 'center' }}>
+          <View style={{ paddingVertical: spazio.sm, paddingHorizontal: 14, borderRadius: raggio.tondo, backgroundColor: 'rgba(15, 16, 18, 0.85)' }}>
+            <Testo style={{ fontSize: 14, color: scuro.textMain, textAlign: 'center' }}>{stato}</Testo>
+          </View>
+        </View>
+      </View>
+      <View style={{ padding: spazio.md, paddingBottom: 28 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Annulla')} onPress={onAnnulla}
+          style={({ pressed }) => ({ minHeight: 54, alignItems: 'center', justifyContent: 'center', borderRadius: 14, borderWidth: 1, borderColor: scuro.border, backgroundColor: pressed ? scuro.bgHover : 'transparent' })}>
+          <Testo style={{ color: scuro.textMain }}>{t('Annulla')}</Testo>
+        </Pressable>
       </View>
     </View>
   );

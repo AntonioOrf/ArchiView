@@ -126,3 +126,11 @@ export function perArchivio(nome: string, norma: (n: string) => string) {
 export function chiaveDestinazione(d: Destinazione): string {
   return d.tipo === 'nessuna' ? '' : d.schedaId || '';
 }
+
+export type StatoScheda = 'inviare' | 'arrivato' | 'drive' | 'caricamento' | 'daVedere' | null;
+
+export function statoScheda(pagine: number, invio: string | undefined, daVedere: boolean): StatoScheda {
+  if (pagine) return 'inviare';
+  if (invio === 'arrivato' || invio === 'drive' || invio === 'caricamento') return invio;
+  return daVedere ? 'daVedere' : null;
+}

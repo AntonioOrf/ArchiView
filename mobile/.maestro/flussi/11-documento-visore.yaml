@@ -8,7 +8,7 @@ name: Documento - visore con filtri, ruota, ritaglia, elimina pagina; Condividi 
 - tapOn: Documenti, Ricevute, articoli, fotocopie
 - tapOn: "Ricevuta biblioteca, .*"
 - tapOn: Apri la pagina 1
-- assertVisible: "Pagina 1 di 2 · striscia per le altre"
+- assertVisible: "Pagina 1 di 2"
 - tapOn: Filtri
 - assertVisible: Originale
 - tapOn: Grigi
@@ -39,7 +39,7 @@ name: Documento - visore con filtri, ruota, ritaglia, elimina pagina; Condividi 
     text: Ritaglia
     enabled: true
 - extendedWaitUntil:
-    visible: "Pagina 1 di 2 · striscia per le altre"
+    visible: "Pagina 1 di 2"
     timeout: 20000
 - tapOn: Elimina
 - assertVisible: Eliminare la pagina?
@@ -47,11 +47,11 @@ name: Documento - visore con filtri, ruota, ritaglia, elimina pagina; Condividi 
 - extendedWaitUntil:
     visible: Pagina 1 di 1
     timeout: 10000
-- tapOn: Chiudi
+- tapOn: Indietro
 - assertVisible: "Apri la pagina 1, filtro Grigi"
 - assertNotVisible: "Apri la pagina 2.*"
 - tapOn: Condividi o salva
-- assertVisible: "PDF, Un file con tutte le pagine"
+- assertVisible: "Un file con tutte le pagine, PDF"
 - tapOn: "Immagini JPEG, Un'immagine"
 - assertVisible:
     text: "Immagini JPEG, Un'immagine"

@@ -1,11 +1,10 @@
 import { useState, type ComponentType } from 'react';
-import { ActivityIndicator, Pressable, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { Check, CloudUpload, Columns2, Crop, Palette, RotateCw, ScanLine, ScanText, Scissors, Trash2, TriangleAlert } from 'lucide-react-native';
 import { ScannerLotto } from '../contratto';
 import { FILTRI, nomeFiltro, type Filtro } from '../filtri';
 import { t } from '../lingua';
 import { giorniRimasti, quantiGiorni, type DopoInvio } from '../pagine';
-import { colori } from '../theme/colori';
 import { raggio, spazio, tipo, TOCCO, useColori } from '../theme';
 import { Intestazione } from '../ui/Intestazione';
 import { Pulsante } from '../ui/Pulsante';
@@ -40,15 +39,15 @@ type Props = {
   filtri?: { onScegli: (i: number, f: Filtro | null) => void; onTutte: (f: Filtro | null) => void };
 };
 
-function Bottone({ titolo, icona: Icona, pericolo, spento, attivo, onPress }: { titolo: string; icona: ComponentType<{ size?: number; color?: string }>; pericolo?: boolean; spento?: boolean; attivo?: boolean; onPress: () => void }) {
+function Bottone({ titolo, icona: Icona, pericolo, spento, attivo, segnalata, onPress }: { titolo: string; icona: ComponentType<{ size?: number; color?: string }>; pericolo?: boolean; spento?: boolean; attivo?: boolean; segnalata?: boolean; onPress: () => void }) {
   const c = useColori();
-  const colore = pericolo ? c.dangerText : attivo ? c.primaryHover : c.textMain;
+  const colore = pericolo ? c.dangerText : segnalata ? c.warning : attivo ? c.primaryHover : c.textSecondary;
   return (
     <Pressable
       accessibilityRole="button" accessibilityLabel={titolo} accessibilityState={{ disabled: !!spento, ...(attivo !== undefined ? { expanded: attivo } : {}) }} disabled={spento} onPress={onPress}
-      style={({ pressed }) => ({ flex: 1, minHeight: 64, alignItems: 'center', justifyContent: 'center', gap: spazio.xs, borderRadius: raggio.md, backgroundColor: pressed ? c.bgHover : attivo ? c.primaryLight : 'transparent', opacity: spento ? 0.5 : 1 })}
+      style={({ pressed }) => ({ width: 64, minHeight: 64, alignItems: 'center', justifyContent: 'center', gap: spazio.xs, borderRadius: raggio.md, backgroundColor: pressed ? c.bgHover : segnalata ? c.warningLight : attivo ? c.primaryLight : 'transparent', opacity: spento ? 0.5 : 1 })}
     >
-      <Icona size={22} color={colore} />
+      <Icona size={20} color={colore} />
       <Testo variante="aiuto" numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ color: colore }}>{titolo}</Testo>
     </Pressable>
   );
@@ -76,18 +75,18 @@ export function Visore(p: Props) {
         : null;
 
   return (
-    <View style={{ flex: 1 }}>
-      <Intestazione titolo={p.titolo} mono={p.titoloMono} sotto={n > 1 ? t('Pagina {i} di {n} · striscia per le altre', { i: i + 1, n }) : t('Pagina {i} di {n}', { i: i + 1, n })} onIndietro={p.onChiudi} chiudi />
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      <Intestazione titolo={t('Pagina {i} di {n}', { i: i + 1, n })} piccolo onIndietro={p.onChiudi} />
       {avviso && (
-        <View accessibilityRole="text" accessibilityLiveRegion="polite" style={[barra, { flexDirection: 'row', alignItems: 'center', gap: spazio.sm, borderBottomWidth: 1 }]}>
+        <View accessibilityRole="text" accessibilityLiveRegion="polite" style={[barra, { flexDirection: 'row', alignItems: 'center', gap: spazio.sm, borderBottomWidth: 1 }, !stato && { marginHorizontal: spazio.md, marginTop: spazio.sm, borderRadius: raggio.md, borderBottomWidth: 0, backgroundColor: c.warningLight }]}>
           {stato === 'invio' ? <CloudUpload size={18} color={c.primary} /> : stato === 'inviata' ? <Check size={18} color={c.primary} /> : <TriangleAlert size={18} color={c.warning} />}
-          <Testo variante="aiuto" tono="main" style={{ flex: 1 }}>{avviso}</Testo>
+          <Testo variante="aiuto" tono="main" style={[{ flex: 1 }, !stato && { color: c.warning }]}>{avviso}</Testo>
         </View>
       )}
 
-      <View style={{ flex: 1, backgroundColor: colori.scuro.bgBase }}>
+      <View style={{ flex: 1, margin: spazio.md, borderRadius: raggio.md, overflow: 'hidden', backgroundColor: c.bgHover }}>
         <Zoom key={pg.chiave} uri={pg.uri} etichetta={nome} onScorri={scorri} parole={p.parole?.(i)} onCopia={p.onCopia} onRiconosci={p.onRiconosci && !p.occupato ? () => p.onRiconosci!(i) : undefined} />
-        {p.occupato && <ActivityIndicator size="large" color={colori.scuro.textMain} accessibilityLabel={t('Elaborazione della pagina')} style={{ position: 'absolute', top: spazio.md, right: spazio.md, padding: spazio.sm, borderRadius: raggio.tondo, backgroundColor: colori.scuro.bgPanel }} />}
+        {p.occupato && <ActivityIndicator size="large" color={c.primary} accessibilityLabel={t('Elaborazione della pagina')} style={{ position: 'absolute', top: spazio.md, right: spazio.md, padding: spazio.sm, borderRadius: raggio.tondo, backgroundColor: c.bgPanel }} />}
       </View>
 
       {stato === 'inviata' ? (
@@ -96,27 +95,32 @@ export function Visore(p: Props) {
           <Pulsante variante="pericoloGhost" icona={Trash2} titolo={t('Rimuovi dal telefono')} onPress={() => p.onElimina(i)} />
         </View>
       ) : !stato && (
+        <>
+          {(p.onEtichetta || p.onNota) && (
+            <View style={{ flexDirection: 'row', gap: spazio.sm, marginHorizontal: spazio.md, marginBottom: spazio.md, padding: spazio.md, backgroundColor: c.bgPanel, borderWidth: 1, borderColor: c.divisore, borderRadius: raggio.lg }}>
+              {p.onEtichetta && (
+                <View style={{ flex: 1, gap: spazio.xs }}>
+                  <Testo variante="aiuto">{t('Carta')}</Testo>
+                  <TextInput
+                    accessibilityLabel={t('Etichetta di {nome}', { nome })} value={pg.etichetta || ''} onChangeText={s => p.onEtichetta!(i, s)}
+                    placeholder={t('Es. 12v')} placeholderTextColor={c.textPlaceholder} maxLength={ScannerLotto.LIMITI.etichetta} selectionColor={c.primary}
+                    style={[tipo.mono, { minHeight: TOCCO, paddingHorizontal: spazio.md, color: c.textMain, backgroundColor: c.bgPanel, borderWidth: 1, borderColor: c.borderInput, borderRadius: raggio.md }]}
+                  />
+                </View>
+              )}
+              {p.onNota && (
+                <View style={{ flex: 2, gap: spazio.xs }}>
+                  <Testo variante="aiuto">{t('Nota')}</Testo>
+                  <TextInput
+                    accessibilityLabel={t('Nota di {nome}', { nome })} value={pg.nota || ''} onChangeText={s => p.onNota!(i, s)}
+                    placeholder={t('Es. rifilata, macchia')} placeholderTextColor={c.textPlaceholder} maxLength={ScannerLotto.LIMITI.notaPagina} selectionColor={c.primary}
+                    style={[tipo.voce, { minHeight: TOCCO, paddingHorizontal: spazio.md, color: c.textMain, backgroundColor: c.bgPanel, borderWidth: 1, borderColor: c.borderInput, borderRadius: raggio.md }]}
+                  />
+                </View>
+              )}
+            </View>
+          )}
         <View style={[barra, { gap: spazio.xs, borderTopWidth: 1 }]}>
-          {p.onEtichetta && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spazio.md }}>
-              <Testo variante="aiuto">{t('Carta')}</Testo>
-              <TextInput
-                accessibilityLabel={t('Etichetta di {nome}', { nome })} value={pg.etichetta || ''} onChangeText={s => p.onEtichetta!(i, s)}
-                placeholder={t('Es. 12v')} placeholderTextColor={c.textPlaceholder} maxLength={ScannerLotto.LIMITI.etichetta} selectionColor={c.primary}
-                style={[tipo.mono, { flex: 1, minHeight: TOCCO, paddingHorizontal: spazio.md, color: c.textMain, backgroundColor: c.bgPanel, borderWidth: 1, borderColor: c.borderInput, borderRadius: raggio.md }]}
-              />
-            </View>
-          )}
-          {p.onNota && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spazio.md }}>
-              <Testo variante="aiuto">{t('Nota')}</Testo>
-              <TextInput
-                accessibilityLabel={t('Nota di {nome}', { nome })} value={pg.nota || ''} onChangeText={s => p.onNota!(i, s)}
-                placeholder={t('Es. rifilata, macchia')} placeholderTextColor={c.textPlaceholder} maxLength={ScannerLotto.LIMITI.notaPagina} selectionColor={c.primary}
-                style={[tipo.voce, { flex: 1, minHeight: TOCCO, paddingHorizontal: spazio.md, color: c.textMain, backgroundColor: c.bgPanel, borderWidth: 1, borderColor: c.borderInput, borderRadius: raggio.md }]}
-              />
-            </View>
-          )}
           {p.filtri && pannello && (
             <View style={{ gap: spazio.xs }}>
               <View accessibilityRole="radiogroup" accessibilityLabel={t('Filtro della pagina')} style={{ flexDirection: 'row', gap: spazio.sm }}>
@@ -135,18 +139,19 @@ export function Visore(p: Props) {
               {n > 1 && <Pulsante variante="ghost" titolo={t('Usa per tutte')} disabilitato={p.occupato} onPress={() => p.filtri!.onTutte(pg.filtro ?? null)} style={{ alignSelf: 'flex-end' }} />}
             </View>
           )}
-          <View accessibilityRole="toolbar" style={{ flexDirection: 'row' }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="toolbar" contentContainerStyle={{ gap: spazio.xs }}>
             <Bottone titolo={t('Ruota')} icona={RotateCw} spento={p.occupato} onPress={() => p.onRuota(i)} />
             <Bottone titolo={t('Ritaglia')} icona={Crop} spento={p.occupato} onPress={() => p.onRitaglia(i)} />
             {p.filtri && <Bottone titolo={t('Filtri')} icona={Palette} attivo={pannello} onPress={() => setPannello(v => !v)} />}
             {p.onTesto && <Bottone titolo={t('Testo')} icona={ScanText} spento={p.occupato} onPress={() => p.onTesto!(i)} />}
-            <Bottone titolo={t('Rifai')} icona={ScanLine} spento={p.occupato} onPress={() => p.onRifai(i)} />
+            <Bottone titolo={t('Rifai')} icona={ScanLine} spento={p.occupato} segnalata={!!pg.sfocata} onPress={() => p.onRifai(i)} />
             {p.onDividi && <Bottone titolo={t('Dividi')} icona={Columns2} spento={p.occupato || !!pg.doppia} onPress={() => p.onDividi!(i)} />}
             {p.onSepara && <Bottone titolo={t('Separa')} icona={Scissors} spento={p.occupato || i === 0} onPress={() => p.onSepara!(i)} />}
             <Bottone titolo={t('Elimina')} icona={Trash2} pericolo spento={p.occupato} onPress={() => p.onElimina(i)} />
-          </View>
+          </ScrollView>
         </View>
+        </>
       )}
-    </View>
+    </KeyboardAvoidingView>
   );
 }

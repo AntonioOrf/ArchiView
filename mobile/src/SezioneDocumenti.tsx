@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ComponentProps } from 'react';
 import { BackHandler } from 'react-native';
 import { avviso, notizia } from './ui/Avviso';
 import * as Clipboard from 'expo-clipboard';
-import { StatusBar } from 'expo-status-bar';
+import { BarraStato } from './ui/BarraStato';
 import { launchDocumentScannerAsync, ResultFormatOptions, ScannerModeOptions } from '@infinitered/react-native-mlkit-document-scanner';
 import { FileText, ScanLine } from 'lucide-react-native';
 import { aggiungiPagine, correggiTesto, dividiDocumento, eliminaDocumento, elencaDocumenti, impostaFiltro, leggiCartelle, nuovoDocumento, paroleOcr, riconosci, rimuoviPagina, salvaCartelle, salvaDocumento, sostituisciPagina, unisciDocumenti, uriFile, uriPagina } from './documenti';
@@ -131,7 +131,7 @@ export function SezioneDocumenti({ invio, impostazioni, onCambiaArchivio, archiv
         <Schermo>
           <Ritaglia titolo={t('Ritaglia la pagina')} uri={uriPagina(doc, pg)} onAnnulla={() => setRitaglio(null)}
             onRitaglia={q => esegui(t('Ritaglio'), async () => { aggiorna(await sostituisciPagina(doc, pg.file, (await raddrizzata(uriFile(doc, pg), q)).uri)); setRitaglio(null); })} />
-          <StatusBar style="auto" />
+          <BarraStato />
         </Schermo>
       );
     }
@@ -207,7 +207,7 @@ export function SezioneDocumenti({ invio, impostazioni, onCambiaArchivio, archiv
             />
           );
         })()}
-        <StatusBar style="auto" />
+        <BarraStato />
       </Schermo>
     );
   }
@@ -228,7 +228,7 @@ export function SezioneDocumenti({ invio, impostazioni, onCambiaArchivio, archiv
               })
             }
           ])} />
-        <StatusBar style="auto" />
+        <BarraStato />
       </Schermo>
     );
   }
@@ -244,7 +244,7 @@ export function SezioneDocumenti({ invio, impostazioni, onCambiaArchivio, archiv
             aggiorna(salvaDocumento(v ? { ...resto, cartella: v } : resto));
             setSpostando(false);
           })} />
-        <StatusBar style="auto" />
+        <BarraStato />
       </Schermo>
     );
   }
@@ -302,7 +302,7 @@ export function SezioneDocumenti({ invio, impostazioni, onCambiaArchivio, archiv
           centro={{ etichetta: t('Aggiungi pagine a {nome}', { nome: doc.nome }), icona: ScanLine, onPress: () => altrePagine(doc), disabilitata: occupato }}
           destra={impostazioni}
         />
-        <StatusBar style="auto" />
+        <BarraStato />
       </Schermo>
     );
   }
@@ -325,7 +325,7 @@ export function SezioneDocumenti({ invio, impostazioni, onCambiaArchivio, archiv
         centro={{ etichetta: cartella ? t('Scansiona un documento in {cartella}', { cartella }) : t('Scansiona un documento'), icona: ScanLine, onPress: nuovo, disabilitata: occupato }}
         destra={impostazioni}
       />
-      <StatusBar style="auto" />
+      <BarraStato />
     </Schermo>
   );
 }

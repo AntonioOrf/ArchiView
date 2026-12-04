@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { FlatList, Image, Pressable, View } from 'react-native';
-import { Folder, FolderPlus, Search, Trash2 } from 'lucide-react-native';
+import { Folder, Search, Trash2 } from 'lucide-react-native';
 import { cartelleConConta, documentiDi, LUNGHEZZA_NOME, nomeValido, quando, type Documento } from '../elencoDocumenti';
 import { uriPagina } from '../documenti';
 import { t } from '../lingua';
@@ -10,7 +10,7 @@ import { Campo } from '../ui/Campo';
 import { Intestazione } from '../ui/Intestazione';
 import { Pulsante } from '../ui/Pulsante';
 import { Testo } from '../ui/Testo';
-import { Gruppo, Voce } from '../ui/Voce';
+import { Gruppo } from '../ui/Voce';
 import { NomeArchivio } from './Archivio';
 
 const documenti = (n: number) => (n === 1 ? t('1 documento') : t('{n} documenti', { n }));
@@ -40,52 +40,57 @@ export function Documenti(p: Props) {
   const pulito = nome.trim();
   const esiste = cartelle.some(x => x.nome === pulito);
 
-  const nuovaCartella = (
+  const formCartella = (
     <View style={{ paddingHorizontal: spazio.md, gap: spazio.sm }}>
-      {creando ? (
-        <>
-          <Campo etichetta={t('Nome della cartella')} placeholder={t('Es. Ricevute')} value={nome} onChangeText={setNome} maxLength={LUNGHEZZA_NOME} autoFocus />
-          {pulito.includes('/') && <Testo variante="aiuto" tono="danger">{t('Niente «/» nel nome.')}</Testo>}
-          {esiste && <Testo variante="aiuto">{t('Esiste già.')}</Testo>}
-          <View style={{ flexDirection: 'row', gap: spazio.sm }}>
-            <Pulsante variante="primario" titolo={t('Crea cartella')} disabilitato={!nomeValido(pulito, true) || esiste} style={{ flex: 1 }}
-              onPress={() => { p.onNuovaCartella(pulito); setNome(''); setCreando(false); }} />
-            <Pulsante variante="ghost" titolo={t('Annulla')} onPress={() => { setCreando(false); setNome(''); }} />
-          </View>
-        </>
-      ) : (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setCreando(true)}
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spazio.md, minHeight: TOCCO, paddingHorizontal: spazio.md, borderWidth: 1, borderStyle: 'dashed', borderColor: c.borderInput, borderRadius: raggio.md, backgroundColor: pressed ? c.bgHover : 'transparent' })}
-        >
-          <FolderPlus size={20} color={c.primaryHover} />
-          <Testo variante="controllo" tono="accento">{t('Nuova cartella')}</Testo>
-        </Pressable>
-      )}
+      <Campo etichetta={t('Nome della cartella')} placeholder={t('Es. Ricevute')} value={nome} onChangeText={setNome} maxLength={LUNGHEZZA_NOME} autoFocus />
+      {pulito.includes('/') && <Testo variante="aiuto" tono="danger">{t('Niente «/» nel nome.')}</Testo>}
+      {esiste && <Testo variante="aiuto">{t('Esiste già.')}</Testo>}
+      <View style={{ flexDirection: 'row', gap: spazio.sm }}>
+        <Pulsante variante="primario" titolo={t('Crea cartella')} disabilitato={!nomeValido(pulito, true) || esiste} style={{ flex: 1 }}
+          onPress={() => { p.onNuovaCartella(pulito); setNome(''); setCreando(false); }} />
+        <Pulsante variante="ghost" titolo={t('Annulla')} onPress={() => { setCreando(false); setNome(''); }} />
+      </View>
     </View>
+  );
+
+  const rigaNuova = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('Nuova cartella')}
+      onPress={() => setCreando(true)}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: TOCCO, paddingHorizontal: 14, backgroundColor: pressed ? c.bgHover : c.bgPanel })}
+    >
+      <Testo style={{ color: c.primary, fontWeight: '600' }}>{`+ ${t('Nuova cartella')}`}</Testo>
+    </Pressable>
   );
 
   const testa = p.cartella === null ? (
     <View style={{ gap: spazio.md }}>
-      <View style={{ paddingHorizontal: spazio.md, paddingTop: spazio.sm, paddingBottom: spazio.md, backgroundColor: c.bgPanel, borderBottomWidth: 1, borderColor: c.divisore, gap: 2 }}>
+      <View style={{ paddingHorizontal: spazio.md, paddingTop: spazio.md, gap: 2 }}>
         <NomeArchivio nome={t('Documenti')} onPress={p.onCambiaArchivio} />
-        <Testo variante="aiuto">{`${t('Solo su questo telefono')} · ${documenti(p.docs.length)}`}</Testo>
+        <Testo variante="aiuto" style={{ fontSize: 12, paddingLeft: spazio.xs }}>{`${t('Solo su questo telefono')} · ${documenti(p.docs.length)}`}</Testo>
       </View>
       <View style={{ paddingHorizontal: spazio.md }}>
         <Campo placeholder={t('Cerca nome o testo riconosciuto')} segnapostoBreve={t('Cerca')} value={q} onChangeText={setQ} accessibilityLabel={t('Cerca nei documenti')} style={{ paddingLeft: 42 }} />
         <View pointerEvents="none" style={{ position: 'absolute', left: spazio.md + 14, top: 15 }}><Search size={18} color={c.textMuted} /></View>
       </View>
-      {!q.trim() && !!cartelle.length && (
+      {!q.trim() && creando && formCartella}
+      {!q.trim() && (!!cartelle.length || !creando) && (
         <Gruppo>
           {cartelle.map((x, i) => (
-            <Voce key={x.nome} titolo={x.nome} icona={Folder} ultima={i === cartelle.length - 1}
-              destra={<Testo variante="aiuto">{x.conta ? String(x.conta) : t('vuota')}</Testo>} onPress={() => p.onApriCartella(x.nome)} />
+            <Pressable key={x.nome} accessibilityRole="button" accessibilityLabel={x.nome} onPress={() => p.onApriCartella(x.nome)}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spazio.md, minHeight: TOCCO + spazio.sm, paddingHorizontal: 14, paddingVertical: spazio.sm, backgroundColor: pressed ? c.bgHover : c.bgPanel, borderBottomWidth: creando && i === cartelle.length - 1 ? 0 : 1, borderColor: c.divisore })}>
+              <Folder size={20} color={c.textSecondary} />
+              <View style={{ flex: 1 }}>
+                <Testo>{x.nome}</Testo>
+                <Testo variante="aiuto" style={{ fontSize: 12 }}>{x.conta ? documenti(x.conta) : t('vuota')}</Testo>
+              </View>
+            </Pressable>
           ))}
+          {!creando && rigaNuova}
         </Gruppo>
       )}
-      {!q.trim() && nuovaCartella}
-      {!!elenco.length && <Testo variante="sezione" accessibilityRole="header" style={{ paddingHorizontal: spazio.md }}>{q.trim() ? t('Trovati') : t('Fuori dalle cartelle')}</Testo>}
+      {!!elenco.length && <Testo variante="aiuto" accessibilityRole="header" style={{ paddingHorizontal: spazio.md, fontSize: 12, fontWeight: '500' }}>{q.trim() ? t('Trovati') : t('Fuori dalle cartelle')}</Testo>}
       {!elenco.length && (
         <Testo variante="aiuto" style={{ paddingHorizontal: spazio.md }}>
           {q.trim() ? t('Nessun documento trovato.') : p.docs.length ? '' : t('Nessun documento.')}
@@ -113,19 +118,19 @@ export function Documenti(p: Props) {
         accessibilityLabel={`${d.nome}, ${sotto}`}
         onPress={() => p.onApri(d)}
         style={({ pressed }) => ({
-          flexDirection: 'row', alignItems: 'center', gap: spazio.md, minHeight: 72, paddingHorizontal: spazio.md, paddingVertical: spazio.sm,
+          flexDirection: 'row', alignItems: 'center', gap: spazio.md, minHeight: 72, paddingHorizontal: 14, paddingVertical: 12,
           marginHorizontal: spazio.md, backgroundColor: pressed ? c.bgHover : c.bgPanel,
           borderLeftWidth: 1, borderRightWidth: 1, borderTopWidth: prima ? 1 : 0, borderBottomWidth: 1, borderColor: c.divisore,
           borderTopLeftRadius: prima ? raggio.lg : 0, borderTopRightRadius: prima ? raggio.lg : 0,
           borderBottomLeftRadius: ultima ? raggio.lg : 0, borderBottomRightRadius: ultima ? raggio.lg : 0
         })}
       >
-        <View style={{ width: 42, height: 56, borderRadius: raggio.sm, borderWidth: 1, borderColor: c.divisore, overflow: 'hidden', backgroundColor: c.bgHover }}>
+        <View style={{ width: 40, height: 52, borderRadius: 6, borderWidth: 1, borderColor: c.divisore, overflow: 'hidden', backgroundColor: c.bgHover }}>
           {!!d.pagine[0] && <Image source={{ uri: uriPagina(d, d.pagine[0]) }} style={{ flex: 1 }} resizeMode="cover" resizeMethod="resize" accessibilityIgnoresInvertColors />}
         </View>
         <View style={{ flex: 1, gap: 2 }}>
-          <Testo variante="voce" numberOfLines={1} style={{ fontWeight: '600' }}>{d.nome}</Testo>
-          <Testo variante="aiuto" numberOfLines={1}>{sotto}</Testo>
+          <Testo numberOfLines={1}>{d.nome}</Testo>
+          <Testo variante="aiuto" numberOfLines={1} style={{ fontSize: 12 }}>{sotto}</Testo>
         </View>
       </Pressable>
     );

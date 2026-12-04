@@ -25,7 +25,7 @@ name: Documenti - scansione di un documento nuovo in una cartella, pagine aggiun
 - extendedWaitUntil:
     visible: "Pagina 2 di 2.*"
     timeout: 20000
-- tapOn: Chiudi
+- tapOn: Indietro
 - tapOn: Documenti
 - assertVisible: Documenti · 2 documenti
 - tapOn: Scansiona un documento in Ricevute

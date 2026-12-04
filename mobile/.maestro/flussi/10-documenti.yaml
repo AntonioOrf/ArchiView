@@ -39,6 +39,7 @@ name: Documenti - elenco, cartelle, ricerca, rinomina, sposta, elimina
 - tapOn: "Ricevuta biblioteca, .*"
 - assertVisible: Apri la pagina 1
 - assertVisible: Apri la pagina 2
+- tapOn: Altre azioni
 - tapOn: Rinomina il documento
 - eraseText: 50
 - inputText: Tessera

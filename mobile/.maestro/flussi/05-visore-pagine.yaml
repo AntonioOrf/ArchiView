@@ -15,7 +15,7 @@ name: Scheda e visore - etichetta, ruota, ritaglia, dividi, elimina
 - inputText: 5r
 - hideKeyboard
 - tapOn: Apri 1r
-- assertVisible: "Pagina 1 di 3 · striscia per le altre"
+- assertVisible: "Pagina 1 di 3"
 - tapOn: Etichetta di 1r
 - eraseText: 5
 - inputText: 3r
@@ -23,7 +23,7 @@ name: Scheda e visore - etichetta, ruota, ritaglia, dividi, elimina
 - assertVisible: Etichetta di 3r
 - swipe:
     direction: LEFT
-- assertVisible: "Pagina 2 di 3 · striscia per le altre"
+- assertVisible: "Pagina 2 di 3"
 - tapOn: Ruota
 - extendedWaitUntil:
     visible:
@@ -33,7 +33,7 @@ name: Scheda e visore - etichetta, ruota, ritaglia, dividi, elimina
 - tapOn: Rifai
 - runFlow: ../comuni/scatta.yaml
 - extendedWaitUntil:
-    visible: "Pagina 2 di 3 · striscia per le altre"
+    visible: "Pagina 2 di 3"
     timeout: 15000
 - assertVisible: Etichetta di 1v
 - tapOn: Ritaglia
@@ -50,14 +50,14 @@ name: Scheda e visore - etichetta, ruota, ritaglia, dividi, elimina
     text: Ritaglia
     enabled: true
 - extendedWaitUntil:
-    visible: "Pagina 2 di 3 · striscia per le altre"
+    visible: "Pagina 2 di 3"
     timeout: 15000
 - tapOn: Dividi
 - assertVisible: Dividi la pagina doppia
 - assertVisible: "Linea della piega, \\d+% da sinistra"
 - tapOn: "Dividi in due.*"
 - extendedWaitUntil:
-    visible: "Pagina 2 di 4 · striscia per le altre"
+    visible: "Pagina 2 di 4"
     timeout: 15000
 - assertVisible:
     text: Dividi
@@ -65,13 +65,13 @@ name: Scheda e visore - etichetta, ruota, ritaglia, dividi, elimina
 - tapOn: Elimina
 - assertVisible: Eliminare la pagina?
 - tapOn: "(?i)annulla"
-- assertVisible: "Pagina 2 di 4 · striscia per le altre"
+- assertVisible: "Pagina 2 di 4"
 - tapOn: Elimina
 - tapOn: "(?i)elimina"
 - extendedWaitUntil:
-    visible: "Pagina . di 3 · striscia per le altre"
+    visible: "Pagina . di 3"
     timeout: 10000
-- tapOn: Chiudi
+- tapOn: Indietro
 - assertVisible: Da inviare · 3 pagine
 - assertVisible: 3r
 - assertVisible: dx

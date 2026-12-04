@@ -27,7 +27,7 @@ name: Nuova scheda con scansione, numerazione, senza scheda dal «+»
     visible: Da inviare · 1 pagina
     timeout: 20000
 - assertVisible: Reg. 99
-- assertVisible: Fondo Prova · creata qui
+- assertVisible: Reg. 99
 - assertVisible: "Cartella: Vuota\\. Cambia"
 - tapOn: Numera le carte
 - tapOn: Prima carta
@@ -48,6 +48,6 @@ name: Nuova scheda con scansione, numerazione, senza scheda dal «+»
 - tapOn: Scannerizza senza scheda, da smistare al computer
 - runFlow: ../comuni/annulla-scanner.yaml
 - assertVisible: Senza scheda
-- assertVisible: Fondo Prova · da smistare al computer
+- assertVisible: Senza scheda
 - assertVisible: Da inviare · 1 pagina
 - assertVisible: Carte sciolte

@@ -115,3 +115,11 @@ test("Wi-Fi: solo i lotti dell'archivio abbinato, nome normalizzato; senza archi
   assert.equal(passa({ archivio: 'Podestà' }), false);
   assert.equal(passa({ archivio: 'notai' }), false);
 });
+
+test('stato di una scheda: pagine da inviare, poi ultimo invio, poi da vedere', async () => {
+  const { statoScheda } = await import('../src/scelta.ts');
+  assert.equal(statoScheda(2, 'arrivato', true), 'inviare');
+  assert.equal(statoScheda(0, 'drive', true), 'drive');
+  assert.equal(statoScheda(0, 'telefono', true), 'daVedere');
+  assert.equal(statoScheda(0, undefined, false), null);
+});

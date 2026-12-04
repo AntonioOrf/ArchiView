@@ -39,3 +39,7 @@ for (const [nome, c] of Object.entries(colori)) {
     assert.deepEqual(sotto, []);
   });
 }
+
+test('bluScuro ha le stesse chiavi di chiaro', () => {
+  assert.deepEqual(Object.keys(colori.bluScuro).sort(), Object.keys(colori.chiaro).sort());
+});

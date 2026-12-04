@@ -6,6 +6,7 @@ name: F11 e F6 - unisci e separa documenti, manda un documento all'archivio
     visible: "Ricevuta biblioteca, .*"
     timeout: 180000
 - tapOn: "Ricevuta biblioteca, .*"
+- tapOn: Altre azioni
 - tapOn: Unisci un altro documento in fondo
 - assertVisible: "In fondo a «Ricevuta biblioteca»"
 - tapOn: "Fotocopia articolo, .*"
@@ -15,12 +16,12 @@ name: F11 e F6 - unisci e separa documenti, manda un documento all'archivio
     visible: "Apri la pagina 3"
     timeout: 20000
 - tapOn: Apri la pagina 3
-- assertVisible: "Pagina 3 di 3 · striscia per le altre"
+- assertVisible: "Pagina 3 di 3"
 - tapOn: Separa
 - assertVisible: Separare il documento?
 - tapOn: "(?i)separa"
 - extendedWaitUntil:
-    notVisible: "Pagina 3 di 3 · striscia per le altre"
+    notVisible: "Pagina 3 di 3"
     timeout: 20000
 - assertNotVisible: "Apri la pagina 3"
 - assertVisible: "Apri la pagina 2"

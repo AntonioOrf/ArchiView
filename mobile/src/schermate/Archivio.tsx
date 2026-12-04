@@ -1,11 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { FlatList, Pressable, View } from 'react-native';
-import { ChevronDown, ChevronRight, CircleCheck, Eye, FileText, Folder, FolderOpen, Search } from 'lucide-react-native';
+import { FlatList, Image, Pressable, View } from 'react-native';
+import { ChevronDown, ChevronRight, Eye, FileText, Folder, FolderOpen, Search } from 'lucide-react-native';
 import type { ConfigScanner } from '../contratto';
 import type { SchedaNuova } from '../coda';
 import { quando } from '../elencoDocumenti';
 import { t } from '../lingua';
-import { righeAlbero, type Riga, type SchedaAlbero, type SchedaScelta } from '../scelta';
+import { righeAlbero, statoScheda, type Riga, type SchedaAlbero, type SchedaScelta } from '../scelta';
 import { raggio, spazio, TOCCO, useColori } from '../theme';
 import { SPORGENZA_BARRA } from '../ui/BarraFondo';
 import { Campo } from '../ui/Campo';
@@ -16,7 +16,7 @@ import { Testo } from '../ui/Testo';
 const RIENTRO = 24;
 const conta = (n: number) => (n === 1 ? t('1 pagina') : t('{n} pagine', { n }));
 
-export type SchedaInAttesa = { scelta: SchedaScelta; pagine: number };
+export type SchedaInAttesa = { scelta: SchedaScelta; pagine: number; miniatura?: string };
 export type RigaInvio = { chiave: string; scelta: SchedaScelta; pagine: number; stato: StatoRiga; fatte?: number; totali?: number; arrivatoIl?: string };
 
 type Props = {
@@ -47,13 +47,13 @@ export function NomeArchivio({ nome, aperta, onPress }: { nome: string; aperta?:
       accessibilityState={{ expanded: !!aperta }}
       onPress={onPress}
       style={({ pressed }) => ({
-        alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6,
-        minHeight: 48, marginLeft: -spazio.sm, paddingHorizontal: spazio.sm, borderRadius: raggio.md,
-        backgroundColor: pressed || aperta ? c.bgHover : 'transparent'
+        alignSelf: 'flex-start', maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: spazio.sm,
+        minHeight: TOCCO, paddingLeft: spazio.md, paddingRight: spazio.sm + 2, borderRadius: raggio.tondo,
+        borderWidth: 1, borderColor: c.border, backgroundColor: pressed || aperta ? c.bgHover : c.bgPanel
       })}
     >
-      <Testo variante="titolo" accessibilityRole="header" style={{ fontSize: 30, lineHeight: 38, flexShrink: 1 }}>{nome}</Testo>
-      <ChevronDown size={24} color={c.textMuted} strokeWidth={2.25} style={aperta ? { transform: [{ rotate: '180deg' }] } : undefined} />
+      <Testo variante="titolo" accessibilityRole="header" style={{ fontSize: 18, lineHeight: 24, flexShrink: 1 }}>{nome}</Testo>
+      <ChevronDown size={20} color={c.textMuted} strokeWidth={2.25} style={aperta ? { transform: [{ rotate: '180deg' }] } : undefined} />
     </Pressable>
   );
 }
@@ -69,13 +69,19 @@ function testoStato(r: RigaInvio): string {
 
 function Invii({ righe, primo, onInviaOra, onApri }: { righe: RigaInvio[]; primo: boolean; onInviaOra: () => void; onApri: Props['onApri'] }) {
   const c = useColori();
+  const daInviare = righe.some(r => r.stato === 'telefono');
   return (
     <>
       {primo && <PrimoInvio />}
-      <View style={{ marginHorizontal: spazio.md, marginTop: spazio.md, backgroundColor: c.bgPanel, borderWidth: 1, borderColor: c.divisore, borderRadius: raggio.lg, overflow: 'hidden' }}>
+      <View style={{ marginHorizontal: spazio.md, marginTop: spazio.md, backgroundColor: daInviare ? c.warningLight : c.bgPanel, borderWidth: daInviare ? 0 : 1, borderColor: c.divisore, borderRadius: raggio.lg, overflow: 'hidden' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: TOCCO + spazio.sm, paddingLeft: spazio.md, paddingRight: spazio.xs }}>
-          <Testo variante="sezione" accessibilityRole="header" style={{ flex: 1 }}>{`${t('Invii')} · ${righe.length === 1 ? t('1 lotto') : t('{n} lotti', { n: righe.length })}`}</Testo>
-          {righe.some(r => r.stato === 'telefono') && <Pulsante variante="ghost" titolo={t('Invia ora')} onPress={onInviaOra} />}
+          <Testo variante="sezione" accessibilityRole="header" style={[{ flex: 1 }, daInviare && { color: c.warning }]}>{`${t('Invii')} · ${righe.length === 1 ? t('1 lotto') : t('{n} lotti', { n: righe.length })}`}</Testo>
+          {daInviare && (
+            <Pressable accessibilityRole="button" accessibilityLabel={t('Invia ora')} onPress={onInviaOra} hitSlop={4}
+              style={({ pressed }) => ({ minHeight: TOCCO, minWidth: TOCCO, justifyContent: 'center', paddingHorizontal: spazio.md, borderRadius: raggio.md, backgroundColor: c.warning, opacity: pressed ? 0.8 : 1 })}>
+              <Testo variante="controllo" style={{ color: c.onPrimary, textAlign: 'center' }}>{t('Invia ora')}</Testo>
+            </Pressable>
+          )}
         </View>
         {righe.map(r => {
           const nome = r.scelta.tipo === 'smistare' ? t('Senza scheda') : r.scelta.segnatura || r.scelta.id;
@@ -83,7 +89,7 @@ function Invii({ righe, primo, onInviaOra, onApri }: { righe: RigaInvio[]; primo
           const tono = r.stato === 'telefono' ? { color: c.warning } : r.stato === 'arrivato' ? { color: c.success } : r.stato === 'caricamento' ? { color: c.primaryHover } : { color: c.textMain };
           return (
             <Pressable key={r.chiave} accessibilityRole="button" accessibilityLabel={`${nome}, ${conta(r.pagine)}, ${stato}`} onPress={() => onApri(r.scelta)}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spazio.sm + 2, minHeight: TOCCO + spazio.sm, paddingHorizontal: spazio.md, paddingVertical: spazio.sm, borderTopWidth: 1, borderColor: c.divisore, backgroundColor: pressed ? c.bgHover : r.stato === 'caricamento' ? c.primaryLight : c.bgPanel })}>
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spazio.sm + 2, minHeight: TOCCO + spazio.sm, paddingHorizontal: spazio.md, paddingVertical: spazio.sm, borderTopWidth: 1, borderColor: c.divisore, backgroundColor: pressed ? c.bgHover : r.stato === 'caricamento' ? c.primaryLight : 'transparent' })}>
               <Pallino stato={r.stato} />
               <View style={{ flex: 1, gap: 2 }}>
                 <Testo numberOfLines={1}>{r.scelta.tipo === 'smistare' ? nome : <Testo variante="mono">{nome}</Testo>}{` · ${conta(r.pagine)}`}</Testo>
@@ -115,7 +121,12 @@ export function Archivio(p: Props) {
   const daVedere = useMemo(() => schede.filter(s => s.daVedere), [schede]);
   const mancanti = daVedere.filter(s => !viste.has(s.id)).length;
   const righe = useMemo(() => righeAlbero(schede, p.elenco?.cartelle || [], aperte, q, soloDaVedere && !!daVedere.length), [schede, p.elenco, aperte, q, soloDaVedere, daVedere.length]);
-  const inAttesa = useMemo(() => new Map(p.inAttesa.map(g => [g.scelta.tipo === 'smistare' ? '' : g.scelta.id, g.pagine])), [p.inAttesa]);
+  const inAttesa = useMemo(() => new Map(p.inAttesa.map(g => [g.scelta.tipo === 'smistare' ? '' : g.scelta.id, g])), [p.inAttesa]);
+  const ultimoInvio = useMemo(() => {
+    const m = new Map<string, RigaInvio>();
+    for (const r of p.invii) if (r.scelta.tipo !== 'smistare' && r.stato !== 'telefono' && !m.has(r.scelta.id)) m.set(r.scelta.id, r);
+    return m;
+  }, [p.invii]);
 
   const apri = (s: SchedaAlbero) => {
     const n = p.nuove.find(x => x.id === s.id);
@@ -127,11 +138,30 @@ export function Archivio(p: Props) {
     ? t('Archivio nuovo: il computer lo crea quando riceve le scansioni')
     : p.elenco ? [t('{n} schede sul computer', { n: p.elenco.schede.length }), aggiornato && t('aggiornato {quando}', { quando: aggiornato })].filter(Boolean).join(' · ') : p.caricando ? t('Caricamento dell\'archivio…') : t('Elenco delle schede non ancora arrivato');
 
+  const chipDaVedere = !!daVedere.length && (
+    <Pressable
+      accessibilityRole="switch" accessibilityState={{ checked: soloDaVedere }}
+      accessibilityLabel={mancanti ? t('Solo da vedere: {n} schede, {m} ancora da fotografare', { n: daVedere.length, m: mancanti }) : t('Solo da vedere: {n} schede, tutte fotografate', { n: daVedere.length })}
+      onPress={() => setSoloDaVedere(v => !v)}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spazio.xs, minHeight: TOCCO, paddingHorizontal: spazio.md, borderRadius: raggio.tondo, borderWidth: 1, borderColor: soloDaVedere ? c.primary : c.divisore, backgroundColor: pressed ? c.bgHover : soloDaVedere ? c.primaryLight : c.bgPanel })}
+    >
+      <Eye size={18} color={soloDaVedere ? c.primaryHover : c.textMuted} />
+      <Testo variante="controllo" tono={soloDaVedere ? 'accento' : 'main'}>{`${t('Da vedere')} · ${mancanti ? t('{m} di {n}', { m: mancanti, n: daVedere.length }) : t('fatte tutte')}`}</Testo>
+    </Pressable>
+  );
+
   const testa = (
     <View>
-      <View style={{ paddingHorizontal: spazio.md, paddingTop: spazio.sm, paddingBottom: spazio.md, backgroundColor: c.bgPanel, borderBottomWidth: 1, borderColor: c.divisore, gap: 2 }}>
+      <View style={{ paddingHorizontal: spazio.md, paddingTop: spazio.sm, paddingBottom: spazio.xs, gap: spazio.md - 4 }}>
         <NomeArchivio nome={p.archivio.nome} onPress={p.onCambiaArchivio} />
-        <Testo variante="aiuto">{stato}</Testo>
+        <View>
+          <Campo placeholder={t('Cerca segnatura, titolo o cartella')} segnapostoBreve={t('Cerca')} value={q} onChangeText={setQ} accessibilityLabel={t('Cerca nell\'archivio')} style={{ paddingLeft: 42, fontSize: 14 }} />
+          <View pointerEvents="none" style={{ position: 'absolute', left: 14, top: 15 }}><Search size={18} color={c.textMuted} /></View>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spazio.sm }}>
+          <Testo variante="aiuto" style={{ flex: 1 }}>{stato}</Testo>
+          {chipDaVedere}
+        </View>
       </View>
       {p.attesa}
       {!!p.daRecuperare && (
@@ -141,21 +171,6 @@ export function Archivio(p: Props) {
         </View>
       )}
       {!q.trim() && !!p.invii.length && <Invii righe={p.invii} primo={p.primoInvio} onInviaOra={p.onInviaOra} onApri={p.onApri} />}
-      <View style={{ padding: spazio.md }}>
-        <Campo placeholder={t('Cerca segnatura, titolo o cartella')} segnapostoBreve={t('Cerca')} value={q} onChangeText={setQ} accessibilityLabel={t('Cerca nell\'archivio')} style={{ paddingLeft: 42 }} />
-        <View pointerEvents="none" style={{ position: 'absolute', left: spazio.md + 14, top: spazio.md + 15 }}><Search size={18} color={c.textMuted} /></View>
-        {!!daVedere.length && (
-          <Pressable
-            accessibilityRole="switch" accessibilityState={{ checked: soloDaVedere }}
-            accessibilityLabel={mancanti ? t('Solo da vedere: {n} schede, {m} ancora da fotografare', { n: daVedere.length, m: mancanti }) : t('Solo da vedere: {n} schede, tutte fotografate', { n: daVedere.length })}
-            onPress={() => setSoloDaVedere(v => !v)}
-            style={({ pressed }) => ({ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spazio.xs, minHeight: TOCCO, marginTop: spazio.sm, paddingHorizontal: spazio.md, borderRadius: raggio.tondo, borderWidth: 1, borderColor: soloDaVedere ? c.primary : c.divisore, backgroundColor: pressed ? c.bgHover : soloDaVedere ? c.primaryLight : c.bgPanel })}
-          >
-            <Eye size={18} color={soloDaVedere ? c.primaryHover : c.textMuted} />
-            <Testo variante="controllo" tono={soloDaVedere ? 'accento' : 'main'}>{`${t('Da vedere')} · ${mancanti ? t('{m} di {n}', { m: mancanti, n: daVedere.length }) : t('fatte tutte')}`}</Testo>
-          </Pressable>
-        )}
-      </View>
       {!righe.length && (
         <Testo variante="aiuto" style={{ paddingHorizontal: spazio.lg }}>
           {q.trim() || soloDaVedere ? t('Nessuna scheda trovata.') : p.elenco ? t('Archivio vuoto.') : p.caricando ? t('Caricamento dell\'archivio…') : t('L\'elenco delle schede di questo archivio non è ancora sul telefono.')}
@@ -185,36 +200,42 @@ export function Archivio(p: Props) {
           style={({ pressed }) => [bordo, { flexDirection: 'row', alignItems: 'center', gap: spazio.sm, minHeight: TOCCO + 4, paddingLeft: spazio.sm + r.livello * RIENTRO, paddingRight: spazio.md, backgroundColor: pressed ? c.bgHover : c.bgPanel }]}
         >
           <Freccia size={20} color={r.conta ? c.textMuted : c.borderInput} />
-          <Icona size={20} color={r.aperta ? c.primaryHover : c.textMuted} />
-          <Testo numberOfLines={1} style={{ flex: 1, fontSize: 16, fontWeight: r.aperta ? '600' : undefined }}>{r.nome}</Testo>
-          {r.conta ? <Testo variante="mono" tono="muted" style={{ fontSize: 13 }}>{String(r.conta)}</Testo> : <Testo variante="aiuto">{t('vuota')}</Testo>}
+          <Icona size={22} color={r.aperta ? c.primaryHover : c.textMuted} />
+          <View style={{ flex: 1 }}>
+            <Testo numberOfLines={1} style={{ fontSize: 16, fontWeight: '600' }}>{r.nome}</Testo>
+            <Testo variante="aiuto">{r.conta ? t('{n} schede', { n: r.conta }) : t('vuota')}</Testo>
+          </View>
         </Pressable>
       );
     }
     const s = r.scheda;
-    const pagine = inAttesa.get(s.id);
+    const g = inAttesa.get(s.id);
+    const pagine = g?.pagine;
     const sotto = s.titolo || (s.nuova ? t('Creata qui') : '');
     const vista = !!s.daVedere && viste.has(s.id);
+    const ultimo = ultimoInvio.get(s.id);
+    const st = statoScheda(pagine ?? 0, ultimo?.stato, !!s.daVedere);
+    const testoRiga = st === 'inviare' ? t('{pagine} da inviare', { pagine: conta(pagine ?? 0) })
+      : ultimo && (st === 'arrivato' || st === 'drive' || st === 'caricamento') ? testoStato(ultimo)
+      : st === 'daVedere' ? (vista ? t('da vedere, fotografata') : t('da vedere')) : '';
+    const tonoRiga = st === 'inviare' ? c.warning : st === 'arrivato' ? c.success : st === 'caricamento' ? c.primaryHover : c.textMuted;
     return (
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={[s.segnatura || s.id, sotto, s.daVedere ? (vista ? t('da vedere, fotografata') : t('da vedere')) : '', pagine ? t('{pagine} da inviare', { pagine: conta(pagine) }) : ''].filter(Boolean).join(', ')}
         onPress={() => apri(s)}
-        style={({ pressed }) => [bordo, { flexDirection: 'row', alignItems: 'center', gap: spazio.sm + 2, minHeight: TOCCO + spazio.sm + 4, paddingVertical: spazio.xs, paddingLeft: spazio.sm + r.livello * RIENTRO + 28, paddingRight: spazio.md, backgroundColor: pressed ? c.bgHover : c.bgPanel }]}
+        style={({ pressed }) => [bordo, { flexDirection: 'row', alignItems: 'center', gap: spazio.sm + 4, minHeight: TOCCO + spazio.md + 4, paddingVertical: spazio.sm, paddingLeft: spazio.md + r.livello * RIENTRO, paddingRight: spazio.md, backgroundColor: pressed ? c.bgHover : c.bgPanel }]}
       >
-        <FileText size={18} color={pagine ? c.primaryHover : c.textMuted} />
+        {g?.miniatura
+          ? <Image source={{ uri: g.miniatura }} style={{ width: 40, height: 52, borderRadius: 6, backgroundColor: c.bgHover }} resizeMode="cover" resizeMethod="resize" accessibilityIgnoresInvertColors />
+          : <View style={{ width: 40, height: 52, borderRadius: 6, borderWidth: 1, borderStyle: 'dashed', borderColor: c.borderInput, alignItems: 'center', justifyContent: 'center' }}><FileText size={16} color={c.textMuted} /></View>}
         <View style={{ flex: 1, gap: 1 }}>
           <Testo variante="mono" numberOfLines={1}>{s.segnatura || s.id}</Testo>
           {!!sotto && (s.titolo
             ? <Testo variante="voce" numberOfLines={1} style={{ fontSize: 15, color: c.textSecondary }}>{sotto}</Testo>
             : <Testo variante="aiuto" numberOfLines={1}>{sotto}</Testo>)}
+          {!!testoRiga && <Testo variante="aiuto" numberOfLines={1} style={{ color: tonoRiga, fontWeight: st === 'inviare' ? '600' : undefined }}>{testoRiga}</Testo>}
         </View>
-        {!!s.daVedere && (vista ? <CircleCheck size={18} color={c.success} /> : <Eye size={18} color={c.textMuted} />)}
-        {!!pagine && (
-          <View style={{ minWidth: 22, minHeight: 22, paddingHorizontal: 6, borderRadius: raggio.tondo, alignItems: 'center', justifyContent: 'center', backgroundColor: c.primary }}>
-            <Testo variante="mono" maxFontSizeMultiplier={1.5} style={{ fontSize: 12, lineHeight: 16, fontWeight: '500', color: c.onPrimary }}>{String(pagine)}</Testo>
-          </View>
-        )}
       </Pressable>
     );
   };

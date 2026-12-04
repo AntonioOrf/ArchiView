@@ -23,7 +23,7 @@ name: Documento - testo riconosciuto, correzione che resta, ricerca nel testo
     text: Chiudi
     rightOf: Testo della pagina 1
 - assertNotVisible: Testo della pagina 1
-- tapOn: Chiudi
+- tapOn: Indietro
 - tapOn: Documenti
 - tapOn: Cerca nei documenti
 - inputText: zzprova

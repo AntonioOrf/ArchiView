@@ -55,7 +55,7 @@ export function Documento({ doc, onIndietro, onApri, onRinomina, onSposta, onEli
         <Pulsante variante="pericoloGhost" icona={Trash2} etichetta={t('Elimina il documento')} onPress={onElimina} />
       </View>
       {archivio && <Pulsante variante="ghost" icona={Archive} titolo={t('Manda all\'archivio «{nome}»', { nome: archivio })} onPress={onArchivio!} style={{ marginHorizontal: spazio.md, marginTop: -spazio.sm, alignSelf: 'flex-start' }} />}
-      <Testo variante="sezione" accessibilityRole="header" style={{ paddingHorizontal: spazio.md }}>{t('Pagine')}</Testo>
+      <Testo variante="aiuto" accessibilityRole="header" style={{ paddingHorizontal: spazio.md, fontSize: 12, fontWeight: '500' }}>{t('Pagine')}</Testo>
       {n > 1 && <Testo variante="aiuto" style={{ paddingHorizontal: spazio.md, marginTop: -spazio.sm }}>{t('Tieni premuta una pagina per selezionarla, poi trascinala per spostare tutte le selezionate.')}</Testo>}
     </View>
   );
@@ -68,10 +68,10 @@ export function Documento({ doc, onIndietro, onApri, onRinomina, onSposta, onEli
           onElimina={() => { onEliminaPagine(sel.scelte!.map(i => doc.pagine[i]?.file).filter((x): x is string => !!x)); sel.esci(); }} />
       ) : (
         <Intestazione titolo={doc.nome} sotto={sotto} onIndietro={onIndietro}
-          azioni={<>
-            <Pulsante variante="ghost" icona={Combine} etichetta={t('Unisci un altro documento in fondo')} onPress={onUnisci} />
-            <Pulsante variante="ghost" icona={Pencil} etichetta={t('Rinomina il documento')} onPress={() => setNome(doc.nome)} />
-          </>} />
+          altre={[
+            { titolo: t('Unisci un altro documento in fondo'), icona: Combine, onPress: onUnisci },
+            { titolo: t('Rinomina il documento'), icona: Pencil, onPress: () => setNome(doc.nome) }
+          ]} />
       )}
       <View style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: spazio.md, paddingBottom: SPORGENZA_BARRA + spazio.md }} {...finestra.scorrimento}>

@@ -39,6 +39,7 @@ function genera() {
   const chiaroGrezzo = blocco(css, ':root');
   const chiaro = conDivisore(risolvi(chiaroGrezzo, {}));
   const scuro = conDivisore(risolvi({ ...chiaroGrezzo, ...blocco(css, ':root.dark-theme') }, chiaro));
+  const bluScuro = conDivisore(risolvi({ ...chiaroGrezzo, ...blocco(css, ':root.blue-dark-theme') }, chiaro));
   const righe = (t) => Object.keys(chiaro).map(k => `    ${camel(k)}: '${t[k]}',`).join('\n');
   return `export const colori = {
   chiaro: {
@@ -46,6 +47,9 @@ ${righe(chiaro)}
   },
   scuro: {
 ${righe(scuro)}
+  },
+  bluScuro: {
+${righe(bluScuro)}
   }
 } as const;
 

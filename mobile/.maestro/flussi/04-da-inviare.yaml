@@ -17,8 +17,8 @@ name: Da inviare, Invia ora senza account
 - tapOn: OK
 - tapOn: "Reg\\. 41, 3 pagine.*"
 - tapOn: Apri 1v
-- assertVisible: "Pagina 2 di 3 · striscia per le altre"
-- tapOn: Chiudi
+- assertVisible: "Pagina 2 di 3"
+- tapOn: Indietro
 - assertVisible: Da inviare · 3 pagine
 - back
 - assertVisible: Fondo Prova, cambia archivio
