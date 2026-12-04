@@ -2,7 +2,7 @@ import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Images } from 'react-native-nitro-image';
 import { createWorkletRuntime, runOnRuntimeAsync, type WorkletRuntime } from 'react-native-worklets';
-import { applicaFiltro, canali, nitidezza, quadratoCentrale, SOGLIA_NITIDEZZA, type Filtro } from './filtri';
+import { canali, nitidezza, quadratoCentrale, SOGLIA_NITIDEZZA, type Filtro } from './filtri';
 import { misureJpeg } from './pagine';
 import Nativo from '../modules/nativo';
 import { colonnaPiega, type Angoli } from './scanner/bordi';
@@ -15,19 +15,8 @@ const GRADI_EXIF: Record<number, number> = { 3: 180, 6: 90, 8: 270 };
 
 /** ponytail: orientamenti specchiati (2, 4, 5, 7) non gestiti, le fotocamere non li producono.
  */
-export async function filtrata(uriSorgente: string, filtro: Filtro, uriDest: string): Promise<void> {
-  const img = await Images.loadFromFileAsync(percorso(uriSorgente));
-  const raw = await img.toRawPixelDataAsync(false);
-  runtimeFiltri ??= createWorkletRuntime({ name: 'filtri' });
-  const buffer = await runOnRuntimeAsync(runtimeFiltri, (px: ArrayBuffer, f: Filtro, formato: string) => {
-    'worklet';
-    applicaFiltro(f, new Uint8Array(px), formato);
-    return px;
-  }, raw.buffer, filtro, raw.pixelFormat);
-  let nuova = await Images.loadFromRawPixelDataAsync({ ...raw, buffer }, false);
-  const gradi = GRADI_EXIF[misureDi(uriSorgente)?.orientamento ?? 1];
-  if (gradi) nuova = await nuova.rotateAsync(gradi);
-  await nuova.saveToFileAsync(percorso(uriDest), 'jpg', 95);
+export function filtrata(uriSorgente: string, filtro: Filtro, uriDest: string): Promise<void> {
+  return Nativo.filtra(uriSorgente, filtro, uriDest, 95);
 }
 
 export async function sfocata(uri: string): Promise<boolean> {

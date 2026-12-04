@@ -2,10 +2,11 @@ package expo.modules.nativo
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapRegionDecoder
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.media.ExifInterface
+import android.graphics.Rect
 import android.net.Uri
 import com.google.android.gms.common.moduleinstall.ModuleInstall
 import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
@@ -20,6 +21,8 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.security.MessageDigest
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -55,21 +58,82 @@ class NativoModule : Module() {
         .addOnFailureListener { promise.reject(CodedException("ERR_SCANNER", it.message ?: "modulo dello scanner non installato", it)) }
     }
 
+    AsyncFunction("riduci") { sorgente: String, box: List<Double>? ->
+      if (box != null && box.size != 4) throw CodedException("ERR_BOX", "servono 4 coordinate", null)
+      val b = box ?: listOf(0.0, 0.0, 1.0, 1.0)
+      conFoto(percorso(sorgente), sorgente) { c ->
+        val x0 = Math.rint(b[0] * c.fw).toInt().coerceIn(0, c.fw)
+        val x1 = Math.rint(b[2] * c.fw).toInt().coerceIn(0, c.fw)
+        val y0 = Math.rint(b[1] * c.fh).toInt().coerceIn(0, c.fh)
+        val y1 = Math.rint(b[3] * c.fh).toInt().coerceIn(0, c.fh)
+        if (x1 <= x0 || y1 <= y0) throw CodedException("ERR_BOX", "ritaglio vuoto", null)
+        val kx = c.w.toDouble() / c.fw
+        val ky = c.h.toDouble() / c.fh
+        val ix0 = floor(x0 * kx).toInt()
+        val iy0 = floor(y0 * ky).toInt()
+        val ix1 = min(c.w, ceil(x1 * kx).toInt())
+        val iy1 = min(c.h, ceil(y1 * ky).toInt())
+        val pixel = ridimensiona(regioneRGB(c, ix0, iy0, ix1, iy1), ix1 - ix0, iy1 - iy0, 3, x0 * kx - ix0, y0 * ky - iy0, x1 * kx - ix0, y1 * ky - iy0, 224, 224)
+        mapOf("pixel" to pixel, "larghezza" to c.fw, "altezza" to c.fh)
+      }
+    }
+
+    AsyncFunction("rifinisci") { sorgente: String, angoli: List<Double> ->
+      if (angoli.size != 8) throw CodedException("ERR_ANGOLI", "servono 8 coordinate", null)
+      conFoto(percorso(sorgente), sorgente) { c ->
+        val quad = DoubleArray(8) { angoli[it] * if (it % 2 == 0) c.fw else c.fh }
+        val r = rifinitura(c, quad)
+        List(8) { r[it] / if (it % 2 == 0) c.fw else c.fh }
+      }
+    }
+
+    AsyncFunction("filtra") { sorgente: String, filtro: String, dest: String, qualita: Int ->
+      filtraFile(percorso(sorgente), filtro, percorso(dest), qualita)
+    }
+
+    Function("libera") { libera() }
+
     AsyncFunction("raddrizza") { sorgente: String, angoli: List<Double>, latoMassimo: Int, qualita: Int ->
       if (angoli.size != 8) throw CodedException("ERR_ANGOLI", "servono 8 coordinate", null)
       val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+      libera()
       val file = percorso(sorgente)
-      val gradi = when (ExifInterface(file).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
-        ExifInterface.ORIENTATION_ROTATE_90 -> 90
-        ExifInterface.ORIENTATION_ROTATE_180 -> 180
-        ExifInterface.ORIENTATION_ROTATE_270 -> 270
-        else -> 0
+      val gradi = gradiExif(file)
+      val dim = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+      BitmapFactory.decodeFile(file, dim)
+      val rw = dim.outWidth
+      val rh = dim.outHeight
+      if (rw <= 0 || rh <= 0) throw CodedException("ERR_SORGENTE", "immagine illeggibile: $sorgente", null)
+      val w = (if (gradi % 180 == 0) rw else rh).toFloat()
+      val h = (if (gradi % 180 == 0) rh else rw).toFloat()
+      val m = Matrix()
+      m.setRotate(gradi.toFloat())
+      when (gradi) {
+        90 -> m.postTranslate(rh.toFloat(), 0f)
+        180 -> m.postTranslate(rw.toFloat(), rh.toFloat())
+        270 -> m.postTranslate(0f, rw.toFloat())
       }
-      val bmp = BitmapFactory.decodeFile(file) ?: throw CodedException("ERR_SORGENTE", "immagine illeggibile: $sorgente", null)
+      val p = FloatArray(8) { i -> (angoli[i] * if (i % 2 == 0) w else h).toFloat() }
+      val inversa = Matrix()
+      m.invert(inversa)
+      val q = p.copyOf()
+      inversa.mapPoints(q)
+      val xs = floatArrayOf(q[0], q[2], q[4], q[6])
+      val ys = floatArrayOf(q[1], q[3], q[5], q[7])
+      val zona = Rect(
+        max(0, floor(xs.min()).toInt() - 2), max(0, floor(ys.min()).toInt() - 2),
+        min(rw, ceil(xs.max()).toInt() + 2), min(rh, ceil(ys.max()).toInt() + 2)
+      )
+      if (zona.width() <= 0 || zona.height() <= 0) throw CodedException("ERR_ANGOLI", "angoli fuori dall'immagine", null)
+      @Suppress("DEPRECATION")
+      val decoder = BitmapRegionDecoder.newInstance(file, false) ?: throw CodedException("ERR_SORGENTE", "immagine illeggibile: $sorgente", null)
+      val bmp = try {
+        decoder.decodeRegion(zona, null) ?: throw CodedException("ERR_SORGENTE", "immagine illeggibile: $sorgente", null)
+      } finally {
+        decoder.recycle()
+      }
+      m.preTranslate(zona.left.toFloat(), zona.top.toFloat())
       try {
-        val w = (if (gradi % 180 == 0) bmp.width else bmp.height).toFloat()
-        val h = (if (gradi % 180 == 0) bmp.height else bmp.width).toFloat()
-        val p = FloatArray(8) { i -> (angoli[i] * if (i % 2 == 0) w else h).toFloat() }
         fun lato(a: Int, b: Int) = hypot(p[2 * a] - p[2 * b], p[2 * a + 1] - p[2 * b + 1])
         val lw = (lato(0, 1) + lato(3, 2)) / 2
         val lh = (lato(0, 3) + lato(1, 2)) / 2
@@ -77,13 +141,6 @@ class NativoModule : Module() {
         val ow = max(1, (lw * k).roundToInt())
         val oh = max(1, (lh * k).roundToInt())
 
-        val m = Matrix()
-        m.setRotate(gradi.toFloat())
-        when (gradi) {
-          90 -> m.postTranslate(bmp.height.toFloat(), 0f)
-          180 -> m.postTranslate(bmp.width.toFloat(), bmp.height.toFloat())
-          270 -> m.postTranslate(0f, bmp.width.toFloat())
-        }
         val prospettiva = Matrix()
         val rettangolo = floatArrayOf(0f, 0f, ow.toFloat(), 0f, ow.toFloat(), oh.toFloat(), 0f, oh.toFloat())
         if (!prospettiva.setPolyToPoly(p, 0, rettangolo, 0, 4)) throw CodedException("ERR_ANGOLI", "quadrilatero degenere", null)

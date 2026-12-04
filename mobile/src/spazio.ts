@@ -1,7 +1,7 @@
 import { t } from './lingua';
 
-/** ponytail: peso fisso per pagina (JPEG di ML Kit 3–5 MB); se sbaglia, media dei file in coda. */
-export const PESO_FOTO = 5 * 1024 * 1024;
+/** ponytail: peso fisso per pagina (JPEG di ML Kit 3–5 MB, più l'originale tenuto fino all'invio); se sbaglia, media dei file in coda. */
+export const PESO_FOTO = 8 * 1024 * 1024;
 export const SOGLIA_FOTO = 150;
 
 export const fotoRimaste = (byteLiberi: number) => Math.max(0, Math.floor(byteLiberi / PESO_FOTO));

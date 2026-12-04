@@ -3,7 +3,8 @@ import * as Crypto from 'expo-crypto';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { prossimaEtichetta } from './etichette';
 import Nativo from '../modules/nativo';
-import { raddrizzata, ruotata, sfocata } from './immagini';
+import { filtrata, raddrizzata, ruotata, sfocata } from './immagini';
+import type { Filtro } from './filtri';
 import { inviatiScaduti, type DopoInvio } from './pagine';
 import type { Angoli } from './scanner/bordi';
 import { ScannerLotto, type Destinazione, type Lotto, type Modalita, type Pagina } from './contratto';
@@ -26,7 +27,27 @@ export type Bozza = {
   destinazione: Destinazione;
   pagine: Pagina[];
   sfocate?: string[];
+  angoli?: Record<string, Angoli>;
+  filtri?: Record<string, Filtro>;
 };
+
+const fileOriginale = (b: Bozza, file: string) => new File(cartellaLotto(b.id), `originale-${file}`);
+
+export function originaleDi(b: Bozza, file: string): { uri: string; angoli?: Angoli } | null {
+  if (!ScannerLotto.nomeFileValido(file)) return null;
+  const f = fileOriginale(b, file);
+  return f.exists ? { uri: f.uri, angoli: b.angoli?.[file] } : null;
+}
+
+function senzaOriginale(b: Bozza, file: string): Bozza {
+  const f = fileOriginale(b, file);
+  if (f.exists) f.delete();
+  if (!b.angoli?.[file] && !b.filtri?.[file]) return b;
+  const { [file]: _a, ...angoli } = b.angoli ?? {};
+  const { [file]: _f, ...filtri } = b.filtri ?? {};
+  const { angoli: _va, filtri: _vf, ...senza } = b;
+  return { ...senza, ...(Object.keys(angoli).length ? { angoli } : {}), ...(Object.keys(filtri).length ? { filtri } : {}) };
+}
 
 function radice(): Directory {
   const d = new Directory(Paths.document, 'lotti');
@@ -112,18 +133,25 @@ function prossimoNome(b: Bozza): string {
   return ScannerLotto.nomePagina(max + 1);
 }
 
-export async function aggiungiPagina(b: Bozza, uriSorgente: string, modalita: Modalita, extra?: { larghezza?: number; altezza?: number; etichetta?: string; nota?: string; sposta?: boolean }): Promise<Bozza> {
+export async function aggiungiPagina(b: Bozza, uriSorgente: string, modalita: Modalita, extra?: { larghezza?: number; altezza?: number; etichetta?: string; nota?: string; sposta?: boolean; originale?: string; angoli?: Angoli; filtro?: Filtro | null }): Promise<Bozza> {
   const nome = prossimoNome(b);
   const dest = new File(cartellaLotto(b.id), nome);
   if (dest.exists) dest.delete();
   if (extra?.sposta) new File(uriSorgente).moveSync(dest);
   else await new File(uriSorgente).copy(dest);
+  if (extra?.originale) {
+    const o = fileOriginale(b, nome);
+    if (o.exists) o.delete();
+    new File(extra.originale).moveSync(o);
+  }
   const pagina: Pagina = { file: nome, ...(await impronta(dest)), modalita };
   if (extra?.larghezza) pagina.larghezza = Math.round(extra.larghezza);
   if (extra?.altezza) pagina.altezza = Math.round(extra.altezza);
   if (extra?.etichetta?.trim()) pagina.etichetta = extra.etichetta.trim();
   if (extra?.nota?.trim()) pagina.nota = extra.nota.trim();
-  return salvaBozza({ ...b, pagine: [...b.pagine, pagina] });
+  const angoli = extra?.originale && extra.angoli ? { ...b.angoli, [nome]: extra.angoli } : b.angoli;
+  const filtri = extra?.originale && extra.filtro ? { ...b.filtri, [nome]: extra.filtro } : b.filtri;
+  return salvaBozza({ ...b, ...(angoli ? { angoli } : {}), ...(filtri ? { filtri } : {}), pagine: [...b.pagine, pagina] });
 }
 
 export async function riordinaLotti(ordine: { b: Bozza; pg: Pagina }[]): Promise<{ resta: Bozza; tolti: Bozza[] }> {
@@ -170,7 +198,7 @@ function testoPagina(b: Bozza, file: string, chiave: 'etichetta' | 'nota', valor
 export function rimuoviPagina(b: Bozza, file: string): Bozza {
   const f = fileDellaPagina(b, file);
   if (f.exists) f.delete();
-  return salvaBozza(conSfocate({ ...b, pagine: b.pagine.filter(p => p.file !== file) }, b.sfocate ?? []));
+  return salvaBozza(conSfocate({ ...senzaOriginale(b, file), pagine: b.pagine.filter(p => p.file !== file) }, b.sfocate ?? []));
 }
 
 function conSfocate(b: Bozza, sfocate: string[]): Bozza {
@@ -214,17 +242,18 @@ export async function dividiPagina(b: Bozza, file: string, frazione: number): Pr
   nb = await aggiungiPagina(nb, dx.uri, pg.modalita, { larghezza: dx.width, altezza: dx.height, etichetta: prossimaEtichetta(pg.etichetta), nota: pg.nota });
   const [psx, pdx] = nb.pagine.slice(-2);
   const pagine = [...b.pagine.slice(0, i), { ...psx, doppia: { lato: 'sx' as const } }, { ...pdx, doppia: { lato: 'dx' as const } }, ...b.pagine.slice(i + 1)];
-  const finale = salvaBozza(conSfocate({ ...nb, pagine }, b.sfocate ?? []));
+  const finale = salvaBozza(conSfocate({ ...senzaOriginale(nb, file), pagine }, b.sfocate ?? []));
   for (const uri of [sorgente.uri, sx.uri, dx.uri]) {
     try { new File(uri).delete(); } catch (e) { console.warn('[lotti] file temporaneo non eliminato', uri, e); }
   }
   return finale;
 }
 
-export async function sostituisciPagina(b: Bozza, file: string, uriNuova: string, dim?: { larghezza: number; altezza: number }): Promise<Bozza> {
+export async function sostituisciPagina(b: Bozza, file: string, uriNuova: string, dim?: { larghezza: number; altezza: number }, tieniOriginale = false): Promise<Bozza> {
   const vecchia = b.pagine.find(p => p.file === file);
   if (!vecchia) throw new Error('pagina_assente');
   await rimpiazzaFile(fileDellaPagina(b, file), uriNuova);
+  if (!tieniOriginale) b = senzaOriginale(b, file);
   const { larghezza: _l, altezza: _a, ...resto } = vecchia;
   const pagina: Pagina = { ...resto, ...(await impronta(fileDellaPagina(b, file))) };
   if (dim) { pagina.larghezza = Math.round(dim.larghezza); pagina.altezza = Math.round(dim.altezza); }
@@ -237,8 +266,18 @@ export async function ruotaPagina(b: Bozza, file: string): Promise<Bozza> {
 }
 
 export async function ritagliaPagina(b: Bozza, file: string, q: Angoli): Promise<Bozza> {
-  const img = await raddrizzata(fileDellaPagina(b, file).uri, q);
-  return sostituisciPagina(b, file, img.uri, { larghezza: img.width, altezza: img.height });
+  const orig = originaleDi(b, file);
+  let img = await raddrizzata(orig ? orig.uri : fileDellaPagina(b, file).uri, q);
+  const filtro = orig ? b.filtri?.[file] : undefined;
+  if (filtro) {
+    const dest = new File(Paths.cache, `filtrata-${Date.now()}.jpg`);
+    await filtrata(img.uri, filtro, dest.uri);
+    const prima = new File(img.uri);
+    if (prima.exists) prima.delete();
+    img = { ...img, uri: dest.uri };
+  }
+  const nb = await sostituisciPagina(b, file, img.uri, { larghezza: img.width, altezza: img.height }, !!orig);
+  return orig ? salvaBozza({ ...nb, angoli: { ...nb.angoli, [file]: q } }) : nb;
 }
 
 export function uriAnteprima(b: Bozza, p: Pagina): string {
@@ -275,8 +314,10 @@ export function eliminaLotto(b: Bozza): void {
 }
 
 export function segnaInviato(b: Bozza, regola: DopoInvio): void {
-  if (regola.modo === 'subito') eliminaLotto(b);
-  else salvaBozza({ ...b, stato: 'inviato', inviatoIl: isoLocale(new Date()) });
+  if (regola.modo === 'subito') { eliminaLotto(b); return; }
+  let nb = b;
+  for (const p of b.pagine) nb = senzaOriginale(nb, p.file);
+  salvaBozza({ ...nb, stato: 'inviato', inviatoIl: isoLocale(new Date()) });
 }
 
 export function pulisciInviati(regola: DopoInvio, ora = new Date()): void {
