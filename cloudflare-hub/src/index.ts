@@ -7,6 +7,7 @@ import { handleAddMember, handleListMembers, handleRevokeMember } from './routes
 import { handleGetVersion, handleListVersions } from './routes/versions';
 import { handleDeleteChunk, handleGetIndex, handlePutIndex } from './routes/attachments';
 import { handleRealtimeAuth } from './routes/realtime';
+import { handleStatisticheScanner } from './routes/scanner';
 
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -20,6 +21,10 @@ export default {
       if (seg.length === 0) return json({ service: 'archiview-hub', ok: true });
 
       if (seg[0] !== 'api') return err(404, 'Not found');
+
+      if (seg.length === 3 && seg[1] === 'scanner' && seg[2] === 'statistiche' && M === 'POST') {
+        return handleStatisticheScanner(req, env);
+      }
 
       if (seg[1] === 'repos') {
         if (seg.length === 2 && M === 'POST') return handleCreateRepo(req, env);

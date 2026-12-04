@@ -63,3 +63,14 @@ CREATE TABLE IF NOT EXISTS rate_counters (
   PRIMARY KEY (bucket, window_start)
 );
 CREATE INDEX IF NOT EXISTS idx_rate_window ON rate_counters(window_start);
+
+CREATE TABLE IF NOT EXISTS scanner_pagine (
+  id_anonimo TEXT NOT NULL,
+  ricevuto   INTEGER NOT NULL,
+  app        TEXT NOT NULL,
+  android    TEXT NOT NULL,
+  telefono   TEXT NOT NULL,
+  dati       TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_scanner_ricevuto ON scanner_pagine(ricevuto);
+CREATE INDEX IF NOT EXISTS idx_scanner_id ON scanner_pagine(id_anonimo);

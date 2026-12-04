@@ -27,30 +27,50 @@ async function bump(env: Env, bucket: string, windowStart: number): Promise<numb
   return row?.count ?? 1;
 }
 
-export async function enforceCreateLimits(env: Env, ip: string): Promise<LimitResult> {
+export interface Limiti {
+  perMinuto: number;
+  perGiorno: number;
+  globaleGiorno: number;
+}
+
+const MESSAGGI_STANDARD: [string, string, string] = [
+  'Troppe richieste, riprova tra poco.',
+  'Limite giornaliero raggiunto per questo dispositivo.',
+  'Limite giornaliero globale raggiunto, riprova domani.',
+];
+
+export async function enforceLimits(env: Env, prefisso: string, ip: string, l: Limiti, messaggi = MESSAGGI_STANDARD): Promise<LimitResult> {
   const now = Date.now();
   const minute = Math.floor(now / MINUTE) * MINUTE;
   const day = Math.floor(now / DAY) * DAY;
   const minReset = Math.ceil((minute + MINUTE - now) / 1000);
   const dayReset = Math.ceil((day + DAY - now) / 1000);
 
-  const perIpMin = intVar(env.CREATE_MAX_PER_IP_MIN, 5);
-  const perIpDay = intVar(env.CREATE_MAX_PER_IP_DAY, 20);
-  const globalDay = intVar(env.CREATE_MAX_GLOBAL_DAY, 500);
-
-  if ((await bump(env, `ipmin:${ip}`, minute)) > perIpMin) {
-    return { ok: false, retryAfterSec: minReset, reason: 'Troppe richieste di creazione, riprova tra poco.' };
+  if ((await bump(env, `${prefisso}ipmin:${ip}`, minute)) > l.perMinuto) {
+    return { ok: false, retryAfterSec: minReset, reason: messaggi[0] };
   }
-  if ((await bump(env, `ipday:${ip}`, day)) > perIpDay) {
-    return { ok: false, retryAfterSec: dayReset, reason: 'Limite giornaliero di repository raggiunto per questo dispositivo.' };
+  if ((await bump(env, `${prefisso}ipday:${ip}`, day)) > l.perGiorno) {
+    return { ok: false, retryAfterSec: dayReset, reason: messaggi[1] };
   }
-  if ((await bump(env, 'global', day)) > globalDay) {
-    return { ok: false, retryAfterSec: dayReset, reason: 'Limite giornaliero globale raggiunto, riprova domani.' };
+  if ((await bump(env, `${prefisso}global`, day)) > l.globaleGiorno) {
+    return { ok: false, retryAfterSec: dayReset, reason: messaggi[2] };
   }
 
   await env.DB.prepare('DELETE FROM rate_counters WHERE window_start < ?').bind(now - 2 * DAY).run();
 
   return { ok: true, retryAfterSec: 0, reason: '' };
+}
+
+export function enforceCreateLimits(env: Env, ip: string): Promise<LimitResult> {
+  return enforceLimits(env, '', ip, {
+    perMinuto: intVar(env.CREATE_MAX_PER_IP_MIN, 5),
+    perGiorno: intVar(env.CREATE_MAX_PER_IP_DAY, 20),
+    globaleGiorno: intVar(env.CREATE_MAX_GLOBAL_DAY, 500),
+  }, [
+    'Troppe richieste di creazione, riprova tra poco.',
+    'Limite giornaliero di repository raggiunto per questo dispositivo.',
+    'Limite giornaliero globale raggiunto, riprova domani.',
+  ]);
 }
 
 export async function verifyTurnstile(env: Env, req: Request, ip: string, token: string | null): Promise<boolean> {
