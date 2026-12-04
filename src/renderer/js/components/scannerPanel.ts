@@ -130,7 +130,7 @@ async function _scCreaArchivio(nome) {
         const base = await window.apiBrowser.selectBaseDirectory(_scT('dialog_select_folder', 'Seleziona la posizione per la nuova cartella'));
         if (!base) return;
         await window.salvaTutto();
-        if (!await window.apiBrowser.createWorkspaceInPath(base, nome, null)) throw new Error('archivio_non_creato');
+        if (!await window.apiBrowser.createWorkspaceInPath(base, nome, { autoStartTrasformaPersonale: true })) throw new Error('archivio_non_creato');
     } catch (e) {
         console.error('[scanner] archivio non creato:', nome, e);
         mostraMessaggio(_scErrore(e && e.message), 'error');
