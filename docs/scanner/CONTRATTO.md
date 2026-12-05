@@ -99,6 +99,8 @@ Le stringhe facoltative vengono ripulite dagli spazi esterni; vuote equivalgono 
 | `etichetta` | no | stringa ≤ 32 caratteri, es. `12v` |
 | `nota` | no | stringa ≤ 500 caratteri, es. `rifilata in basso`: sul desktop finisce nel campo Note della scheda come `1v: rifilata in basso` (`p. 3` senza etichetta), dopo la nota del lotto |
 | `doppia` | no | `{ "lato": "sx" \| "dx" }`: metà di una pagina doppia divisa sulla piega |
+| `filtro` | no | `migliora` \| `grigi` \| `bn`: filtro già applicato all'immagine del file (informativo, il desktop non rifiltra) |
+| `testo` | no | testo semplice riconosciuto (OCR) o corretto sul telefono, ≤ 20000 caratteri: sul desktop diventa la trascrizione dell'allegato (righe e paragrafi conservati, HTML escapato); col PDF unico, una sezione `[p. N]` per pagina |
 
 ### 2.2 Destinazione
 
@@ -165,7 +167,7 @@ Il validatore non produce frasi: `{ codice, percorso }`, con `percorso` del tipo
 `campo_valore_non_valido` · `pagine_non_valide` · `pagine_vuote` · `troppe_pagine` ·
 `pagina_non_valida` · `file_non_valido` · `file_duplicato` · `sha256_non_valido` ·
 `byte_non_validi` · `modalita_non_valida` · `dimensione_non_valida` · `doppia_non_valida` ·
-`archivio_non_valido`
+`filtro_non_valido` · `archivio_non_valido`
 
 Errori della **ricezione** (desktop, `src/main/scanner/arrivoLotti.ts`), per lotto:
 `id_non_valido` (nome di cartella) · `id_duplicato` · `manifest_non_leggibile` ·
@@ -262,3 +264,4 @@ Codici: `archivio_non_valido` · `schede_non_valide` · `scheda_non_valida` ·
 | 1 | 2026-10-11 | Chiavi facoltative `archivio`, `archivioNuovo`, `destinazione.schedaId` (§2.5); elenco delle schede per archivio in `archivi/` (§4.3) al posto del file unico. |
 | 1 | 2026-10-11 | Elenco delle schede (§4.3): chiavi facoltative `titolo` per scheda e `cartelle` (anche vuote). |
 | 1 | 2026-10-12 | Chiave facoltativa `nota` della pagina (§2.1); elenco delle schede: chiave facoltativa `daVedere` (§4.3). |
+| 1 | 2026-12-04 | Chiavi facoltative `filtro` e `testo` della pagina (§2.1). Un desktop precedente le scarta senza errore. |

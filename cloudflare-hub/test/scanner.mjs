@@ -1,5 +1,6 @@
 const BASE = process.argv[2] || 'http://localhost:8787';
 const URL_STAT = `${BASE}/api/scanner/statistiche`;
+const LOCALE = /^http:\/\/(localhost|127\.0\.0\.1)/.test(BASE);
 
 let passed = 0, failed = 0;
 function assert(cond, msg) {
@@ -17,7 +18,7 @@ const pagina = (extra = {}) => ({
 const lotto = (extra = {}) => ({ id: '7f3a-91c2-4be0', app: '0.4.4', android: '15', telefono: 'Pixel 8', pagine: [pagina()], ...extra });
 const invia = (corpo, ip = '10.0.0.1') => fetch(URL_STAT, {
   method: 'POST',
-  headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip },
+  headers: { 'Content-Type': 'application/json', ...(LOCALE ? { 'CF-Connecting-IP': ip } : {}) },
   body: typeof corpo === 'string' ? corpo : JSON.stringify(corpo),
 });
 
@@ -48,10 +49,14 @@ async function main() {
   r = await invia('x'.repeat(70 * 1024), ip);
   assert(r.status === 413, 'corpo oltre 64 KB → 413');
 
-  const altro = `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.2`;
-  const stati = [];
-  for (let i = 0; i < 6; i++) stati.push((await invia(lotto(), altro)).status);
-  assert(stati.slice(0, 5).every((s) => s === 200) && stati[5] === 429, 'sesto invio nello stesso minuto → 429');
+  if (LOCALE) {
+    const altro = `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.2`;
+    const stati = [];
+    for (let i = 0; i < 6; i++) stati.push((await invia(lotto(), altro)).status);
+    assert(stati.slice(0, 5).every((s) => s === 200) && stati[5] === 429, 'sesto invio nello stesso minuto → 429');
+  } else {
+    console.log('  - limite al minuto provato solo in locale');
+  }
 
   r = await fetch(URL_STAT, { method: 'GET' });
   assert(r.status === 404, 'GET → 404, nessuna lettura pubblica');

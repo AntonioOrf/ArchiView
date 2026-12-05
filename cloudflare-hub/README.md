@@ -19,6 +19,17 @@ su Drive personale). Il client sta nel main di ArchiView: `src/main/ipc/hubIpc.t
 | `POST /api/repos/:id/attachments/index` | membro | `{files?, chunks?}` upsert last-writer-wins |
 | `DELETE /api/repos/:id/attachments/chunks/:hash` | uploader/owner | pulizia post-revoca |
 | `POST /api/repos/:id/realtime-auth` | membro/owner | `{socketId, channel}` → `{auth}`: firma per iscriversi a `private-repo-:id` |
+| `POST /api/scanner/statistiche` | nessuna, limiti per IP (5/min, 50/giorno, 500/giorno in tutto) | `{id, app, android, telefono, pagine[1..100]}` → `{ricevute}`; corpo ≤64 KB |
+
+Le statistiche dello scanner (ArchiScanner, opzione «Aiuta a migliorare lo scanner») vanno in
+`scanner_pagine`, una riga per pagina con i soli campi ammessi da `routes/scanner.ts`: niente
+immagini né testi. Non c'è una route di lettura; le righe più vecchie di 24 mesi si cancellano a
+ogni invio. Lettura e cancellazione su richiesta (email con il codice anonimo):
+
+```bash
+npx wrangler d1 export archiview-hub --remote --table=scanner_pagine --output=scanner.sql
+npx wrangler d1 execute archiview-hub --remote --command "DELETE FROM scanner_pagine WHERE id_anonimo = 'xxxx-xxxx-xxxx'"
+```
 
 Dopo ogni push riuscito il Worker pubblica `hub-updated {version}` su `private-repo-:id`
 (Pusher REST, in `waitUntil`). Nessun endpoint pubblica per conto del client: il vecchio
@@ -76,6 +87,12 @@ node test/smoke.mjs http://localhost:8787 dev-secret
 
 Copre: create → push v1 → pull → push concorrente (409) → add/revoke membro
 (chiave revocata → 401) → indice allegati → ping.
+
+Statistiche dello scanner (validazione, 413, 429, nessuna lettura pubblica):
+
+```bash
+npm run scanner -- http://localhost:8787
+```
 
 ## Note architetturali
 
