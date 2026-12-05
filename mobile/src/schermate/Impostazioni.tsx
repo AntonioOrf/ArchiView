@@ -9,7 +9,6 @@ import { localeDate, t, type SceltaLingua } from '../lingua';
 import { quantiGiorni, type DopoInvio } from '../pagine';
 import { raggio, spazio, tipo, TOCCO, useColori, type Tema } from '../theme';
 import { Pulsante } from '../ui/Pulsante';
-import { Riquadro } from '../ui/Riquadro';
 import { Testo } from '../ui/Testo';
 
 type Props = {
@@ -18,13 +17,6 @@ type Props = {
   onEsci: () => void;
   dopoInvio: DopoInvio;
   onDopoInvio: (d: DopoInvio) => void;
-  abbinamento: { archivio: string; host: string } | null;
-  archivio?: string;
-  inCoda: boolean;
-  invioInCorso: boolean;
-  onAbbina: () => void;
-  onInviaWifi: () => void;
-  onScollega: () => void;
   copiaDocumenti: boolean;
   ultimaCopia?: string;
   onCopiaDocumenti: (v: boolean) => void;
@@ -37,9 +29,6 @@ type Props = {
   lingua: SceltaLingua;
   onLingua: (l: SceltaLingua) => void;
   onIndietro: () => void;
-  onProvaBordi?: () => void;
-  onScanner?: () => void;
-  onVerificaFoto?: () => void;
   nuova: Nuova | null;
   onAggiorna: (n: Nuova) => void;
 };
@@ -213,22 +202,6 @@ export function Impostazioni(p: Props) {
             onPress={() => Linking.openURL(informativa()).catch(e => avviso(t('Errore'), t('Informativa non aperta: {motivo}', { motivo: e?.message || String(e) })))} />
         </Sezione>
 
-        <Sezione titolo={t('Wi-Fi diretto')}>
-          <Riga><Testo variante="aiuto">{t('Senza Drive né account: il telefono manda le pagine al computer sulla stessa rete. Sul computer: pannello «Dal telefono» → «Ricevi via Wi-Fi, senza Drive…», poi inquadra il QR.')}</Testo></Riga>
-          {p.abbinamento ? (
-            <Riga>
-              <Testo>{t('Collegato a «{archivio}» ({host})', p.abbinamento)}</Testo>
-              {!!p.archivio && p.abbinamento.archivio !== p.archivio && (
-                <Riquadro tono="avviso"><Testo variante="aiuto" tono="main">{t('Sul computer è aperto un altro archivio: le pagine di «{archivio}» verranno rifiutate.', { archivio: p.archivio })}</Testo></Riquadro>
-              )}
-              <Pulsante variante="primario" titolo={t('Invia via Wi-Fi')} disabilitato={!p.inCoda || p.invioInCorso} onPress={p.onInviaWifi} style={{ borderRadius: raggio.md }} />
-            </Riga>
-          ) : (
-            <RigaVoce etichetta={t('Abbina col computer')} onPress={p.onAbbina} />
-          )}
-          {!!p.abbinamento && <RigaVoce etichetta={t('Scollega')} onPress={p.onScollega} />}
-        </Sezione>
-
         <Sezione titolo={t('Tema')}>
           <View accessibilityRole="radiogroup">
             {temi.map(([valore, nome], k) => (
@@ -267,9 +240,6 @@ export function Impostazioni(p: Props) {
                 onPress={() => Linking.openURL(noteVersione(agg.nuova.versione)).catch(e => avviso(t('Errore'), t('Note della versione non aperte: {motivo}', { motivo: e?.message || String(e) })))} />]
           )}
         </Sezione>
-        {__DEV__ && p.onProvaBordi && <Pulsante variante="secondario" titolo="Prova bordi (debug)" onPress={p.onProvaBordi} />}
-        {__DEV__ && p.onScanner && <Pulsante variante="secondario" titolo="Scanner ArchiView (debug)" onPress={p.onScanner} />}
-        {__DEV__ && p.onVerificaFoto && <Pulsante variante="secondario" titolo="Verifica foto (debug)" onPress={p.onVerificaFoto} />}
       </ScrollView>
     </View>
   );

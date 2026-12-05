@@ -9,7 +9,7 @@ import { Testo } from './Testo';
 type Icona = ComponentType<{ size?: number; color?: string }>;
 export type VoceAltre = { titolo: string; icona: Icona; pericolo?: boolean; onPress: () => void };
 
-type Props = { titolo: string; sotto?: string; onIndietro?: () => void; chiudi?: boolean; azioni?: ReactNode; altre?: VoceAltre[]; mono?: boolean; piccolo?: boolean };
+type Props = { titolo: string; sotto?: string; onIndietro?: () => void; chiudi?: boolean; azioni?: ReactNode; altre?: VoceAltre[]; mono?: boolean; piccolo?: boolean; etichettaIndietro?: string };
 
 function Altre({ voci }: { voci: VoceAltre[] }) {
   const c = useColori();
@@ -45,13 +45,13 @@ function Altre({ voci }: { voci: VoceAltre[] }) {
   );
 }
 
-export function Intestazione({ titolo, sotto, onIndietro, chiudi, azioni, altre, mono, piccolo }: Props) {
+export function Intestazione({ titolo, sotto, onIndietro, chiudi, azioni, altre, mono, piccolo, etichettaIndietro }: Props) {
   const c = useColori();
   const Freccia = chiudi ? X : ArrowLeft;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spazio.sm, paddingHorizontal: spazio.sm + spazio.xs, paddingTop: spazio.sm, paddingBottom: spazio.xs }}>
       {onIndietro ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={chiudi ? t('Chiudi') : t('Indietro')} onPress={onIndietro} hitSlop={4}
+        <Pressable accessibilityRole="button" accessibilityLabel={etichettaIndietro ?? (chiudi ? t('Chiudi') : t('Indietro'))} onPress={onIndietro} hitSlop={4}
           style={({ pressed }) => ({ width: TOCCO, height: TOCCO, alignItems: 'center', justifyContent: 'center', borderRadius: raggio.tondo, backgroundColor: pressed ? c.bgHover : 'transparent' })}>
           <Freccia size={22} color={c.textMain} strokeWidth={2} />
         </Pressable>

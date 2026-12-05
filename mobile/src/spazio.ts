@@ -1,6 +1,6 @@
 import { t } from './lingua';
 
-/** ponytail: peso fisso per pagina (JPEG di ML Kit 3–5 MB, più l'originale tenuto fino all'invio); se sbaglia, media dei file in coda. */
+/** ponytail: peso fisso per pagina (pagina raddrizzata a 3000 px ~1,7–2 MB, più l'originale 4080×3060 tenuto fino all'invio); se sbaglia, media dei file in coda. */
 export const PESO_FOTO = 8 * 1024 * 1024;
 export const SOGLIA_FOTO = 150;
 

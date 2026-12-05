@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { alternaCartella, chiaveDestinazione, configDaDatabase, destinazioneDi, nomeArchivioValido, perArchivio, righeAlbero, tutteLeCartelle } from '../src/scelta.ts';
+import { alternaCartella, chiaveDestinazione, configDaDatabase, destinazioneDi, nomeArchivioValido, righeAlbero, tutteLeCartelle } from '../src/scelta.ts';
 
 const ScannerLotto = createRequire(import.meta.url)('../../src/shared/scannerLotto.ts');
 
@@ -105,15 +105,6 @@ test('cartelle aperte: l\'ultima aperta è quella corrente, chiudere toglie le f
   assert.deepEqual(alternaCartella(a, 'Registri'), ['Mappe']);
   assert.deepEqual(alternaCartella(['Reg', 'Registri/x'], 'Reg'), ['Registri/x']);
   assert.deepEqual(tutteLeCartelle(['A/B/C', '', 'A', 'D']), ['A', 'A/B', 'A/B/C', 'D']);
-});
-
-test("Wi-Fi: solo i lotti dell'archivio abbinato, nome normalizzato; senza archivio passano", () => {
-  const passa = perArchivio('Notai_ArchiView', ScannerLotto.nomeArchivio);
-  assert.ok(passa({ archivio: 'Notai' }));
-  assert.ok(passa({ archivio: ' Notai_ArchiView ' }));
-  assert.ok(passa({}));
-  assert.equal(passa({ archivio: 'Podestà' }), false);
-  assert.equal(passa({ archivio: 'notai' }), false);
 });
 
 test('stato di una scheda: pagine da inviare, poi ultimo invio, poi da vedere', async () => {

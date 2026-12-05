@@ -33,6 +33,19 @@ export async function sfocata(uri: string): Promise<boolean> {
 
 export type Immagine = { uri: string; width: number; height: number };
 
+export async function dividiImmagine(uri: string, frazione: number): Promise<{ sx: Immagine; dx: Immagine }> {
+  const intera = await ImageManipulator.manipulate(uri).renderAsync();
+  const piega = Math.round(Math.min(0.9, Math.max(0.1, frazione)) * intera.width);
+  const meta = async (originX: number, width: number) => {
+    const ctx = ImageManipulator.manipulate(uri);
+    ctx.crop({ originX, originY: 0, width, height: intera.height });
+    return (await ctx.renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: 1 });
+  };
+  const sx = await meta(0, piega);
+  const dx = await meta(piega, intera.width - piega);
+  return { sx, dx };
+}
+
 export async function ruotata(uri: string): Promise<Immagine> {
   const ctx = ImageManipulator.manipulate(uri);
   ctx.rotate(90);

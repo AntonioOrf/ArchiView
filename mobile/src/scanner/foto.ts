@@ -57,6 +57,7 @@ export type EsitoFoto = {
   zoom: Angoli;
   larghezza: number;
   altezza: number;
+  luce: number;
   ms: { riduci: number; rete: number; zoom: number; rifinisci: number };
 };
 
@@ -67,7 +68,10 @@ export async function angoliFoto(nativo: NativoFoto, model: TensorflowModel, uri
   const { angoli: rete, p } = leggi(model, r.pixel);
   const t2 = performance.now();
   const ms = { riduci: t1 - t0, rete: t2 - t1, zoom: 0, rifinisci: 0 };
-  const base = { p, rete, larghezza: r.larghezza, altezza: r.altezza, ms };
+  let somma = 0;
+  for (let i = 0; i < r.pixel.length; i++) somma += r.pixel[i];
+  const luce = r.pixel.length ? somma / r.pixel.length / 255 : 0;
+  const base = { p, rete, larghezza: r.larghezza, altezza: r.altezza, luce, ms };
   if (p < P_PAGINA) return { ...base, angoli: null, zoom: rete };
   let zoom = rete;
   const box = rettangoloZoom(rete, r.larghezza, r.altezza);

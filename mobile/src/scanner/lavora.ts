@@ -3,16 +3,20 @@ import type { Filtro } from '../filtri';
 
 export type Modo = Exclude<Filtro, 'migliora'>;
 
-export type PaginaScattata = { pagina: string; originale: string; angoli: Angoli | null; larghezza: number; altezza: number; filtro: Filtro | null; filtrata?: string };
+export type Scatto = { auto: boolean; ms: number };
+
+export type PaginaScattata = { pagina: string; originale: string; angoli: Angoli | null; larghezza: number; altezza: number; filtro: Filtro | null; filtrata?: string; previsti: Angoli | null; luce: number | null; originaleL: number; originaleA: number; scatto?: Scatto };
+
+export type MisureFoto = { angoli: Angoli | null; luce: number; larghezza: number; altezza: number };
 
 export type DipLavora = {
-  angoli(uri: string): Promise<Angoli | null>;
+  angoli(uri: string): Promise<MisureFoto>;
   libera(): void;
   raddrizza(uri: string, angoli: Angoli): Promise<{ uri: string; width: number; height: number }>;
   filtra(uri: string, filtro: Filtro): Promise<string>;
 };
 
-const intera = (uri: string, filtro: Filtro | null = null): PaginaScattata => ({ pagina: uri, originale: uri, angoli: null, larghezza: 0, altezza: 0, filtro });
+const intera = (uri: string, filtro: Filtro | null = null, m?: MisureFoto): PaginaScattata => ({ pagina: uri, originale: uri, angoli: null, larghezza: 0, altezza: 0, filtro, previsti: null, luce: m?.luce ?? null, originaleL: m?.larghezza ?? 0, originaleA: m?.altezza ?? 0 });
 
 async function conFiltro(d: Pick<DipLavora, 'filtra'>, p: PaginaScattata): Promise<PaginaScattata> {
   if (!p.filtro) return p;
@@ -20,11 +24,12 @@ async function conFiltro(d: Pick<DipLavora, 'filtra'>, p: PaginaScattata): Promi
 }
 
 export async function lavoraFoto(d: DipLavora, uri: string, filtro: Filtro | null = null): Promise<PaginaScattata> {
-  const angoli = await d.angoli(uri);
-  if (!angoli) return conFiltro(d, intera(uri, filtro));
+  const m = await d.angoli(uri);
+  const angoli = m.angoli;
+  if (!angoli) return conFiltro(d, intera(uri, filtro, m));
   d.libera();
   const r = await d.raddrizza(uri, angoli);
-  return conFiltro(d, { pagina: r.uri, originale: uri, angoli, larghezza: r.width, altezza: r.height, filtro });
+  return conFiltro(d, { pagina: r.uri, originale: uri, angoli, larghezza: r.width, altezza: r.height, filtro, previsti: angoli, luce: m.luce, originaleL: m.larghezza, originaleA: m.altezza });
 }
 
 export function filiDi(p: PaginaScattata): string[] {
@@ -33,7 +38,8 @@ export function filiDi(p: PaginaScattata): string[] {
 
 export async function ritagliaScattata(d: Pick<DipLavora, 'raddrizza' | 'filtra'>, cancella: (uri: string) => void, p: PaginaScattata, q: Angoli): Promise<PaginaScattata> {
   const r = await d.raddrizza(p.originale, q);
-  const n = await conFiltro(d, { pagina: r.uri, originale: p.originale, angoli: q, larghezza: r.width, altezza: r.height, filtro: p.filtro });
+  const { filtrata: _f, ...base } = p;
+  const n = await conFiltro(d, { ...base, pagina: r.uri, angoli: q, larghezza: r.width, altezza: r.height });
   filiDi(p).filter(u => u !== p.originale).forEach(cancella);
   return n;
 }

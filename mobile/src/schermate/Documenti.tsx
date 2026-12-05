@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Image, Pressable, View } from 'react-native';
-import { Folder, Search, Trash2 } from 'lucide-react-native';
+import { FlatList, Pressable, View } from 'react-native';
+import { Miniatura } from '../ui/Miniatura';
+import { Camera, Folder, Search, Trash2 } from 'lucide-react-native';
 import { cartelleConConta, documentiDi, LUNGHEZZA_NOME, nomeValido, quando, type Documento } from '../elencoDocumenti';
 import { uriPagina } from '../documenti';
 import { t } from '../lingua';
@@ -26,6 +27,7 @@ type Props = {
   onNuovaCartella: (nome: string) => void;
   onEliminaCartella: (nome: string) => void;
   onCambiaArchivio: () => void;
+  onFotoLibera: () => void;
 };
 
 export function Documenti(p: Props) {
@@ -74,6 +76,7 @@ export function Documenti(p: Props) {
         <Campo placeholder={t('Cerca nome o testo riconosciuto')} segnapostoBreve={t('Cerca')} value={q} onChangeText={setQ} accessibilityLabel={t('Cerca nei documenti')} style={{ paddingLeft: 42 }} />
         <View pointerEvents="none" style={{ position: 'absolute', left: spazio.md + 14, top: 15 }}><Search size={18} color={c.textMuted} /></View>
       </View>
+      <Pulsante variante="ghost" icona={Camera} titolo={t('Foto libera, senza ritaglio')} onPress={p.onFotoLibera} style={{ marginHorizontal: spazio.md, alignSelf: 'flex-start' }} />
       {!q.trim() && creando && formCartella}
       {!q.trim() && (!!cartelle.length || !creando) && (
         <Gruppo>
@@ -105,6 +108,7 @@ export function Documenti(p: Props) {
         onIndietro={p.onIndietro}
         azioni={!elenco.length ? <Pulsante variante="pericoloGhost" icona={Trash2} etichetta={t('Elimina la cartella {nome}', { nome: p.cartella })} onPress={() => p.onEliminaCartella(p.cartella!)} /> : undefined}
       />
+      <Pulsante variante="ghost" icona={Camera} titolo={t('Foto libera, senza ritaglio')} onPress={p.onFotoLibera} style={{ marginHorizontal: spazio.md, alignSelf: 'flex-start' }} />
       {!elenco.length && <Testo variante="aiuto" style={{ paddingHorizontal: spazio.md }}>{t('Cartella vuota.')}</Testo>}
     </View>
   );
@@ -126,7 +130,7 @@ export function Documenti(p: Props) {
         })}
       >
         <View style={{ width: 40, height: 52, borderRadius: 6, borderWidth: 1, borderColor: c.divisore, overflow: 'hidden', backgroundColor: c.bgHover }}>
-          {!!d.pagine[0] && <Image source={{ uri: uriPagina(d, d.pagine[0]) }} style={{ flex: 1 }} resizeMode="cover" resizeMethod="resize" accessibilityIgnoresInvertColors />}
+          {!!d.pagine[0] && <Miniatura uri={uriPagina(d, d.pagine[0])} style={{ flex: 1 }} resizeMode="cover" />}
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Testo numberOfLines={1}>{d.nome}</Testo>

@@ -6,7 +6,7 @@ const Q = [0, 0, 1, 0, 1, 1, 0, 1];
 
 function dip(registro, { angoli = Q, rompi = null, rompiFiltro = false } = {}) {
   return {
-    angoli: async uri => { registro.push(`angoli ${uri}`); if (uri === rompi) throw new Error('rotta'); return angoli; },
+    angoli: async uri => { registro.push(`angoli ${uri}`); if (uri === rompi) throw new Error('rotta'); return { angoli, luce: 0.6, larghezza: 3000, altezza: 4000 }; },
     libera: () => registro.push('libera'),
     raddrizza: async (uri, q) => { registro.push(`raddrizza ${uri}`); return { uri: `${uri}.dritta`, width: 30, height: 40 }; },
     filtra: async (uri, f) => { registro.push(`filtra ${uri} ${f}`); if (rompiFiltro) throw new Error('rotto'); return `${uri}.${f}`; }
@@ -17,14 +17,14 @@ test('lavoraFoto: angoli trovati, raddrizza dopo libera e tiene l\'originale', a
   const reg = [];
   const p = await lavoraFoto(dip(reg), 'a.jpg');
   assert.deepEqual(reg, ['angoli a.jpg', 'libera', 'raddrizza a.jpg']);
-  assert.deepEqual(p, { pagina: 'a.jpg.dritta', originale: 'a.jpg', angoli: Q, larghezza: 30, altezza: 40, filtro: null });
+  assert.deepEqual(p, { pagina: 'a.jpg.dritta', originale: 'a.jpg', angoli: Q, larghezza: 30, altezza: 40, filtro: null, previsti: Q, luce: 0.6, originaleL: 3000, originaleA: 4000 });
 });
 
 test('lavoraFoto: nessuna pagina, la foto resta intera', async () => {
   const reg = [];
   const p = await lavoraFoto(dip(reg, { angoli: null }), 'a.jpg');
   assert.deepEqual(reg, ['angoli a.jpg']);
-  assert.deepEqual(p, { pagina: 'a.jpg', originale: 'a.jpg', angoli: null, larghezza: 0, altezza: 0, filtro: null });
+  assert.deepEqual(p, { pagina: 'a.jpg', originale: 'a.jpg', angoli: null, larghezza: 0, altezza: 0, filtro: null, previsti: null, luce: 0.6, originaleL: 3000, originaleA: 4000 });
 });
 
 test('coda: una foto alla volta, in ordine, attendi aspetta la fine', async () => {
@@ -101,8 +101,8 @@ test('filtro: se filtra fallisce la pagina resta a colori e non si perde', async
 });
 
 test('filiDi include la filtrata, senza doppioni', () => {
-  assert.deepEqual(filiDi({ pagina: 'p', originale: 'o', angoli: null, larghezza: 0, altezza: 0, filtro: 'bn', filtrata: 'f' }), ['p', 'o', 'f']);
-  assert.deepEqual(filiDi({ pagina: 'o', originale: 'o', angoli: null, larghezza: 0, altezza: 0, filtro: null }), ['o']);
+  assert.deepEqual(filiDi({ pagina: 'p', originale: 'o', angoli: null, larghezza: 0, altezza: 0, filtro: 'bn', filtrata: 'f', previsti: null, luce: null, originaleL: 0, originaleA: 0 }), ['p', 'o', 'f']);
+  assert.deepEqual(filiDi({ pagina: 'o', originale: 'o', angoli: null, larghezza: 0, altezza: 0, filtro: null, previsti: null, luce: null, originaleL: 0, originaleA: 0 }), ['o']);
 });
 
 test('coda: scarta durante la lavorazione cancella anche la filtrata', async () => {
@@ -116,10 +116,14 @@ test('coda: scarta durante la lavorazione cancella anche la filtrata', async () 
 
 test('ritagliaScattata: riparte dall\'originale, riapplica il modo e cancella i vecchi file', async () => {
   const reg = [], tolti = [];
-  const vecchia = { pagina: 'a.dritta', originale: 'a', angoli: Q, larghezza: 1, altezza: 1, filtro: 'bn', filtrata: 'a.dritta.bn' };
+  const vecchia = { pagina: 'a.dritta', originale: 'a', angoli: Q, larghezza: 1, altezza: 1, filtro: 'bn', filtrata: 'a.dritta.bn', previsti: [0.1, 0.1, 0.9, 0.1, 0.9, 0.9, 0.1, 0.9], luce: 0.4, originaleL: 3000, originaleA: 4000 };
   const n = await ritagliaScattata(dip(reg), u => tolti.push(u), vecchia, Q);
   assert.deepEqual(reg, ['raddrizza a', 'filtra a.dritta bn']);
   assert.equal(n.filtro, 'bn');
   assert.equal(n.filtrata, 'a.dritta.bn');
   assert.deepEqual(tolti, ['a.dritta', 'a.dritta.bn']);
+  assert.deepEqual(n.previsti, vecchia.previsti);
+  assert.equal(n.luce, 0.4);
+  assert.equal(n.originaleL, 3000);
+  assert.equal(n.originaleA, 4000);
 });

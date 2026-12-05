@@ -32,6 +32,7 @@ type Props = {
   onDividi?: Azione;
   onElimina: Azione;
   onSepara?: Azione;
+  separabile?: (i: number) => boolean;
   onTesto?: Azione;
   parole?: (i: number) => Parola[] | null;
   onCopia?: (testo: string) => void;
@@ -85,7 +86,7 @@ export function Visore(p: Props) {
       )}
 
       <View style={{ flex: 1, margin: spazio.md, borderRadius: raggio.md, overflow: 'hidden', backgroundColor: c.bgHover }}>
-        <Zoom key={pg.chiave} uri={pg.uri} etichetta={nome} onScorri={scorri} parole={p.parole?.(i)} onCopia={p.onCopia} onRiconosci={p.onRiconosci && !p.occupato ? () => p.onRiconosci!(i) : undefined} />
+        <Zoom key={pg.chiave} uri={pg.uri} etichetta={nome} onScorri={scorri} parole={p.parole?.(i)} onCopia={p.onCopia} onRiconosci={p.onRiconosci && !p.occupato && !stato ? () => p.onRiconosci!(i) : undefined} />
         {p.occupato && <ActivityIndicator size="large" color={c.primary} accessibilityLabel={t('Elaborazione della pagina')} style={{ position: 'absolute', top: spazio.md, right: spazio.md, padding: spazio.sm, borderRadius: raggio.tondo, backgroundColor: c.bgPanel }} />}
       </View>
 
@@ -146,7 +147,7 @@ export function Visore(p: Props) {
             {p.onTesto && <Bottone titolo={t('Testo')} icona={ScanText} spento={p.occupato} onPress={() => p.onTesto!(i)} />}
             <Bottone titolo={t('Rifai')} icona={ScanLine} spento={p.occupato} segnalata={!!pg.sfocata} onPress={() => p.onRifai(i)} />
             {p.onDividi && <Bottone titolo={t('Dividi')} icona={Columns2} spento={p.occupato || !!pg.doppia} onPress={() => p.onDividi!(i)} />}
-            {p.onSepara && <Bottone titolo={t('Separa')} icona={Scissors} spento={p.occupato || i === 0} onPress={() => p.onSepara!(i)} />}
+            {p.onSepara && <Bottone titolo={t('Separa')} icona={Scissors} spento={p.occupato || i === 0 || p.separabile?.(i) === false} onPress={() => p.onSepara!(i)} />}
             <Bottone titolo={t('Elimina')} icona={Trash2} pericolo spento={p.occupato} onPress={() => p.onElimina(i)} />
           </ScrollView>
         </View>

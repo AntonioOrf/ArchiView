@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, useWindowDimensions, View, type AlertButton } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, useWindowDimensions, View, type AlertButton } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../lingua';
 import { raggio, spazio, useColori } from '../theme';
@@ -7,7 +7,7 @@ import { ALTEZZA_BARRA } from './BarraFondo';
 import { Pulsante } from './Pulsante';
 import { Testo } from './Testo';
 
-type Voce = { titolo: string; messaggio?: string; pulsanti: AlertButton[]; percento?: number | null };
+type Voce = { titolo: string; messaggio?: string; pulsanti: AlertButton[]; percento?: number | null; immagini?: string[] };
 
 let coda: Voce[] = [];
 let notifica: { testo: string; id: number } | null = null;
@@ -16,8 +16,8 @@ const avvisa = () => ascolta.forEach(f => f());
 const cambia = (c: Voce[]) => { coda = c; avvisa(); };
 const iscrivi = (f: () => void) => { ascolta.add(f); return () => { ascolta.delete(f); }; };
 
-export function avviso(titolo: string, messaggio?: string, pulsanti?: AlertButton[]) {
-  cambia([...coda, { titolo, messaggio, pulsanti: pulsanti?.length ? pulsanti : [{ text: 'OK' }] }]);
+export function avviso(titolo: string, messaggio?: string, pulsanti?: AlertButton[], immagini?: string[]) {
+  cambia([...coda, { titolo, messaggio, pulsanti: pulsanti?.length ? pulsanti : [{ text: 'OK' }], immagini }]);
 }
 
 export function attesa(titolo: string, messaggio: (p: number | null) => string) {
@@ -92,6 +92,16 @@ function Finestra() {
               </View>
             </View>
           ) : !!v.messaggio && <ScrollView style={{ flexGrow: 0 }}><Testo tono="muted">{v.messaggio}</Testo></ScrollView>}
+          {!!v.immagini?.length && <ScrollView horizontal style={{ flexGrow: 0 }} contentContainerStyle={{ gap: spazio.sm }}>
+            {v.immagini.map((uri, i) => (
+              <View key={uri} style={{ width: 52, height: 70, borderRadius: raggio.sm, borderWidth: 1, borderColor: c.border, overflow: 'hidden' }}>
+                <Image source={{ uri }} resizeMode="cover" resizeMethod="resize" accessibilityIgnoresInvertColors style={{ width: '100%', height: '100%' }} />
+                <View style={{ position: 'absolute', right: 3, bottom: 3, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.72)' }}>
+                  <Testo style={{ color: '#fff', fontSize: 11, fontWeight: '600' }}>{i + 1}</Testo>
+                </View>
+              </View>
+            ))}
+          </ScrollView>}
           {!!v.pulsanti.length && <View style={{ flexDirection: colonna ? 'column-reverse' : 'row', justifyContent: 'flex-end', flexWrap: 'wrap', gap: spazio.sm, marginTop: spazio.xs }}>
             {v.pulsanti.map((p, i) => (
               <Pulsante key={i} titolo={p.text} onPress={() => premi(p)}

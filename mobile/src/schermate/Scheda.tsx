@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { Image, Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
-import { Archive, Camera, Check, Folder, Pencil, Trash2 } from 'lucide-react-native';
+import { Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
+import { Miniatura } from '../ui/Miniatura';
+import { Archive, Camera, Check, Folder, Pencil, Share2, Trash2 } from 'lucide-react-native';
 import { ScannerLotto, type Pagina } from '../contratto';
 import { t } from '../lingua';
 import { uriAnteprima, type Bozza } from '../lotti';
@@ -84,6 +85,7 @@ type Props = {
   onRinomina?: (segnatura: string) => void;
   onElimina?: () => void;
   onFotoLibera: () => void;
+  onCondividi?: () => void;
   onEliminaPagine: (indici: number[]) => void;
   onRiordina?: (da: number, a: number, insieme: number[]) => void;
 };
@@ -93,9 +95,11 @@ export function Scheda(p: Props) {
   const { lato } = useMisure();
   const finestra = useFinestra();
   const daInviare = p.lotti.flatMap(b => b.pagine.map(pg => ({ b, pg })));
+  const inViaggio = (b: Bozza) => p.suDrive.includes(b.id);
   const inviate = p.inviati.flatMap(b => b.pagine.map(pg => ({ b, pg })));
+  const nViaggio = p.inviati.filter(inViaggio).reduce((n, b) => n + b.pagine.length, 0);
   const celle: Cella[] = [...daInviare, ...inviate].map((x, indice) => ({ ...x, indice, inviata: indice >= daInviare.length }));
-  const titolo = p.scheda.tipo === 'smistare' ? t('Senza scheda') : p.scheda.segnatura || p.scheda.id;
+  const titolo = p.scheda.tipo === 'smistare' ? t('Da smistare') : p.scheda.segnatura || p.scheda.id;
   const sotto = p.scheda.tipo === 'smistare' ? `${p.archivio} · ${t('da smistare al computer')}` : undefined;
   const cartella = p.scheda.tipo === 'nuova' ? p.scheda.cartella || '' : null;
   const conta = (n: number) => (n === 1 ? t('1 pagina') : t('{n} pagine', { n }));
@@ -146,6 +150,9 @@ export function Scheda(p: Props) {
         </View>
       </View>
       <Pulsante variante="ghost" icona={Camera} titolo={t('Foto libera, senza ritaglio')} onPress={p.onFotoLibera} style={{ marginHorizontal: spazio.md, marginTop: spazio.xs, alignSelf: 'flex-start' }} />
+      {p.onCondividi && (daInviare.length > 0 || inviate.length > 0) && (
+        <Pulsante variante="primario" icona={Share2} titolo={t('Condividi o salva')} onPress={p.onCondividi} style={{ marginHorizontal: spazio.md }} />
+      )}
       {p.scheda.tipo === 'smistare' && (
         <View style={[riquadro, { padding: spazio.md, gap: spazio.sm }]}>
           <Campo etichetta={t('Titolo')} placeholder={t('Es. la segnatura, se la sai')} value={p.titoloSmistare} onChangeText={p.onTitoloSmistare} maxLength={ScannerLotto.LIMITI.titolo} />
@@ -155,7 +162,7 @@ export function Scheda(p: Props) {
       )}
       {!daInviare.length && (
         <Testo variante="aiuto" style={{ paddingHorizontal: spazio.md, paddingTop: spazio.md }}>
-          {inviate.length ? t('Nessuna pagina da inviare.') : t('Nessuna pagina.')}
+          {inviate.length ? t('Nessuna pagina sul telefono.') : t('Nessuna pagina.')}
         </Testo>
       )}
     </View>
@@ -176,7 +183,7 @@ export function Scheda(p: Props) {
     const sfocata = !inviata && !!b.sfocate?.includes(pg.file);
     return (
       <View style={{ width: lato, height: lato * 4 / 3, backgroundColor: c.bgHover, borderWidth: evidenza ? 3 : sfocata ? 2 : 1, borderColor: evidenza ? c.primary : sfocata ? c.warning : c.divisore, borderRadius: 10, overflow: 'hidden', opacity: inviata || (sel.scelte && ferma) ? 0.7 : 1 }}>
-        <Image source={{ uri: uriAnteprima(b, pg) }} style={{ flex: 1 }} resizeMode="cover" resizeMethod="resize" accessibilityIgnoresInvertColors />
+        <Miniatura uri={uriAnteprima(b, pg)} style={{ flex: 1 }} resizeMode="cover" />
         {ferma && <Testo variante="aiuto" numberOfLines={1} maxFontSizeMultiplier={1.5} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: c.primary, color: c.onPrimary, fontWeight: '600' }}>{t('In invio')}</Testo>}
         {inviata && p.suDrive.includes(b.id) && <Testo variante="aiuto" numberOfLines={1} maxFontSizeMultiplier={1.5} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: c.success, color: c.onPrimary, fontWeight: '600' }}>{t('Su Drive')}</Testo>}
         {!!pg.doppia && <Testo variante="aiuto" style={{ position: 'absolute', top: 0, right: 0, paddingHorizontal: 6, backgroundColor: c.bgPanel }}>{pg.doppia.lato === 'sx' ? t('sx') : t('dx')}</Testo>}
@@ -227,13 +234,15 @@ export function Scheda(p: Props) {
           {testa}
           {p.primoInvio && p.percorso && p.percorso.stato !== 'arrivato' && <PrimoInvio />}
           {p.percorso && <DovePagine percorso={p.percorso} />}
-          {!!daInviare.length && titoloSezione(t('Da inviare'), daInviare.length)}
+          {!!daInviare.length && titoloSezione(t('Sul telefono'), daInviare.length)}
           {!!daInviare.length && griglia(celle.slice(0, daInviare.length), 0, p.onRiordina)}
           {!!daInviare.length && p.onRiordina && daInviare.length > 1 && <Testo variante="aiuto" style={{ paddingHorizontal: spazio.md }}>{t('Tieni premuto per selezionare, trascina per spostarla.')}</Testo>}
-          {!!inviate.length && titoloSezione(t('Inviate'), inviate.length,
+          {!!nViaggio && titoloSezione(t('In viaggio'), nViaggio)}
+          {!!nViaggio && griglia(celle.slice(daInviare.length, daInviare.length + nViaggio), daInviare.length)}
+          {inviate.length > nViaggio && titoloSezione(t('Sul PC'), inviate.length - nViaggio,
             p.dopoInvio.modo === 'giorni' ? t('Restano {giorni} dopo l\'invio', { giorni: quantiGiorni(p.dopoInvio.giorni) }) : undefined,
             <Pulsante variante="ghost" titolo={t('Rimuovi tutte')} onPress={p.onTogliInviate} />)}
-          {!!inviate.length && griglia(celle.slice(daInviare.length), daInviare.length)}
+          {inviate.length > nViaggio && griglia(celle.slice(daInviare.length + nViaggio), daInviare.length + nViaggio)}
         </ScrollView>
         <ContaSpostate n={finestra.spostando} />
       </View>

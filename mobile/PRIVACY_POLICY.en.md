@@ -73,13 +73,11 @@ already sent deleted, write to archiview2026@gmail.com with the random code: we 
 - **Camera**: to scan, to read the QR code for Wi-Fi pairing and for the «Free photo» (seals,
   watermarks, details, without cropping). Android asks for it with its own dialog the first time,
   and you change it in Android's settings (Settings → Privacy in the app takes you there). The
-  document photos are taken by the Google Play Services document scanner, which would not need the
-  permission: the app asks for it anyway before scanning, so you always decide. Without it you
-  cannot scan, read the QR code or take a Free photo.
+  document photos are taken by the app's own camera, and processed (edges, straightening, filters)
+  by a model bundled in the app, entirely on the phone. Without the permission you cannot scan,
+  read the QR code or take a Free photo.
 - **Network and network state**: to send to Drive or to the computer and respect the «Send only
   on Wi-Fi» option.
-- Gallery photos added to Documents go through Android's system picker: the app only sees the
-  ones you choose, without gallery permissions.
 - Files saved outside the app go to the folder you choose in Android's picker. The app neither
   requests nor declares permissions on the phone's storage, photos or videos, nor the permission
   to draw over other apps.

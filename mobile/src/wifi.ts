@@ -14,7 +14,7 @@ export async function verificaAbbinamento(a: Abbinamento): Promise<string> {
   return (await res.json()).archivio;
 }
 
-export const abbinamentoPerso = (e: unknown) => /^wifi_(401|rete)\b/.test(String((e as Error)?.message));
+export const abbinamentoPerso = (e: unknown) => /^wifi_401\b/.test(String((e as Error)?.message));
 
 const inRete = async <T>(fn: () => Promise<T>): Promise<T> => {
   try {
@@ -25,7 +25,7 @@ const inRete = async <T>(fn: () => Promise<T>): Promise<T> => {
 };
 
 export function inviaLottoWifi(a: Abbinamento) {
-  return async (lotto: Lotto, fileDi: (nome: string) => File, avanzamento?: (x: Avanzamento) => void): Promise<void> => {
+  return async (lotto: Lotto, fileDi: (nome: string) => File, avanzamento?: (x: Avanzamento) => void): Promise<{ parcheggiato?: boolean } | undefined> => {
     const esito = ScannerLotto.valida(lotto);
     if (!esito.ok) throw new Error('lotto_non_valido: ' + esito.errori.map(e => e.codice + '@' + e.percorso).join(', '));
     const pulito = esito.lotto;
@@ -44,6 +44,13 @@ export function inviaLottoWifi(a: Abbinamento) {
       headers: { ...auth(a), 'Content-Type': 'application/json' },
       body: JSON.stringify(pulito)
     }));
-    if (res.status !== 201) throw new Error(`wifi_${res.status}: ${await res.text().catch(() => '')}`);
+    const corpo = await res.text().catch(() => '');
+    if (res.status !== 201) throw new Error(`wifi_${res.status}: ${corpo}`);
+    if (!corpo) return undefined;
+    try {
+      return JSON.parse(corpo)?.parcheggiato === true ? { parcheggiato: true } : undefined;
+    } catch {
+      return undefined;
+    }
   };
 }

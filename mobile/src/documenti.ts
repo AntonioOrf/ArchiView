@@ -1,10 +1,11 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Crypto from 'expo-crypto';
 import { recognizeText } from '@infinitered/react-native-mlkit-text-recognition';
-import { fileFiltrato, fileOcr, fileValido, ocrAggiornato, prossimoFile, UUID, type Documento, type OcrPagina, type PaginaDoc } from './elencoDocumenti';
+import { fileFiltrato, fileOcr, fileValido, normalizzaPagina, ocrAggiornato, prossimoFile, UUID, type Documento, type OcrPagina, type PaginaDoc } from './elencoDocumenti';
 import type { Filtro } from './filtri';
 import { leggiJson, rimpiazzaFile, scriviJson } from './fileJson';
-import { filtrata } from './immagini';
+import { dividiImmagine, filtrata } from './immagini';
+import { prossimaEtichetta } from './etichette';
 import { daRisultato, type Parola } from './testo';
 
 function radice(): Directory {
@@ -70,7 +71,7 @@ export function elencaDocumenti(): Documento[] {
     try {
       const d = leggiJson(new File(voce, 'documento.json')) as Documento;
       if (!d || d.id !== voce.name || !Array.isArray(d.pagine)) throw new Error('documento_incoerente');
-      out.push(d);
+      out.push({ ...d, pagine: d.pagine.map(normalizzaPagina) });
     } catch (e) {
       console.warn('[documenti] documento illeggibile', voce.name, e);
     }
@@ -128,6 +129,55 @@ export async function sostituisciPagina(d: Documento, file: string, uriNuova: st
   const p = d.pagine.find(x => x.file === file);
   if (p?.filtro) await rifaiFiltrata(d, p, p.filtro);
   return salvaDocumento({ ...d, pagine: d.pagine.map(x => (x.file === file ? { ...x, v: x.v + 1 } : x)) });
+}
+
+function testoPaginaDoc(d: Documento, file: string, chiave: 'etichetta' | 'nota', valore: string): Documento {
+  const pagine = d.pagine.map(p => {
+    if (p.file !== file) return p;
+    const { [chiave]: _vecchio, ...resto } = p;
+    return valore.trim() ? { ...resto, [chiave]: valore } : resto;
+  });
+  return salvaDocumento({ ...d, pagine });
+}
+
+export const etichettaPaginaDoc = (d: Documento, file: string, s: string) => testoPaginaDoc(d, file, 'etichetta', s);
+
+export const notaPaginaDoc = (d: Documento, file: string, s: string) => testoPaginaDoc(d, file, 'nota', s);
+
+export async function dividiPaginaDoc(d: Documento, file: string, frazione: number): Promise<Documento> {
+  const i = d.pagine.findIndex(x => x.file === file);
+  if (i < 0) throw new Error('pagina_assente');
+  const p = d.pagine[i];
+  if (p.doppia) throw new Error('pagina_gia_divisa');
+  const { sx, dx } = await dividiImmagine(uriFile(d, p), frazione);
+  const nuove: PaginaDoc[] = [];
+  const creati: File[] = [];
+  try {
+    for (const [lato, img] of [['sx', sx], ['dx', dx]] as const) {
+      const nome = prossimoFile([...d.pagine, ...nuove]);
+      const dest = fileDoc(d, nome);
+      if (dest.exists) dest.delete();
+      new File(img.uri).moveSync(dest);
+      creati.push(dest);
+      const etichetta = lato === 'sx' ? p.etichetta : prossimaEtichetta(p.etichetta);
+      const pagina: PaginaDoc = { file: nome, v: 0, doppia: { lato }, ...(etichetta ? { etichetta } : {}), ...(p.nota ? { nota: p.nota } : {}) };
+      if (p.filtro) {
+        await rifaiFiltrata(d, pagina, p.filtro);
+        creati.push(fileDoc(d, fileFiltrato(nome)));
+        pagina.filtro = p.filtro;
+      }
+      nuove.push(pagina);
+    }
+  } catch (e) {
+    for (const f of creati) { try { if (f.exists) f.delete(); } catch (e2) { console.warn('[documenti] file non tolto', f.uri, e2); } }
+    throw e;
+  }
+  const nuovo = salvaDocumento({ ...d, pagine: [...d.pagine.slice(0, i), ...nuove, ...d.pagine.slice(i + 1)] });
+  for (const nome of [file, fileFiltrato(file), fileOcr(file)]) {
+    const f = fileDoc(d, nome);
+    if (f.exists) f.delete();
+  }
+  return nuovo;
 }
 
 export async function riconosci(d: Documento, file: string): Promise<Documento> {

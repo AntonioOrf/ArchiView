@@ -8,11 +8,6 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
 import android.net.Uri
-import com.google.android.gms.common.moduleinstall.ModuleInstall
-import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
-import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
-import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
-import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
@@ -49,15 +44,6 @@ class NativoModule : Module() {
       mapOf("sha256" to md.digest().joinToString("") { "%02x".format(it) }, "byte" to f.length().toDouble())
     }
 
-    AsyncFunction("preparaScanner") { promise: Promise ->
-      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      val scanner = GmsDocumentScanning.getClient(GmsDocumentScannerOptions.Builder().build())
-      ModuleInstall.getClient(context)
-        .installModules(ModuleInstallRequest.newBuilder().addApi(scanner).build())
-        .addOnSuccessListener { promise.resolve(it.areModulesAlreadyInstalled()) }
-        .addOnFailureListener { promise.reject(CodedException("ERR_SCANNER", it.message ?: "modulo dello scanner non installato", it)) }
-    }
-
     AsyncFunction("riduci") { sorgente: String, box: List<Double>? ->
       if (box != null && box.size != 4) throw CodedException("ERR_BOX", "servono 4 coordinate", null)
       val b = box ?: listOf(0.0, 0.0, 1.0, 1.0)
@@ -92,6 +78,38 @@ class NativoModule : Module() {
     }
 
     Function("libera") { libera() }
+
+    AsyncFunction("miniatura") { sorgente: String, dest: String, lato: Int ->
+      val file = percorso(sorgente)
+      val uscita = File(percorso(dest))
+      val dim = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+      BitmapFactory.decodeFile(file, dim)
+      if (dim.outWidth <= 0 || dim.outHeight <= 0) throw CodedException("ERR_SORGENTE", "immagine illeggibile: $sorgente", null)
+      val lungo = max(dim.outWidth, dim.outHeight)
+      var campione = 1
+      while (lungo / (campione * 2) >= lato) campione *= 2
+      val letta = BitmapFactory.decodeFile(file, BitmapFactory.Options().apply { inSampleSize = campione })
+        ?: throw CodedException("ERR_SORGENTE", "immagine illeggibile: $sorgente", null)
+      val m = Matrix()
+      val k = lato.toFloat() / max(letta.width, letta.height)
+      if (k < 1f) m.postScale(k, k)
+      m.postRotate(gradiExif(file).toFloat())
+      val bmp = try {
+        Bitmap.createBitmap(letta, 0, 0, letta.width, letta.height, m, true)
+      } finally {
+        letta.recycle()
+      }
+      try {
+        val tmp = File(uscita.path + ".tmp")
+        FileOutputStream(tmp).use { bmp.compress(Bitmap.CompressFormat.JPEG, 80, it) }
+        if (!tmp.renameTo(uscita)) {
+          tmp.delete()
+          throw CodedException("ERR_SCRITTURA", "miniatura non salvata: $dest", null)
+        }
+      } finally {
+        bmp.recycle()
+      }
+    }
 
     AsyncFunction("raddrizza") { sorgente: String, angoli: List<Double>, latoMassimo: Int, qualita: Int ->
       if (angoli.size != 8) throw CodedException("ERR_ANGOLI", "servono 8 coordinate", null)

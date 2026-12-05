@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Image, ScrollView, View } from 'react-native';
-import { Archive, Combine, FolderInput, Pencil, Share2, Trash2 } from 'lucide-react-native';
+import { ScrollView, View } from 'react-native';
+import { Miniatura } from '../ui/Miniatura';
+import { Archive, Camera, Combine, FolderInput, Pencil, Share2, Trash2 } from 'lucide-react-native';
 import { LUNGHEZZA_NOME, nomeValido, quando, type Documento as Doc } from '../elencoDocumenti';
 import { uriPagina } from '../documenti';
 import { nomeFiltro } from '../filtri';
@@ -26,10 +27,11 @@ type Props = {
   archivio?: string;
   onArchivio?: () => void;
   onUnisci: () => void;
+  onFotoLibera: () => void;
   onEliminaPagine: (file: string[]) => void;
 };
 
-export function Documento({ doc, onIndietro, onApri, onRinomina, onSposta, onElimina, onCondividi, onRiordina, archivio, onArchivio, onUnisci, onEliminaPagine }: Props) {
+export function Documento({ doc, onIndietro, onApri, onRinomina, onSposta, onElimina, onCondividi, onRiordina, archivio, onArchivio, onUnisci, onFotoLibera, onEliminaPagine }: Props) {
   const c = useColori();
   const sel = useSelezione();
   const { lato } = useMisure();
@@ -70,6 +72,7 @@ export function Documento({ doc, onIndietro, onApri, onRinomina, onSposta, onEli
         <Intestazione titolo={doc.nome} sotto={sotto} onIndietro={onIndietro}
           altre={[
             { titolo: t('Unisci un altro documento in fondo'), icona: Combine, onPress: onUnisci },
+            { titolo: t('Foto libera, senza ritaglio'), icona: Camera, onPress: onFotoLibera },
             { titolo: t('Rinomina il documento'), icona: Pencil, onPress: () => setNome(doc.nome) }
           ]} />
       )}
@@ -79,8 +82,9 @@ export function Documento({ doc, onIndietro, onApri, onRinomina, onSposta, onEli
           <Griglia n={n} chiave={i => doc.pagine[i].file} vista={finestra.vista} sel={sel} onApri={onApri} onRiordina={onRiordina} onSpostando={finestra.setSpostando}
             descrivi={(i, scegliendo) => {
               const pg = doc.pagine[i];
+              const carta = pg.etichetta ? `, ${t('carta {nome}', { nome: pg.etichetta })}` : '';
               return {
-                etichetta: scegliendo ? t('Pagina {n}', { n: i + 1 }) : pg.filtro ? t('Apri la pagina {n}, filtro {filtro}', { n: i + 1, filtro: nomeFiltro(pg.filtro) }) : t('Apri la pagina {n}', { n: i + 1 }),
+                etichetta: (scegliendo ? t('Pagina {n}', { n: i + 1 }) : pg.filtro ? t('Apri la pagina {n}, filtro {filtro}', { n: i + 1, filtro: nomeFiltro(pg.filtro) }) : t('Apri la pagina {n}', { n: i + 1 })) + carta,
                 aiuto: scegliendo ? undefined : n > 1 ? t('Tieni premuto per selezionare, trascina per spostarla') : t('Tieni premuto per selezionare più pagine')
               };
             }}
@@ -88,13 +92,13 @@ export function Documento({ doc, onIndietro, onApri, onRinomina, onSposta, onEli
               const pg = doc.pagine[i];
               return (
                 <View style={{ width: lato, height: lato * 4 / 3, backgroundColor: c.bgHover, borderWidth: evidenza ? 3 : 1, borderColor: evidenza ? c.primary : c.divisore, borderRadius: raggio.md, overflow: 'hidden' }}>
-                  <Image source={{ uri: uriPagina(doc, pg) }} style={{ flex: 1 }} resizeMode="cover" resizeMethod="resize" accessibilityIgnoresInvertColors />
+                  <Miniatura uri={uriPagina(doc, pg)} style={{ flex: 1 }} resizeMode="cover" />
                   {!!pg.filtro && <Testo variante="aiuto" numberOfLines={1} maxFontSizeMultiplier={1.5} style={{ position: 'absolute', left: 6, bottom: 6, paddingHorizontal: 6, borderRadius: raggio.sm, overflow: 'hidden', backgroundColor: c.bgPanel, color: c.textMain, fontWeight: '600' }}>{nomeFiltro(pg.filtro)}</Testo>}
                   {!!sel.scelte && <SegnoScelta scelta={sel.scelta(i)} />}
                 </View>
               );
             }}
-            etichetta={i => <Testo numberOfLines={1} maxFontSizeMultiplier={1.5}>{String(i + 1)}</Testo>} />
+            etichetta={i => <Testo numberOfLines={1} maxFontSizeMultiplier={1.5}>{doc.pagine[i].etichetta || String(i + 1)}</Testo>} />
         </ScrollView>
         <ContaSpostate n={finestra.spostando} />
       </View>

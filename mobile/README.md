@@ -8,7 +8,7 @@ smistare") → «Scansiona». Ogni «Salva» dello scanner diventa un **lotto** 
 trasferimento del [contratto](../docs/scanner/CONTRATTO.md), invisibile all'utente) e parte quando
 si preme Invio; il desktop lo importa da solo nella scheda.
 
-Expo SDK 57 + React Native + TypeScript. Usa moduli nativi (Google Sign-In, ML Kit, VisionCamera): **non
+Expo SDK 57 + React Native + TypeScript. Usa moduli nativi (Google Sign-In, ML Kit per il testo, VisionCamera, TFLite): **non
 gira in Expo Go**, serve una build.
 
 ## Comandi
@@ -34,7 +34,7 @@ Condividi, scansione di documenti nuovi, testo riconosciuto e correzione, unisci
 all'archivio), benvenuto con l'informativa, permesso della fotocamera prima dello scanner, pagina sfocata, nota della carta, filtro «Da vedere», foto libera.
 
 Una tantum: [Maestro](https://maestro.mobile.dev) in `~/.maestro`, JDK 17 in `JAVA_HOME`, un
-emulatore **Google Play** (lo scanner ML Kit sta in Play Services) o un telefono via USB.
+emulatore **Google Play** (serve al Google Sign-In) o un telefono via USB.
 
 ```bash
 # build di DEBUG (serve run-as), per telefono ed emulatore x86_64; poi adb install -r

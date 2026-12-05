@@ -15,6 +15,13 @@ test('registra: via Drive resta in attesa, via Wi-Fi è già arrivato e segna l\
   assert.equal(registra(s, lotto('L1'), ora, false).lotti.length, 2);
 });
 
+test('registra: un invio parcheggiato sul PC non segna l\'archivio come già noto', () => {
+  const s = registra(NESSUN_INVIO, { ...lotto('L1'), parcheggiato: true }, ora, true);
+  assert.equal(s.lotti[0].parcheggiato, true);
+  assert.deepEqual(s.archivi, []);
+  assert.deepEqual(arrivati(s, new Set(), 'a@x', ora).archivi, []);
+});
+
 test('arrivati: sparito da Drive → arrivato; ancora su Drive → in attesa', () => {
   const s = registra(registra(NESSUN_INVIO, lotto('L1'), ora, false), lotto('L2'), ora, false);
   const dopo = arrivati(s, new Set(['L2']), 'a@x', ora);

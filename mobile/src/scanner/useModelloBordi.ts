@@ -1,28 +1,40 @@
 import { useEffect, useState } from 'react';
 import { loadTensorflowModel, type TensorflowModel } from 'react-native-fast-tflite';
+import { t } from '../lingua';
 
-type Stato = { gpu: boolean; model?: TensorflowModel; errore?: string };
+export type Copia = 'mirino' | 'foto';
 
-export function useModelloBordi(gpu: boolean): { model?: TensorflowModel; errore?: string } {
+const caricati = new Map<string, Promise<TensorflowModel>>();
+
+export function caricaModelloBordi(gpu: boolean, copia: Copia): Promise<TensorflowModel> {
+  const chiave = `${copia}-${gpu}`;
+  let p = caricati.get(chiave);
+  if (!p) {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    p = loadTensorflowModel(require('../../assets/modelli/bordi.tflite'), gpu ? ['android-gpu'] : []);
+    p.catch(() => caricati.delete(chiave));
+    caricati.set(chiave, p);
+  }
+  return p;
+}
+
+export function precaricaModelliBordi() {
+  for (const copia of ['mirino', 'foto'] as const) caricaModelloBordi(false, copia).catch(e => console.warn('[scanner] modello non precaricato', copia, e));
+}
+
+type Stato = { chiave: string; model?: TensorflowModel; errore?: string };
+
+export function useModelloBordi(gpu: boolean, copia: Copia): { model?: TensorflowModel; errore?: string } {
+  const chiave = `${copia}-${gpu}`;
   const [stato, setStato] = useState<Stato | null>(null);
 
   useEffect(() => {
     let annullato = false;
-    let caricato: TensorflowModel | null = null;
-    const libera = (m: TensorflowModel) => (m as unknown as { dispose?: () => void }).dispose?.();
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    loadTensorflowModel(require('../../assets/modelli/bordi.tflite'), gpu ? ['android-gpu'] : [])
-      .then(model => {
-        if (annullato) { libera(model); return; }
-        caricato = model;
-        setStato({ gpu, model });
-      })
-      .catch(e => { if (!annullato) setStato({ gpu, errore: `Modello non caricato: ${e?.message || String(e)}` }); });
-    return () => {
-      annullato = true;
-      if (caricato) libera(caricato);
-    };
-  }, [gpu]);
+    caricaModelloBordi(gpu, copia)
+      .then(model => { if (!annullato) setStato({ chiave, model }); })
+      .catch(e => { if (!annullato) setStato({ chiave, errore: t('Modello non caricato: {motivo}', { motivo: e?.message || String(e) }) }); });
+    return () => { annullato = true; };
+  }, [gpu, copia, chiave]);
 
-  return stato && stato.gpu === gpu ? { model: stato.model, errore: stato.errore } : {};
+  return stato && stato.chiave === chiave ? { model: stato.model, errore: stato.errore } : {};
 }

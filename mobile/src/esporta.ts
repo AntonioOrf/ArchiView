@@ -6,9 +6,13 @@ import { paroleOcr, uriUscita } from './documenti';
 import { perPdf } from './immagini';
 import { t } from './lingua';
 import { nomeFile, nomiImmagini, type Documento } from './elencoDocumenti';
-import { soloCaratteri, stratoTesto } from './testo';
+import { soloCaratteri, stratoTesto, type Parola } from './testo';
 
 export type Formato = 'pdf' | 'jpeg';
+
+export type DaEsportare = { nome: string; pagine: { uri: string; parole?: Parola[] | null }[] };
+
+export const daDocumento = (d: Documento): DaEsportare => ({ nome: d.nome, pagine: d.pagine.map(p => ({ uri: uriUscita(d, p), parole: paroleOcr(d, p) })) });
 
 const LARGHEZZA_PDF = 595.28;
 
@@ -42,7 +46,7 @@ async function fontStrato(pdf: PDFDocument): Promise<PDFFont> {
 /** ponytail: tiene tutte le foto (ridotte da `perPdf`) in memoria; se centinaia di pagine non
  * bastano ancora, PDF a volumi (PIANO-OTTIMIZZAZIONE-MOBILE, 1c).
  */
-async function pdfDi(d: Documento, ricercabile: boolean): Promise<Uint8Array> {
+async function pdfDi(d: DaEsportare, ricercabile: boolean): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(d.nome);
   pdf.setCreator('ArchiScanner');
@@ -50,14 +54,14 @@ async function pdfDi(d: Documento, ricercabile: boolean): Promise<Uint8Array> {
   const ammessi = new Set(font?.getCharacterSet() ?? []);
   for (let i = 0; i < d.pagine.length; i += RIDUZIONI_INSIEME) {
     const gruppo = d.pagine.slice(i, i + RIDUZIONI_INSIEME);
-    const ridotte = await Promise.all(gruppo.map(p => perPdf(uriUscita(d, p))));
+    const ridotte = await Promise.all(gruppo.map(p => perPdf(p.uri)));
     for (const [k, p] of gruppo.entries()) {
       const foto = ridotte[k];
       const img = await pdf.embedJpg(foto.bytes);
       const h = LARGHEZZA_PDF * img.height / img.width;
       const pagina = pdf.addPage([LARGHEZZA_PDF, h]);
       pagina.drawImage(img, { x: 0, y: 0, width: LARGHEZZA_PDF, height: h });
-      const parole = font && paroleOcr(d, p);
+      const parole = font && p.parole;
       if (!font || !parole) continue;
       const strato = stratoTesto(parole.map(x => ({ ...x, t: soloCaratteri(x.t, ammessi) })), { w: foto.w, h: foto.h }, { w: LARGHEZZA_PDF, h }, t => font.widthOfTextAtSize(t, 1));
       for (const s of strato) pagina.drawText(s.t, { x: s.x, y: s.y, size: s.size, font, opacity: 0 });
@@ -66,7 +70,7 @@ async function pdfDi(d: Documento, ricercabile: boolean): Promise<Uint8Array> {
   return pdf.save();
 }
 
-export async function condividi(d: Documento, formato: Formato, ricercabile = false): Promise<void> {
+export async function condividi(d: DaEsportare, formato: Formato, ricercabile = false): Promise<void> {
   if (!(await Sharing.isAvailableAsync())) throw new Error(t('Condivisione non disponibile su questo telefono'));
   const dir = uscita();
   if (formato === 'pdf') {
@@ -76,7 +80,7 @@ export async function condividi(d: Documento, formato: Formato, ricercabile = fa
   }
   if (d.pagine.length !== 1) throw new Error(t('Si condivide una sola immagine per volta: usa il PDF o «Salva»'));
   const f = new File(dir, nomiImmagini(d.nome, 1)[0]);
-  await new File(uriUscita(d, d.pagine[0])).copy(f);
+  await new File(d.pagine[0].uri).copy(f);
   return Sharing.shareAsync(f.uri, { mimeType: 'image/jpeg', dialogTitle: d.nome });
 }
 
@@ -102,7 +106,7 @@ export async function scegliCartella(): Promise<Directory> {
   return dir;
 }
 
-export async function salva(d: Documento, formato: Formato, ricercabile = false): Promise<{ cartella: string; file: string[] }> {
+export async function salva(d: DaEsportare, formato: Formato, ricercabile = false): Promise<{ cartella: string; file: string[] }> {
   const scrivi = async (dir: Directory) => {
     if (formato === 'pdf') {
       const bytes = await pdfDi(d, ricercabile);
@@ -114,7 +118,7 @@ export async function salva(d: Documento, formato: Formato, ricercabile = false)
     const fatti: string[] = [];
     for (const [i, p] of d.pagine.entries()) {
       const f = dir.createFile(nomi[i], 'image/jpeg');
-      f.write(await new File(uriUscita(d, p)).bytes());
+      f.write(await new File(p.uri).bytes());
       fatti.push(f.name);
     }
     return fatti;

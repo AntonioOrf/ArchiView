@@ -2,7 +2,18 @@ import type { Filtro } from './filtri';
 import { lingua, t } from './lingua';
 
 export type OcrPagina = { v: number; testo: string; corretto?: boolean };
-export type PaginaDoc = { file: string; v: number; filtro?: Filtro; ocr?: OcrPagina };
+export type PaginaDoc = { file: string; v: number; filtro?: Filtro; ocr?: OcrPagina; etichetta?: string; nota?: string; doppia?: { lato: 'sx' | 'dx' } };
+
+export const LIMITE_ETICHETTA = 32;
+export const LIMITE_NOTA = 500;
+
+export function normalizzaPagina(p: PaginaDoc): PaginaDoc {
+  const { etichetta, nota, doppia, ...resto } = p as PaginaDoc & Record<string, unknown>;
+  const e = typeof etichetta === 'string' && etichetta.trim() && etichetta.length <= LIMITE_ETICHETTA ? etichetta : undefined;
+  const n = typeof nota === 'string' && nota.trim() && nota.length <= LIMITE_NOTA ? nota : undefined;
+  const lato = (doppia as { lato?: unknown } | undefined)?.lato;
+  return { ...resto, ...(e ? { etichetta: e } : {}), ...(n ? { nota: n } : {}), ...(lato === 'sx' || lato === 'dx' ? { doppia: { lato } } : {}) };
+}
 
 export const ocrAggiornato = (p: PaginaDoc) => p.ocr?.v === p.v;
 export type Documento = { id: string; nome: string; cartella?: string; creatoIl: string; pagine: PaginaDoc[] };

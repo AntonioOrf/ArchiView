@@ -9,7 +9,7 @@ export function messaggioErrore(messaggio: string): string {
   if (stato === 404) return t('Cartella sparita su Drive: riprovo.');
   if (stato === 429 || stato >= 500) return t('Google Drive non risponde: riprovo più tardi.');
   if (/^wifi_401\b/.test(m)) return t('Abbinamento scaduto: riabbina il computer.');
-  if (/^wifi_rete\b/.test(m)) return t('Il computer non risponde: riapri «Ricevi via Wi-Fi» e riabbina.');
+  if (/^wifi_rete\b/.test(m)) return t('Computer non raggiungibile: apri ArchiView sul PC, sulla stessa rete Wi-Fi.');
   if (/^wifi_422\b/.test(m)) return t('Il computer ha rifiutato le pagine: controlla l\'archivio aperto.');
   if (/^wifi_\d/.test(m)) return t('Il computer non ha ricevuto le pagine: riprovo.');
   if (/^lotto_non_valido\b/.test(m)) return t('Lotto non valido: è un bug, segnalalo.');

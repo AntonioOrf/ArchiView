@@ -72,13 +72,11 @@ tutti.
 - **Fotocamera**: per scansionare, per leggere il codice QR dell'abbinamento Wi-Fi e per la «Foto
   libera» (sigilli, filigrane, dettagli, senza ritaglio). La chiede Android con il suo dialogo la
   prima volta, e la cambi dalle impostazioni di Android (Impostazioni → Privacy nell'app ti ci
-  porta). Le foto dei documenti le scatta lo scanner di documenti di Google Play Services, che non
-  avrebbe bisogno del permesso: l'app lo chiede comunque prima di scansionare, così decidi sempre
-  tu. Senza permesso non si scansiona, non si legge il QR e non si fa la Foto libera.
+  porta). Le foto dei documenti le scatta la fotocamera dell'app, e le elabora (bordi, raddrizzamento,
+  filtri) un modello incluso nell'app, tutto sul telefono. Senza permesso non si scansiona, non si
+  legge il QR e non si fa la Foto libera.
 - **Rete e stato della rete**: per inviare su Drive o al computer e rispettare l'opzione
   «Invia solo con Wi-Fi».
-- Le foto della galleria aggiunte ai Documenti passano dal selettore di sistema di Android: l'app
-  vede solo quelle che scegli, senza permessi sulla galleria.
 - I file salvati fuori dall'app vanno nella cartella che scegli tu dal selettore di Android.
   L'app non chiede né dichiara permessi su memoria, foto o video del telefono, e nemmeno quello
   di sovrapporsi ad altre app.

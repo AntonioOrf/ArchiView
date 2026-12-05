@@ -10,6 +10,8 @@ export type Pagina = {
   etichetta?: string;
   nota?: string;
   doppia?: { lato: 'sx' | 'dx' };
+  filtro?: 'migliora' | 'grigi' | 'bn';
+  testo?: string;
 };
 
 export type Destinazione =

@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { FlatList, Image, Pressable, View } from 'react-native';
+import { FlatList, Pressable, View } from 'react-native';
+import { Miniatura } from '../ui/Miniatura';
 import { ChevronDown, ChevronRight, Eye, FileText, Folder, FolderOpen, Search } from 'lucide-react-native';
 import type { ConfigScanner } from '../contratto';
 import type { SchedaNuova } from '../coda';
@@ -10,14 +11,16 @@ import { raggio, spazio, TOCCO, useColori } from '../theme';
 import { SPORGENZA_BARRA } from '../ui/BarraFondo';
 import { Campo } from '../ui/Campo';
 import { Pulsante } from '../ui/Pulsante';
-import { Avanzamento, Pallino, PrimoInvio, type StatoRiga } from '../ui/StatoInvio';
+import { PrimoInvio, type StatoRiga } from '../ui/StatoInvio';
 import { Testo } from '../ui/Testo';
 
 const RIENTRO = 24;
 const conta = (n: number) => (n === 1 ? t('1 pagina') : t('{n} pagine', { n }));
 
+type RigaAlbero = Riga | { tipo: 'smistare' };
+
 export type SchedaInAttesa = { scelta: SchedaScelta; pagine: number; miniatura?: string };
-export type RigaInvio = { chiave: string; scelta: SchedaScelta; pagine: number; stato: StatoRiga; fatte?: number; totali?: number; arrivatoIl?: string };
+export type RigaInvio = { chiave: string; scelta: SchedaScelta; pagine: number; stato: StatoRiga; fatte?: number; totali?: number; partitoIl?: string; arrivatoIl?: string; parcheggiato?: string };
 
 type Props = {
   archivio: { nome: string; nuovo: boolean };
@@ -27,7 +30,7 @@ type Props = {
   inAttesa: SchedaInAttesa[];
   invii: RigaInvio[];
   primoInvio: boolean;
-  onInviaOra: () => void;
+  onApriInvio: () => void;
   aperte: string[];
   onAlterna: (percorso: string) => void;
   attesa: ReactNode;
@@ -61,46 +64,40 @@ export function NomeArchivio({ nome, aperta, onPress }: { nome: string; aperta?:
 export const minuscola = (s: string) => s.replace(/^\p{Lu}/u, x => x.toLowerCase());
 
 function testoStato(r: RigaInvio): string {
-  if (r.stato === 'telefono') return t('Sul telefono · premi Invia ora');
-  if (r.stato === 'caricamento') return t('In caricamento su Drive · {fatte} di {totali}', { fatte: r.fatte ?? 0, totali: r.totali ?? r.pagine });
-  if (r.stato === 'drive') return t('Su Drive · in attesa del computer');
-  return t('Arrivato sul computer · {quando}', { quando: minuscola(quando(r.arrivatoIl || '', new Date())) });
+  if (r.stato === 'telefono') return t('Sul telefono');
+  if (r.stato === 'caricamento') return t('In viaggio · {fatte} di {totali}', { fatte: r.fatte ?? 0, totali: r.totali ?? r.pagine });
+  if (r.stato === 'drive') return t('In viaggio · su Drive');
+  return t('Sul PC · {quando}', { quando: minuscola(quando(r.arrivatoIl || '', new Date())) });
 }
 
-function Invii({ righe, primo, onInviaOra, onApri }: { righe: RigaInvio[]; primo: boolean; onInviaOra: () => void; onApri: Props['onApri'] }) {
+function Invii({ righe, primo, onApri }: { righe: RigaInvio[]; primo: boolean; onApri: () => void }) {
   const c = useColori();
-  const daInviare = righe.some(r => r.stato === 'telefono');
+  const somma = (...st: StatoRiga[]) => righe.filter(r => st.includes(r.stato)).reduce((n, r) => n + r.pagine, 0);
+  const sulTelefono = somma('telefono', 'caricamento');
+  const inViaggio = somma('drive');
+  if (!sulTelefono && !inViaggio) return primo ? <PrimoInvio /> : null;
+  const etichetta = [sulTelefono && t('{n} sul telefono', { n: sulTelefono }), inViaggio && t('{n} in viaggio', { n: inViaggio })].filter(Boolean).join(', ');
+  const parti = [
+    sulTelefono ? { n: sulTelefono, testo: t('sul telefono'), colore: c.warning } : null,
+    inViaggio ? { n: inViaggio, testo: t('in viaggio'), colore: c.primary } : null
+  ].filter((x): x is NonNullable<typeof x> => !!x);
   return (
     <>
       {primo && <PrimoInvio />}
-      <View style={{ marginHorizontal: spazio.md, marginTop: spazio.md, backgroundColor: daInviare ? c.warningLight : c.bgPanel, borderWidth: daInviare ? 0 : 1, borderColor: c.divisore, borderRadius: raggio.lg, overflow: 'hidden' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: TOCCO + spazio.sm, paddingLeft: spazio.md, paddingRight: spazio.xs }}>
-          <Testo variante="sezione" accessibilityRole="header" style={[{ flex: 1 }, daInviare && { color: c.warning }]}>{`${t('Invii')} · ${righe.length === 1 ? t('1 lotto') : t('{n} lotti', { n: righe.length })}`}</Testo>
-          {daInviare && (
-            <Pressable accessibilityRole="button" accessibilityLabel={t('Invia ora')} onPress={onInviaOra} hitSlop={4}
-              style={({ pressed }) => ({ minHeight: TOCCO, minWidth: TOCCO, justifyContent: 'center', paddingHorizontal: spazio.md, borderRadius: raggio.md, backgroundColor: c.warning, opacity: pressed ? 0.8 : 1 })}>
-              <Testo variante="controllo" style={{ color: c.onPrimary, textAlign: 'center' }}>{t('Invia ora')}</Testo>
-            </Pressable>
-          )}
+      <Pressable accessibilityRole="button" accessibilityLabel={`${t('Invio')}, ${etichetta}`} onPress={onApri}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spazio.sm, marginHorizontal: spazio.md, marginTop: spazio.md, minHeight: TOCCO + spazio.sm, paddingLeft: spazio.md, paddingRight: spazio.sm, paddingVertical: spazio.sm, backgroundColor: pressed ? c.bgHover : c.bgPanel, borderWidth: 1, borderColor: c.divisore, borderRadius: raggio.lg })}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Testo variante="sezione">{t('Invio')} ›</Testo>
+          <Testo variante="aiuto">
+            {parti.map((x, i) => <Testo key={x.testo} variante="aiuto">{i ? ' · ' : ''}<Testo variante="aiuto" style={{ color: x.colore, fontWeight: '700' }}>{x.n}</Testo>{` ${x.testo}`}</Testo>)}
+          </Testo>
         </View>
-        {righe.map(r => {
-          const nome = r.scelta.tipo === 'smistare' ? t('Senza scheda') : r.scelta.segnatura || r.scelta.id;
-          const stato = testoStato(r);
-          const tono = r.stato === 'telefono' ? { color: c.warning } : r.stato === 'arrivato' ? { color: c.success } : r.stato === 'caricamento' ? { color: c.primaryHover } : { color: c.textMain };
-          return (
-            <Pressable key={r.chiave} accessibilityRole="button" accessibilityLabel={`${nome}, ${conta(r.pagine)}, ${stato}`} onPress={() => onApri(r.scelta)}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spazio.sm + 2, minHeight: TOCCO + spazio.sm, paddingHorizontal: spazio.md, paddingVertical: spazio.sm, borderTopWidth: 1, borderColor: c.divisore, backgroundColor: pressed ? c.bgHover : r.stato === 'caricamento' ? c.primaryLight : 'transparent' })}>
-              <Pallino stato={r.stato} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <Testo numberOfLines={1}>{r.scelta.tipo === 'smistare' ? nome : <Testo variante="mono">{nome}</Testo>}{` · ${conta(r.pagine)}`}</Testo>
-                <Testo variante="aiuto" style={[tono, { fontWeight: '600' }]}>{stato}</Testo>
-                {r.stato === 'caricamento' && <Avanzamento fatte={r.fatte ?? 0} totali={r.totali ?? r.pagine} />}
-                {r.stato === 'drive' && <Testo variante="aiuto">{t('Arriva quando il computer con ArchiView è acceso')}</Testo>}
-              </View>
-            </Pressable>
-          );
-        })}
-      </View>
+        {!!sulTelefono && (
+          <View style={{ minHeight: 36, justifyContent: 'center', paddingHorizontal: spazio.md, borderRadius: raggio.tondo, backgroundColor: c.warning }}>
+            <Testo variante="controllo" style={{ color: c.onPrimary }}>{t('Invia {n}', { n: sulTelefono })}</Testo>
+          </View>
+        )}
+      </Pressable>
     </>
   );
 }
@@ -124,9 +121,14 @@ export function Archivio(p: Props) {
   const inAttesa = useMemo(() => new Map(p.inAttesa.map(g => [g.scelta.tipo === 'smistare' ? '' : g.scelta.id, g])), [p.inAttesa]);
   const ultimoInvio = useMemo(() => {
     const m = new Map<string, RigaInvio>();
-    for (const r of p.invii) if (r.scelta.tipo !== 'smistare' && r.stato !== 'telefono' && !m.has(r.scelta.id)) m.set(r.scelta.id, r);
+    for (const r of p.invii) {
+      const k = r.scelta.tipo === 'smistare' ? '' : r.scelta.id;
+      if (r.stato !== 'telefono' && !m.has(k)) m.set(k, r);
+    }
     return m;
   }, [p.invii]);
+  const conSmistare = !q.trim() && !(soloDaVedere && !!daVedere.length);
+  const dati = useMemo<RigaAlbero[]>(() => (conSmistare ? [{ tipo: 'smistare' as const }, ...righe] : righe), [conSmistare, righe]);
 
   const apri = (s: SchedaAlbero) => {
     const n = p.nuove.find(x => x.id === s.id);
@@ -170,7 +172,7 @@ export function Archivio(p: Props) {
           <Pulsante variante="ghost" titolo={t('Recupera')} onPress={p.onRecupera} />
         </View>
       )}
-      {!q.trim() && !!p.invii.length && <Invii righe={p.invii} primo={p.primoInvio} onInviaOra={p.onInviaOra} onApri={p.onApri} />}
+      {!q.trim() && !!p.invii.length && <Invii righe={p.invii} primo={p.primoInvio} onApri={p.onApriInvio} />}
       {!righe.length && (
         <Testo variante="aiuto" style={{ paddingHorizontal: spazio.lg }}>
           {q.trim() || soloDaVedere ? t('Nessuna scheda trovata.') : p.elenco ? t('Archivio vuoto.') : p.caricando ? t('Caricamento dell\'archivio…') : t('L\'elenco delle schede di questo archivio non è ancora sul telefono.')}
@@ -179,14 +181,40 @@ export function Archivio(p: Props) {
     </View>
   );
 
-  const riga = ({ item: r, index }: { item: Riga; index: number }) => {
-    const prima = index === 0, ultima = index === righe.length - 1;
+  const riga = ({ item: r, index }: { item: RigaAlbero; index: number }) => {
+    const prima = index === 0, ultima = index === dati.length - 1;
     const bordo = {
       marginHorizontal: spazio.md, borderLeftWidth: 1, borderRightWidth: 1, borderColor: c.divisore,
       borderTopWidth: prima ? 1 : 0, borderBottomWidth: 1, borderBottomColor: c.divisore,
       borderTopLeftRadius: prima ? raggio.lg : 0, borderTopRightRadius: prima ? raggio.lg : 0,
       borderBottomLeftRadius: ultima ? raggio.lg : 0, borderBottomRightRadius: ultima ? raggio.lg : 0
     };
+    if (r.tipo === 'smistare') {
+      const g = inAttesa.get('');
+      const pagine = g?.pagine ?? 0;
+      const ultimo = ultimoInvio.get('');
+      const st = statoScheda(pagine, ultimo?.stato, false);
+      const testoRiga = st === 'inviare' ? t('{pagine} sul telefono', { pagine: conta(pagine) })
+        : ultimo && (st === 'arrivato' || st === 'drive' || st === 'caricamento') ? testoStato(ultimo) : '';
+      const tonoRiga = st === 'inviare' ? c.warning : st === 'arrivato' ? c.success : st === 'caricamento' ? c.primaryHover : c.textMuted;
+      return (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={[t('Da smistare'), t('da smistare al computer'), pagine ? t('{pagine} sul telefono', { pagine: conta(pagine) }) : ''].filter(Boolean).join(', ')}
+          onPress={() => p.onApri({ tipo: 'smistare' })}
+          style={({ pressed }) => [bordo, { flexDirection: 'row', alignItems: 'center', gap: spazio.sm + 4, minHeight: TOCCO + spazio.md + 4, paddingVertical: spazio.sm, paddingLeft: spazio.md, paddingRight: spazio.md, backgroundColor: pressed ? c.bgHover : c.bgPanel }]}
+        >
+          {g?.miniatura
+            ? <Miniatura uri={g.miniatura} style={{ width: 40, height: 52, borderRadius: 6, backgroundColor: c.bgHover }} resizeMode="cover" />
+            : <View style={{ width: 40, height: 52, borderRadius: 6, borderWidth: 1, borderStyle: 'dashed', borderColor: c.borderInput, alignItems: 'center', justifyContent: 'center' }}><FileText size={16} color={c.textMuted} /></View>}
+          <View style={{ flex: 1, gap: 1 }}>
+            <Testo numberOfLines={1}>{t('Da smistare')}</Testo>
+            <Testo variante="aiuto" numberOfLines={1}>{t('da smistare al computer')}</Testo>
+            {!!testoRiga && <Testo variante="aiuto" numberOfLines={1} style={{ color: tonoRiga, fontWeight: st === 'inviare' ? '600' : undefined }}>{testoRiga}</Testo>}
+          </View>
+        </Pressable>
+      );
+    }
     if (r.tipo === 'cartella') {
       const Icona = r.aperta ? FolderOpen : Folder;
       const Freccia = r.aperta ? ChevronDown : ChevronRight;
@@ -215,19 +243,19 @@ export function Archivio(p: Props) {
     const vista = !!s.daVedere && viste.has(s.id);
     const ultimo = ultimoInvio.get(s.id);
     const st = statoScheda(pagine ?? 0, ultimo?.stato, !!s.daVedere);
-    const testoRiga = st === 'inviare' ? t('{pagine} da inviare', { pagine: conta(pagine ?? 0) })
+    const testoRiga = st === 'inviare' ? t('{pagine} sul telefono', { pagine: conta(pagine ?? 0) })
       : ultimo && (st === 'arrivato' || st === 'drive' || st === 'caricamento') ? testoStato(ultimo)
       : st === 'daVedere' ? (vista ? t('da vedere, fotografata') : t('da vedere')) : '';
     const tonoRiga = st === 'inviare' ? c.warning : st === 'arrivato' ? c.success : st === 'caricamento' ? c.primaryHover : c.textMuted;
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={[s.segnatura || s.id, sotto, s.daVedere ? (vista ? t('da vedere, fotografata') : t('da vedere')) : '', pagine ? t('{pagine} da inviare', { pagine: conta(pagine) }) : ''].filter(Boolean).join(', ')}
+        accessibilityLabel={[s.segnatura || s.id, sotto, s.daVedere ? (vista ? t('da vedere, fotografata') : t('da vedere')) : '', pagine ? t('{pagine} sul telefono', { pagine: conta(pagine) }) : ''].filter(Boolean).join(', ')}
         onPress={() => apri(s)}
         style={({ pressed }) => [bordo, { flexDirection: 'row', alignItems: 'center', gap: spazio.sm + 4, minHeight: TOCCO + spazio.md + 4, paddingVertical: spazio.sm, paddingLeft: spazio.md + r.livello * RIENTRO, paddingRight: spazio.md, backgroundColor: pressed ? c.bgHover : c.bgPanel }]}
       >
         {g?.miniatura
-          ? <Image source={{ uri: g.miniatura }} style={{ width: 40, height: 52, borderRadius: 6, backgroundColor: c.bgHover }} resizeMode="cover" resizeMethod="resize" accessibilityIgnoresInvertColors />
+          ? <Miniatura uri={g.miniatura} style={{ width: 40, height: 52, borderRadius: 6, backgroundColor: c.bgHover }} resizeMode="cover" />
           : <View style={{ width: 40, height: 52, borderRadius: 6, borderWidth: 1, borderStyle: 'dashed', borderColor: c.borderInput, alignItems: 'center', justifyContent: 'center' }}><FileText size={16} color={c.textMuted} /></View>}
         <View style={{ flex: 1, gap: 1 }}>
           <Testo variante="mono" numberOfLines={1}>{s.segnatura || s.id}</Testo>
@@ -242,8 +270,8 @@ export function Archivio(p: Props) {
 
   return (
     <FlatList
-      data={righe}
-      keyExtractor={r => (r.tipo === 'cartella' ? 'c:' + r.percorso : 's:' + r.scheda.id)}
+      data={dati}
+      keyExtractor={r => (r.tipo === 'smistare' ? 'smistare' : r.tipo === 'cartella' ? 'c:' + r.percorso : 's:' + r.scheda.id)}
       renderItem={riga}
       ListHeaderComponent={testa}
       keyboardShouldPersistTaps="handled"

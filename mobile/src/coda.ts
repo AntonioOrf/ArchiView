@@ -6,11 +6,13 @@ import { ScannerLotto, type ConfigScanner } from './contratto';
 import { elencaLotti, fileDellaPagina, manifest, segnaInviato, type Bozza } from './lotti';
 import { DOPO_INVIO_PREDEFINITO, type DopoInvio } from './pagine';
 import { leggiJson, scriviJson } from './fileJson';
+import { recordDelLotto } from './statistiche';
+import { accoda } from './statisticheInvio';
 import type { Lingua } from './lingua';
 import type { Tema } from './theme';
 import type { Modo } from './scanner/lavora';
 
-export type Impostazioni = { dopoInvio: DopoInvio; archivio?: { nome: string; nuovo: boolean }; aperte?: Record<string, string[]>; account?: string; documenti?: boolean; copiaDocumenti?: boolean; viste?: Record<string, string[]>; lingua?: Lingua; tema?: Tema; modoScatto?: Modo; aiutaScanner?: boolean; idAnonimo?: string };
+export type Impostazioni = { dopoInvio: DopoInvio; archivio?: { nome: string; nuovo: boolean }; aperte?: Record<string, string[]>; account?: string; documenti?: boolean; copiaDocumenti?: boolean; viste?: Record<string, string[]>; lingua?: Lingua; tema?: Tema; modoScatto?: Modo; aiutaScanner?: boolean; idAnonimo?: string; via?: 'drive' | 'wifi' };
 
 const IMPOSTAZIONI_PREDEFINITE: Impostazioni = { dopoInvio: DOPO_INVIO_PREDEFINITO };
 
@@ -131,10 +133,10 @@ export function leggiInvii(): Invii {
   }
 }
 
-function tracciaInvio(b: Bozza, account: string | undefined, arrivato: boolean): void {
+function tracciaInvio(b: Bozza, account: string | undefined, arrivato: boolean, parcheggiato: boolean): void {
   try {
     const { id, archivio, destinazione, titolo, nota } = b;
-    scriviJson(fileInvii(), registra(leggiInvii(), { id, archivio, account, destinazione, titolo, nota, pagine: b.pagine.length }, new Date(), arrivato));
+    scriviJson(fileInvii(), registra(leggiInvii(), { id, archivio, account, destinazione, titolo, nota, pagine: b.pagine.length, ...(parcheggiato ? { parcheggiato: true as const } : {}) }, new Date(), arrivato));
   } catch (e) {
     console.warn('[coda] invio non tracciato', b.id, e);
   }
@@ -164,21 +166,24 @@ let corrente: string | null = null;
 
 export const lottoInInvio = () => corrente;
 
-export async function svuotaCoda(dispositivo: string, evento: (e: EventoCoda) => void, invia: typeof inviaLotto = inviaLotto, filtro: (b: Bozza) => boolean = () => true): Promise<boolean> {
+export async function svuotaCoda(dispositivo: string, evento: (e: EventoCoda) => void, invia: (...x: Parameters<typeof inviaLotto>) => Promise<void | { parcheggiato?: boolean }> = inviaLotto): Promise<boolean> {
   if (inCorso) return false;
   inCorso = true;
   try {
     const tentati = new Set<string>();
     for (;;) {
-      const b = elencaLotti().find(l => l.stato === 'in_coda' && !tentati.has(l.id) && filtro(l));
+      const b = elencaLotti().find(l => l.stato === 'in_coda' && !tentati.has(l.id));
       if (!b) break;
       tentati.add(b.id);
       corrente = b.id;
       try {
-        await invia(manifest(b, dispositivo), nome => fileDellaPagina(b, nome), a => evento({ tipo: 'lotto', id: b.id, avanzamento: a }));
+        const esito = await invia(manifest(b, dispositivo), nome => fileDellaPagina(b, nome), a => evento({ tipo: 'lotto', id: b.id, avanzamento: a }));
         const imp = leggiImpostazioni();
         segnaInviato(b, imp.dopoInvio);
-        tracciaInvio(b, imp.account, invia !== inviaLotto);
+        tracciaInvio(b, imp.account, invia !== inviaLotto, !!esito?.parcheggiato);
+        if (imp.aiutaScanner && imp.idAnonimo) {
+          try { accoda(recordDelLotto(b)); } catch (e) { console.warn('[coda] statistiche non accodate', b.id, e); }
+        }
         if (b.destinazione.tipo === 'nuova' && b.destinazione.schedaId) segnaPartita(b.destinazione.schedaId);
         evento({ tipo: 'inviato', id: b.id });
       } catch (e: any) {

@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, BackHandler, Linking, Platform } from 'react-native';
 import { attesa as avvisoInCorso, Avvisi, avviso, notizia } from './src/ui/Avviso';
 import { useIncomingShare } from 'expo-sharing';
-import { impostaFiltro, nuovoDocumento } from './src/documenti';
+import { nuovoDocumento } from './src/documenti';
 import type { Filtro } from './src/filtri';
-import { nomeAutomatico, spostata } from './src/elencoDocumenti';
+import { nomeAutomatico, nomeSeguito, spostata } from './src/elencoDocumenti';
 import { StatusBar } from 'expo-status-bar';
 import { BarraStato } from './src/ui/BarraStato';
 import { setTema } from './src/theme';
@@ -12,34 +12,42 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useNetworkState, NetworkStateType } from 'expo-network';
 import * as Crypto from 'expo-crypto';
-import { launchDocumentScannerAsync, ResultFormatOptions, ScannerModeOptions } from '@infinitered/react-native-mlkit-document-scanner';
 import { CloudUpload, FilePlus, LogIn, Plus, ScanLine, SlidersHorizontal } from 'lucide-react-native';
 import { accedi, esci, utenteSilenzioso, type Utente } from './src/accesso';
 import { conAiuto } from './src/aiutoScanner';
-import { chiediFotocamera, prontoAScansionare } from './src/consenso';
+import { prontoAScansionare } from './src/consenso';
 import { azzeraCartelle, type Avanzamento } from './src/drive';
 import { Dividi } from './src/Dividi';
 import { messaggioErrore } from './src/errori';
-import { aggiungiPagina, chiudiAperti, controllaSfocate, dividiPagina, elencaLotti, eliminaLotto, leggiLotti, recuperaLotto, etichettaPagina, notaPagina, nuovoLotto, originaleDi, pulisciInviati, rimuoviPagina, riordinaLotti, ritagliaPagina, ruotaPagina, salvaBozza, sostituisciPagina, uriAnteprima, type Bozza } from './src/lotti';
+import { fileDellaPagina, importaOcrPagina, spostaPagine, aggiungiPagina, chiudiAperti, controllaSfocate, correggiTestoPagina, dividiPagina, elencaLotti, impostaFiltroPagina, paroleOcrPagina, riconosciPagina, testoOcrPagina, eliminaLotto, leggiLotti, recuperaLotto, etichettaPagina, notaPagina, nuovoLotto, originaleDi, pulisciInviati, rimuoviPagina, riordinaLotti, ritagliaPagina, ruotaPagina, salvaBozza, sostituisciPagina, uriAnteprima, type Bozza, type StatPagina } from './src/lotti';
+import { statDa } from './src/statistiche';
+import { pulisciMiniature } from './src/miniature';
+import { inviaStatistiche, svuota as svuotaStatistiche } from './src/statisticheInvio';
 import { aggiornaArchivi, aggiornaElenco, archiviLocali, benvenutoFatto, controllaArrivi, elencoLocale, leggiImpostazioni, leggiInvii, lottoInInvio, reteAdatta, salvaImpostazioni, salvaSchedeNuove, schedeNuove, segnaBenvenuto, svuotaCoda, type EventoCoda, type Impostazioni as ImpostazioniApp } from './src/coda';
-import { alternaCartella, chiaveDestinazione, destinazioneDi, perArchivio, percorsoLeggibile, type SchedaScelta } from './src/scelta';
+import { alternaCartella, chiaveDestinazione, destinazioneDi, percorsoLeggibile, type SchedaScelta } from './src/scelta';
 import { prossimaEtichetta } from './src/etichette';
 import { Abbina } from './src/Abbina';
 import { cercaAggiornamento, installaAggiornamento, noteVersione } from './src/aggiornaApp';
 import type { Nuova } from './src/aggiornamento';
+import { deveRipartire } from './src/ripartenza';
 import { abbinamentoPerso, inviaLottoWifi, type Abbinamento } from './src/wifi';
-import { ScannerLotto, type Modalita, type Pagina } from './src/contratto';
-import { File } from 'expo-file-system';
-import Nativo from './modules/nativo';
+import { type Modalita, type Pagina } from './src/contratto';
+import { File, Paths } from 'expo-file-system';
+import type { PaginaDaMandare } from './src/mandaDocumento';
+import * as Clipboard from 'expo-clipboard';
+import { testoDiPiuPagine } from './src/testo';
+import { TestoPagina } from './src/schermate/TestoPagina';
 import { Fotocamera } from './src/schermate/Fotocamera';
 import { Archivio, type RigaInvio, type SchedaInAttesa } from './src/schermate/Archivio';
 import { Benvenuto } from './src/schermate/Benvenuto';
 import { Impostazioni } from './src/schermate/Impostazioni';
-import { ProvaBordi } from './src/schermate/ProvaBordi';
+import { Invio } from './src/schermate/Invio';
+import { sezioniInvio } from './src/sezioniInvio';
 import { Scanner } from './src/schermate/Scanner';
-import { filiDi, type PaginaScattata } from './src/scanner/lavora';
+import type { PaginaScattata } from './src/scanner/lavora';
+import { cancellaScattate } from './src/scanner/cancella';
+import { precaricaModelliBordi } from './src/scanner/useModelloBordi';
 import type { Angoli } from './src/scanner/bordi';
-import { VerificaFoto } from './src/schermate/VerificaFoto';
 import { Nuovo } from './src/schermate/Nuovo';
 import { Ritaglia } from './src/schermate/Ritaglia';
 import { ScegliCartella } from './src/schermate/ScegliCartella';
@@ -55,6 +63,9 @@ import { SezioneDocumenti } from './src/SezioneDocumenti';
 import { copiaDocumenti, ripristinaDocumenti, statoCopia } from './src/copiaDocumenti';
 import { impostaLingua, t } from './src/lingua';
 import { daControllare } from './src/invii';
+import { annullato, cartellaSalvata, condividi, salva, scegliCartella, type DaEsportare } from './src/esporta';
+import { Condividi } from './src/schermate/Condividi';
+import { paginePerSeparare, titoloSeguito } from './src/separa';
 
 const DISPOSITIVO = Platform.OS === 'android' ? `${Platform.constants.Manufacturer} ${Platform.constants.Model}` : Platform.OS;
 
@@ -65,13 +76,7 @@ function sceltaDelLotto(b: Pick<Bozza, 'id' | 'titolo' | 'nota' | 'destinazione'
   return { tipo: 'nuova', id: d.schedaId || b.id, segnatura: d.campi.segnatura || b.titolo || '', nota: b.nota, cartella: d.cartella };
 }
 
-type ExtraPagina = (i: number) => { larghezza?: number; altezza?: number; originale?: string; angoli?: Angoli; filtro?: Filtro | null };
-
-function cancellaScattate(pagine: PaginaScattata[]) {
-  for (const u of pagine.flatMap(filiDi)) {
-    try { const f = new File(u); if (f.exists) f.delete(); } catch (e) { console.warn('[app] foto temporanea non eliminata', u, e); }
-  }
-}
+type ExtraPagina = (i: number) => { larghezza?: number; altezza?: number; etichetta?: string; nota?: string; doppia?: Pagina['doppia']; originale?: string; angoli?: Angoli; filtro?: Filtro | null; stat?: StatPagina };
 
 const ORDINE_RIGA = ['caricamento', 'telefono', 'drive', 'arrivato'];
 
@@ -98,8 +103,9 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
   const [elenco, setElenco] = useState(() => elencoLocale(archivio?.nome));
   const [nuove, setNuove] = useState(schedeNuove);
   const [scheda, setScheda] = useState<SchedaScelta | null>(null);
-  const [scannerScheda, setScannerScheda] = useState<{ s: SchedaScelta; precedenti: Pagina[] } | null>(null);
-  const [vista, setVista] = useState<'archivio' | 'impostazioni' | 'provaBordi' | 'scanner' | 'verificaFoto'>(riapriImpostazioni ? 'impostazioni' : 'archivio');
+  const [scannerScheda, setScannerScheda] = useState<{ s: SchedaScelta; precedenti: Pagina[]; appenaCreata: boolean } | null>(null);
+  const [rifaiScanner, setRifaiScanner] = useState<{ b: Bozza; p: Pagina; n: number } | null>(null);
+  const [vista, setVista] = useState<'archivio' | 'impostazioni' | 'invio'>(riapriImpostazioni ? 'impostazioni' : 'archivio');
   const [benvenuto, setBenvenuto] = useState(() => !benvenutoFatto());
   const documenti = !!impostazioni.documenti;
   const [foglioNuovo, setFoglioNuovo] = useState(false);
@@ -116,6 +122,8 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
   const [daDividere, setDaDividere] = useState<{ lotto: string; file: string } | null>(null);
   const [daRitagliare, setDaRitagliare] = useState<{ lotto: string; file: string } | null>(null);
   const [visore, setVisore] = useState<number | null>(null);
+  const [testo, setTesto] = useState<number | null>(null);
+  const [foglio, setFoglio] = useState(false);
   const [fotoLibera, setFotoLibera] = useState(false);
   const [abbinando, setAbbinando] = useState(false);
   const [abbinamento, setAbbinamento] = useState<{ a: Abbinamento; archivio: string } | null>(null);
@@ -123,6 +131,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
 
   const cambiaImpostazioni = (i: ImpostazioniApp) => { salvaImpostazioni(i); impostaLingua(i.lingua); setTema(i.tema); setImpostazioni(i); };
 
+  const via = impostazioni.via ?? (abbinamento ? 'wifi' : 'drive');
   const wifi = reteAdatta(rete, true);
   const [elencoChiesto, setElencoChiesto] = useState<string>();
   const ricaricaArchivi = async () => {
@@ -168,9 +177,10 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
 
   useEffect(() => {
     utenteSilenzioso().then(setUtente);
-    Nativo.preparaScanner().catch(e => console.warn('[app] modulo dello scanner non scaricato in anticipo', e));
+    precaricaModelliBordi();
     try { chiudiAperti(); } catch (e) { console.warn('[app] lotti aperti non chiusi', e); }
     try { pulisciInviati(leggiImpostazioni().dopoInvio); } catch (e) { console.warn('[app] pulizia delle inviate non riuscita', e); }
+    try { pulisciMiniature(); } catch (e) { console.warn('[app] pulizia delle miniature non riuscita', e); }
     ricarica();
     cercaAggiornamento().then(n => {
       if (!n) return;
@@ -233,13 +243,20 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     if (!abbinamento || !reteAdatta(rete, true)) return;
     const invia = inviaLottoWifi(abbinamento.a);
     let perso = false;
+    let irraggiungibile = false;
     await svuotaCoda(DISPOSITIVO, evento, async (...x: Parameters<typeof invia>) => {
-      try { await invia(...x); } catch (e) { perso ||= abbinamentoPerso(e); throw e; }
-    }, perArchivio(abbinamento.archivio, ScannerLotto.nomeArchivio));
+      try { return await invia(...x); } catch (e) {
+        if (abbinamentoPerso(e)) perso = true;
+        else if (/^wifi_rete\b/.test(String((e as Error)?.message))) irraggiungibile = true;
+        throw e;
+      }
+    });
     ricarica();
     if (perso) {
       setAbbinamento(null);
-      avviso(t('Computer scollegato'), t('Il computer non risponde: riapri «Ricevi via Wi-Fi» e riabbina.'));
+      avviso(t('Computer scollegato'), t('Il computer non riconosce più questo telefono: apri «Dal telefono» sul PC e inquadra di nuovo il QR.'));
+    } else if (irraggiungibile) {
+      avviso(t('Computer non raggiungibile'), t('Controlla che ArchiView sia aperto sul PC con un archivio e che telefono e PC siano sulla stessa rete Wi-Fi. Le pagine restano sul telefono.'));
     }
   }, [abbinamento, rete, evento, ricarica]);
 
@@ -262,11 +279,19 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
 
   const copiaInCorso = useRef(false);
   const giro = useCallback(async () => {
-    await inviaWifi();
+    if (via === 'wifi') { await inviaWifi(); return; }
     if (!utente || leggiImpostazioni().account !== utente.email || !reteAdatta(rete, false)) return;
     await svuotaCoda(DISPOSITIVO, evento);
     ricarica();
-  }, [inviaWifi, utente, rete, evento, ricarica]);
+  }, [via, inviaWifi, utente, rete, evento, ricarica]);
+
+  const eraInLinea = useRef(reteAdatta(rete, false));
+  useEffect(() => {
+    const inLinea = reteAdatta(rete, false);
+    const riparti = deveRipartire({ eraInLinea: eraInLinea.current, inLinea, suWifi: reteAdatta(rete, true), pagine: pagineInCoda, inCorso: !!invio, via, driveOk, abbinato: !!abbinamento });
+    eraInLinea.current = inLinea;
+    if (riparti) giro();
+  }, [rete]);
 
   const copia = useCallback(async () => {
     if (!driveOk || !impostazioni.copiaDocumenti || !wifi || copiaInCorso.current) return;
@@ -276,11 +301,20 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     finally { copiaInCorso.current = false; }
   }, [driveOk, impostazioni.copiaDocumenti, wifi]);
 
+  const statisticheInCorso = useRef(false);
+  const statistiche = useCallback(async () => {
+    if (!wifi || !impostazioni.aiutaScanner || statisticheInCorso.current) return;
+    statisticheInCorso.current = true;
+    try { await inviaStatistiche(impostazioni); }
+    finally { statisticheInCorso.current = false; }
+  }, [wifi, impostazioni]);
+
   useEffect(() => { copia(); }, [copia]);
+  useEffect(() => { void statistiche(); }, [statistiche]);
   useEffect(() => {
-    const s = AppState.addEventListener('change', st => { if (st === 'active') { ricarica(); copia(); } });
+    const s = AppState.addEventListener('change', st => { if (st === 'active') { ricarica(); copia(); void statistiche(); } });
     return () => s.remove();
-  }, [copia, ricarica]);
+  }, [copia, ricarica, statistiche]);
   useEffect(() => {
     const s = BackHandler.addEventListener('hardwareBackPress', () => {
       if (benvenuto) return false;
@@ -289,6 +323,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
       if (daDividere) { setDaDividere(null); return true; }
       if (daRitagliare) { setDaRitagliare(null); return true; }
       if (abbinando) { setAbbinando(false); return true; }
+      if (vista === 'invio') { setVista('archivio'); return true; }
       if (visore !== null) { setVisore(null); return true; }
       if (sceltaCartella) { setSceltaCartella(false); return true; }
       if (scheda) { setScheda(null); return true; }
@@ -303,6 +338,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     try {
       await fn();
     } catch (e: any) {
+      if (annullato(e)) return;
       console.error('[app]', etichetta, e);
       avviso(t('Errore'), `${etichetta}: ${e?.message || String(e)}`);
     } finally {
@@ -330,6 +366,13 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
   const primoInvio = !!archivio && !invii.archivi.includes(archivio.nome) && (!!invio || tracce.some(l => !l.arrivatoIl));
   const inCoda = lotti.filter(l => l.stato === 'in_coda');
   const pagineInCoda = inCoda.reduce((n, l) => n + l.pagine.length, 0);
+  const righeInvio: RigaInvio[] = [
+    ...delArchivio.filter(l => l.stato !== 'inviato').map(l => ({
+      chiave: l.id, scelta: sceltaDelLotto(l), pagine: l.pagine.length,
+      ...(invio?.id === l.id ? { stato: 'caricamento' as const, fatte: invio.fatte, totali: invio.totali } : { stato: 'telefono' as const })
+    })),
+    ...tracce.map(l => ({ chiave: l.id, scelta: sceltaDelLotto(l), pagine: l.pagine, stato: l.arrivatoIl ? 'arrivato' as const : 'drive' as const, partitoIl: l.partitoIl, arrivatoIl: l.arrivatoIl, ...(l.parcheggiato ? { parcheggiato: l.archivio || '' } : {}) }))
+  ].sort((a, b) => ORDINE_RIGA.indexOf(a.stato) - ORDINE_RIGA.indexOf(b.stato));
 
   const scegliArchivio = (nome: string, nuovo: boolean) => {
     cambiaImpostazioni({ ...impostazioni, archivio: { nome, nuovo }, documenti: false });
@@ -339,13 +382,18 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
   };
   const apriDocumenti = () => { cambiaImpostazioni({ ...impostazioni, documenti: true }); setTendina(false); setScheda(null); };
 
-  const nuovaScheda = (segnatura: string, nota: string, cartella: string): SchedaScelta | null => {
+  const registraScheda = (segnatura: string, nota: string, cartella: string): SchedaScelta | null => {
     if (!archivio) return null;
     const s = { archivio: archivio.nome, id: Crypto.randomUUID(), segnatura, nota: nota || undefined, cartella: cartella || undefined };
     const tutte = [...schedeNuove(), s];
     salvaSchedeNuove(tutte);
     setNuove(tutte);
-    const scelta: SchedaScelta = { tipo: 'nuova', id: s.id, segnatura, nota: s.nota, cartella: s.cartella };
+    return { tipo: 'nuova', id: s.id, segnatura, nota: s.nota, cartella: s.cartella };
+  };
+
+  const nuovaScheda = (segnatura: string, nota: string, cartella: string): SchedaScelta | null => {
+    const scelta = registraScheda(segnatura, nota, cartella);
+    if (!scelta) return null;
     setSceltaCartella(false);
     setScheda(scelta);
     return scelta;
@@ -427,19 +475,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
       if (appenaCreata && s.tipo === 'nuova') togliSchedaNuova(s.id);
       return;
     }
-    const apertura = Date.now();
-    const r = await launchDocumentScannerAsync({
-      pageLimit: 100,
-      galleryImportAllowed: false,
-      scannerMode: ScannerModeOptions.BASE,
-      resultFormats: ResultFormatOptions.JPEG
-    });
-    if (__DEV__ && r.pages?.length) console.log(`[scansione] ML Kit: ${r.pages.length} pagine in ${Date.now() - apertura} ms, ${Math.round((Date.now() - apertura) / r.pages.length)} ms/pagina`);
-    if (r.canceled || !r.pages?.length) {
-      if (appenaCreata && s.tipo === 'nuova') togliSchedaNuova(s.id);
-      return;
-    }
-    await salvaPagine(s, r.pages, 'documento', precedenti);
+    setScannerScheda({ s, precedenti, appenaCreata });
   });
 
   const salvaPagine = async (s: SchedaScelta, uris: string[], modalita: Modalita, precedenti: Pagina[], extra?: ExtraPagina) => {
@@ -467,7 +503,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
       try {
         await salvaPagine(s, pagine.map(p => p.filtrata ?? p.pagina), 'documento', precedenti, i => {
           const p = pagine[i];
-          return { larghezza: p.larghezza, altezza: p.altezza, ...(p.originale !== p.pagina ? { originale: p.originale, angoli: p.angoli ?? undefined, filtro: p.filtrata ? p.filtro : null } : {}) };
+          return { larghezza: p.larghezza, altezza: p.altezza, stat: statDa(p), ...(p.originale !== p.pagina ? { originale: p.originale, angoli: p.angoli ?? undefined, filtro: p.filtrata ? p.filtro : null } : {}) };
         });
       } finally {
         cancellaScattate(pagine);
@@ -486,9 +522,27 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     });
   };
 
-  const mandaDaDocumento = async (titolo: string, uris: string[]) => {
+  const mandaDaDocumento = async (titolo: string, pagine: PaginaDaMandare[]) => {
     if (!archivio) return;
-    await riempiLotto(nuovoLotto({ tipo: 'nessuna' }, { archivio: archivio.nome, archivioNuovo: archivio.nuovo || undefined, titolo }), uris, 'documento');
+    const originali: (string | undefined)[] = [];
+    try {
+      for (const p of pagine) {
+        if (!p.filtro || !p.base) { originali.push(undefined); continue; }
+        const o = new File(Paths.cache, `originale-${Crypto.randomUUID()}.jpg`);
+        await new File(p.base).copy(o);
+        originali.push(o.uri);
+      }
+      let b = await riempiLotto(nuovoLotto({ tipo: 'nessuna' }, { archivio: archivio.nome, archivioNuovo: archivio.nuovo || undefined, titolo }), pagine.map(p => p.uri), 'documento', undefined, false, i => ({
+        etichetta: pagine[i].etichetta, nota: pagine[i].nota, doppia: pagine[i].doppia,
+        ...(originali[i] ? { originale: originali[i], filtro: pagine[i].filtro } : {})
+      }));
+      for (const [i, p] of pagine.entries()) {
+        if (p.testo !== undefined && b.pagine[i]) b = importaOcrPagina(b, b.pagine[i].file, p.testo, !!p.corretto, p.parole);
+      }
+      if (b.pagine.length) aggiorna(salvaBozza({ ...b, stato: 'in_coda' }));
+    } finally {
+      for (const u of originali) { try { if (u && new File(u).exists) new File(u).delete(); } catch (e) { console.warn('[app] copia temporanea non eliminata', u, e); } }
+    }
   };
 
   const riempiLotto = async (b: Bozza, uris: string[], modalita: Modalita, etichetta?: (b: Bozza) => string | undefined, sposta = false, extra?: ExtraPagina) => {
@@ -529,14 +583,28 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     ]
   );
 
-  const rifai = (b: Bozza, p: Pagina) => modifica(b, async () => {
-    if (!await chiediFotocamera()) return b;
-    const r = await launchDocumentScannerAsync({ pageLimit: 1, galleryImportAllowed: false, scannerMode: ScannerModeOptions.BASE, resultFormats: ResultFormatOptions.JPEG });
-    if (r.canceled || !r.pages?.length) return b;
-    const nb = await sostituisciPagina(b, p.file, r.pages[0]);
-    setTimeout(() => misuraSfocate(nb, [p.file]), 0);
-    return nb;
-  });
+  const rifai = (b: Bozza, p: Pagina) => {
+    if (invio?.id === b.id) return modifica(b, () => b);
+    return esegui(t('Scansione'), async () => {
+      if (!await prontoAScansionare()) return;
+      setRifaiScanner({ b, p, n: b.pagine.findIndex(x => x.file === p.file) + 1 });
+    });
+  };
+
+  const fineRifai = (b: Bozza, p: Pagina, pagine: PaginaScattata[]) => {
+    setRifaiScanner(null);
+    const x = pagine[0];
+    if (!x) return;
+    modifica(b, async () => {
+      try {
+        const nb = await sostituisciPagina(b, p.file, x.filtrata ?? x.pagina, undefined, false, statDa(x, true));
+        setTimeout(() => misuraSfocate(nb, [p.file]), 0);
+        return nb;
+      } finally {
+        cancellaScattate([x]);
+      }
+    });
+  };
 
   const recupera = () => esegui(t('Recupero'), async () => {
     for (const id of rotti) await recuperaLotto(id, archivio?.nome);
@@ -548,24 +616,33 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     { text: t('Rimuovi tutte'), style: 'destructive', onPress: () => esegui(t('Pulizia'), () => { inviati.forEach(eliminaLotto); ricarica(); }) }
   ]);
 
-  const motivo = !utente && !abbinamento ? t('accedi per inviare') : !rete.isConnected ? t('offline') : abbinamento ? undefined
-    : !driveOk ? t('account cambiato') : undefined;
-  const attesa = (mostraInvio: boolean) => <Attesa invio={mostraInvio ? invio : null} errori={inCoda.filter(l => errori[l.id]).map(l => `${l.titolo || t('Senza scheda')}: ${errori[l.id]}`)} />;
+  const motivo = !rete.isConnected ? t('offline') : via === 'wifi' ? undefined : !utente ? t('accedi per inviare') : undefined;
+  const attesa = (mostraInvio: boolean) => <Attesa invio={mostraInvio ? invio : null} errori={inCoda.filter(l => errori[l.id]).map(l => `${l.titolo || t('Da smistare')}: ${errori[l.id]}`)} />;
   const quantePagine = (n: number) => (n === 1 ? t('1 pagina in attesa') : t('{n} pagine in attesa', { n }));
 
   const vaiInvio = {
     etichetta: invio ? `${invio.fatte}/${invio.totali}` : t('Invio'),
-    descrizione: invio ? t('Invio in corso, {fatte} di {totali}', invio) : `${t('Invia ora')}, ${quantePagine(pagineInCoda)}${motivo ? ', ' + motivo : ''}`,
+    descrizione: invio ? t('Invio in corso, {fatte} di {totali}', invio) : `${t('Invio')}, ${quantePagine(pagineInCoda)}`,
     icona: CloudUpload,
     conta: pagineInCoda,
-    onPress: () => {
-      if (invio) return;
-      if (!pagineInCoda) return avviso(t('Niente da inviare'), t('Tutte le pagine sono già partite.'));
-      if ((!utente && !abbinamento) || !rete.isConnected) return avviso(quantePagine(pagineInCoda), t('Non posso inviarle ora: {motivo}.', { motivo: motivo || '' }));
-      if (utente && !driveOk && impostazioni.account) return chiediAccount(impostazioni.account, utente.email, pagineInCoda);
-      if (driveOk) inviaSeConfermato(pagineInCoda);
-      else giro();
+    onPress: () => setVista('invio')
+  };
+
+  const inviaOra = () => {
+    if (invio) return;
+    if (!pagineInCoda) return avviso(t('Niente da inviare'), t('Tutte le pagine sono già partite.'));
+    if (via === 'wifi' && !abbinamento) return setAbbinando(true);
+    if (motivo) return avviso(quantePagine(pagineInCoda), t('Non posso inviarle ora: {motivo}.', { motivo }));
+    if (via === 'wifi' && abbinamento) {
+      if (!reteAdatta(rete, true)) return avviso(t('Wi-Fi al PC'), t('Collega il telefono alla stessa rete Wi-Fi del PC.'));
+      return giro();
     }
+    if (utente && !driveOk && impostazioni.account) return chiediAccount(impostazioni.account, utente.email, pagineInCoda);
+    inviaSeConfermato(pagineInCoda);
+  };
+  const scegliVia = (v: 'drive' | 'wifi') => {
+    cambiaImpostazioni({ ...impostazioni, via: v });
+    if (v === 'wifi' && !abbinamento) setAbbinando(true);
   };
 
   const vaiImpostazioni = { etichetta: t('Impostazioni'), icona: SlidersHorizontal, onPress: () => { setScheda(null); setVista('impostazioni'); } };
@@ -639,67 +716,38 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     }
   }
 
-  if (__DEV__ && vista === 'provaBordi') {
-    return (
-      <Schermo>
-        <ProvaBordi onIndietro={() => setVista('impostazioni')} />
-        <BarraStato />
-      </Schermo>
-    );
-  }
-
-  if (__DEV__ && vista === 'verificaFoto') {
-    return (
-      <Schermo>
-        <VerificaFoto onIndietro={() => setVista('impostazioni')} />
-        <BarraStato />
-      </Schermo>
-    );
-  }
-
-  if (__DEV__ && scannerScheda) {
+  if (scannerScheda) {
+    const chiudi = () => {
+      setScannerScheda(null);
+      if (scannerScheda.appenaCreata && scannerScheda.s.tipo === 'nuova') togliSchedaNuova(scannerScheda.s.id);
+    };
     return (
       <Schermo>
         <Scanner
-          titolo={scannerScheda.s.tipo === 'smistare' ? t('Senza scheda') : scannerScheda.s.segnatura || scannerScheda.s.id}
+          titolo={scannerScheda.s.tipo === 'smistare' ? t('Da smistare') : scannerScheda.s.segnatura || scannerScheda.s.id}
           modo={impostazioni.modoScatto}
           onModo={modoScatto => cambiaImpostazioni({ ...leggiImpostazioni(), modoScatto })}
-          onFine={pagine => fineScannerProprio(scannerScheda.s, scannerScheda.precedenti, pagine)}
-          onChiudi={() => setScannerScheda(null)}
+          onFine={pagine => {
+            if (!pagine.length) { chiudi(); return; }
+            fineScannerProprio(scannerScheda.s, scannerScheda.precedenti, pagine);
+          }}
+          onChiudi={chiudi}
         />
         <StatusBar style="light" />
       </Schermo>
     );
   }
 
-  if (__DEV__ && vista === 'scanner') {
+  if (rifaiScanner) {
     return (
       <Schermo>
         <Scanner
-          titolo="Prova scanner"
+          titolo={rifaiScanner.b.titolo || t('Da smistare')}
+          singola={{ pagina: rifaiScanner.n, vecchia: uriAnteprima(rifaiScanner.b, rifaiScanner.p) }}
           modo={impostazioni.modoScatto}
           onModo={modoScatto => cambiaImpostazioni({ ...leggiImpostazioni(), modoScatto })}
-          onFine={pagine => {
-            setVista('archivio');
-            if (archivio && !documenti) {
-              const s: SchedaScelta = { tipo: 'smistare' };
-              apriScheda(s);
-              fineScannerProprio(s, delArchivio.filter(l => l.destinazione.tipo === 'nessuna').flatMap(l => l.pagine), pagine);
-              return;
-            }
-            if (!pagine.length) return;
-            esegui(t('Scansione'), async () => {
-              try {
-                let d = await nuovoDocumento(nomeAutomatico(new Date()), '', pagine.map(p => p.pagina), true);
-                // ponytail: il filtro si ricalcola qui anche se la pagina è già filtrata (doppio calcolo), per tenerlo reversibile dal visore.
-                for (const [i, p] of pagine.entries()) if (d && p.filtro && d.pagine[i]) d = await impostaFiltro(d, d.pagine[i].file, p.filtro);
-                if (d) setArrivi(n => n + 1);
-              } finally {
-                cancellaScattate(pagine);
-              }
-            });
-          }}
-          onChiudi={() => setVista('impostazioni')}
+          onFine={pagine => fineRifai(lotti.find(l => l.id === rifaiScanner.b.id) ?? rifaiScanner.b, rifaiScanner.p, pagine)}
+          onChiudi={() => setRifaiScanner(null)}
         />
         <StatusBar style="light" />
       </Schermo>
@@ -719,19 +767,12 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
             try { pulisciInviati(d); } catch (e) { console.warn('[app] pulizia delle inviate non riuscita', e); }
             ricarica();
           }}
-          abbinamento={abbinamento ? { archivio: abbinamento.archivio, host: abbinamento.a.host } : null}
-          archivio={archivio?.nome}
-          inCoda={!!inCoda.length}
-          invioInCorso={!!invio}
-          onAbbina={() => setAbbinando(true)}
-          onInviaWifi={inviaWifi}
-          onScollega={() => setAbbinamento(null)}
           copiaDocumenti={!!impostazioni.copiaDocumenti}
           ultimaCopia={statoCopia().ultima}
           onCopiaDocumenti={v => cambiaImpostazioni({ ...impostazioni, copiaDocumenti: v })}
           aiutaScanner={!!impostazioni.aiutaScanner}
           idAnonimo={impostazioni.idAnonimo}
-          onAiutaScanner={v => cambiaImpostazioni(conAiuto(impostazioni, v))}
+          onAiutaScanner={v => { if (!v) svuotaStatistiche(); cambiaImpostazioni(conAiuto(impostazioni, v)); }}
           onRipristina={() => esegui(t('Ripristino dei Documenti'), async () => {
             const n = await ripristinaDocumenti();
             avviso(t('Ripristino'), n === 1 ? t('Un documento ripristinato da Drive.') : n ? t('{n} documenti ripristinati da Drive.', { n }) : t('Su Drive non c\'è nessun documento che manchi qui.'));
@@ -741,11 +782,35 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
           lingua={impostazioni.lingua || 'auto'}
           onLingua={l => { cambiaImpostazioni({ ...impostazioni, lingua: l === 'auto' ? undefined : l }); onLingua(); }}
           onIndietro={() => setVista('archivio')}
-          onProvaBordi={() => setVista('provaBordi')}
-          onScanner={() => setVista('scanner')}
-          onVerificaFoto={() => setVista('verificaFoto')}
           nuova={nuova}
           onAggiorna={installaNuova}
+        />
+        <BarraStato />
+      </Schermo>
+    );
+  }
+
+  if (vista === 'invio') {
+    return (
+      <Schermo>
+        <Invio
+          sezioni={sezioniInvio(righeInvio, new Date())}
+          via={via}
+          onVia={scegliVia}
+          inLinea={reteAdatta(rete, false)}
+          driveCollegato={!!utente}
+          onCollegaDrive={accedere}
+          dopoInvio={impostazioni.dopoInvio}
+          archivio={archivio?.nome ?? ''}
+          archivioNuovo={!!archivio?.nuovo}
+          archivioPc={via === 'wifi' && abbinamento ? abbinamento.archivio : undefined}
+          invio={invio}
+          pagineInCoda={pagineInCoda}
+          abbinamento={abbinamento ? { archivio: abbinamento.archivio, host: abbinamento.a.host } : null}
+          onRiabbina={() => setAbbinando(true)}
+          attesa={attesa(false)}
+          onInvia={inviaOra}
+          onIndietro={() => setVista('archivio')}
         />
         <BarraStato />
       </Schermo>
@@ -756,6 +821,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     return (
       <>
         <SezioneDocumenti key={arrivi} invio={vaiInvio} impostazioni={vaiImpostazioni} onCambiaArchivio={() => setTendina(true)}
+          modo={impostazioni.modoScatto} onModo={modoScatto => cambiaImpostazioni({ ...leggiImpostazioni(), modoScatto })}
           archivio={archivio ? { nome: archivio.nome, onManda: mandaDaDocumento } : undefined} />
         {tendina && <TendinaArchivi archivi={archivi} onAggiorna={onAggiornaArchivi} attuale={archivio} inDocumenti onScegli={scegliArchivio} onDocumenti={() => setTendina(false)} onChiudi={() => setTendina(false)} />}
       </>
@@ -782,8 +848,10 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     const suoi = delArchivio.filter(l => chiaveDestinazione(l.destinazione) === k);
     const precedenti = suoi.flatMap(l => l.pagine);
     const daInviare = suoi.filter(l => l.stato !== 'inviato');
+    const inViaggioIds = new Set(tracce.filter(l => !l.arrivatoIl).map(l => l.id));
     const inviati = suoi.filter(l => l.stato === 'inviato');
-    const titoloScheda = scheda.tipo === 'smistare' ? t('Senza scheda') : scheda.segnatura || scheda.id;
+    inviati.sort((a, b) => Number(inViaggioIds.has(b.id)) - Number(inViaggioIds.has(a.id)));
+    const titoloScheda = scheda.tipo === 'smistare' ? t('Da smistare') : scheda.segnatura || scheda.id;
     const mioInvio = !!invio && suoi.some(l => l.id === invio.id);
     const sueTracce = tracce.filter(l => chiaveDestinazione(l.destinazione) === k);
     const traccia = sueTracce.find(l => !l.arrivatoIl) ?? sueTracce[0];
@@ -816,7 +884,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
       ...inviati.flatMap(b => b.pagine.map(pg => ({ b, pg, stato: 'inviata' as const })))
     ];
     const pagineVisore: PaginaVisore[] = sorgenti.map(({ b, pg, stato }) => ({
-      chiave: b.id + pg.file + pg.sha256, uri: uriAnteprima(b, pg), etichetta: pg.etichetta, nota: pg.nota, doppia: !!pg.doppia, stato, inviatoIl: b.inviatoIl,
+      chiave: b.id + pg.file + pg.sha256, uri: uriAnteprima(b, pg), etichetta: pg.etichetta, nota: pg.nota, doppia: !!pg.doppia, stato, inviatoIl: b.inviatoIl, filtro: b.filtri?.[pg.file],
       sfocata: !!b.sfocate?.includes(pg.file)
     }));
     const eliminaPagine = (indici: number[]) => {
@@ -859,8 +927,78 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
         }
       });
     };
+    const esportabili = async (ricercabile: boolean): Promise<DaEsportare> => {
+      const correnti = new Map<string, Bozza>();
+      const pagine: DaEsportare['pagine'] = [];
+      for (const x of sorgenti) {
+        let b = correnti.get(x.b.id) ?? x.b;
+        if (ricercabile && !x.stato) {
+          b = await riconosciPagina(b, x.pg.file);
+          correnti.set(b.id, b);
+          aggiorna(b);
+        }
+        pagine.push({ uri: fileDellaPagina(b, x.pg.file).uri, parole: paroleOcrPagina(b, x.pg) });
+      }
+      return { nome: titoloScheda, pagine };
+    };
+    const separa = (i: number) => {
+      const voci = paginePerSeparare(sorgenti, i);
+      if (!voci) return;
+      const smistare = scheda.tipo === 'smistare';
+      const titolo = smistare ? titoloSeguito(sorgenti[i].b.titolo || titoloSmistare) : nomeSeguito(titoloScheda);
+      const nome = titolo ?? t('Da smistare');
+      avviso(smistare ? t('Separare le pagine?') : t('Separare la scheda?'),
+        smistare ? t('Le pagine da {da} a {a} diventano un altro gruppo da smistare.', { da: i + 1, a: i + voci.length })
+          : t('Le pagine ancora sul telefono da {da} in poi diventano «{nome}», nella stessa cartella.', { da: i + 1, nome }), [
+          { text: t('Annulla'), style: 'cancel' },
+          {
+            text: t('Separa'), onPress: () => esegui(t('Separazione'), async () => {
+              const cartella = scheda.tipo === 'nuova' ? scheda.cartella : scheda.tipo === 'esistente' ? elenco?.schede.find(s => s.id === scheda.id)?.cartella : undefined;
+              const nota = scheda.tipo === 'nuova' ? scheda.nota : undefined;
+              const scelta = smistare ? scheda : registraScheda(nome, nota ?? '', cartella ?? '');
+              if (!scelta) return;
+              const dest = nuovoLotto(destinazioneDi(scelta), {
+                archivio: archivio.nome, archivioNuovo: archivio.nuovo || undefined, titolo: titolo || undefined,
+                nota: smistare ? sorgenti[i].b.nota || notaSmistare.trim() || undefined : nota || undefined
+              });
+              try {
+                const { dest: d, resti } = await spostaPagine(voci, dest);
+                aggiorna(d);
+                for (const r of resti) { if (r.pagine.length) aggiorna(r); else scarta(r); }
+              } catch (e) {
+                eliminaLotto(dest);
+                if (scelta.tipo === 'nuova') {
+                  const tutte = schedeNuove().filter(n => n.id !== scelta.id);
+                  salvaSchedeNuove(tutte);
+                  setNuove(tutte);
+                }
+                throw e;
+              }
+              setTesto(null);
+              setVisore(null);
+              notizia(t('Creato «{nome}»', { nome }));
+            })
+          }
+        ]);
+    };
     if (visore !== null && sorgenti.length) {
       const su = (fn: (b: Bozza, pg: Pagina) => void) => (i: number) => fn(sorgenti[i].b, sorgenti[i].pg);
+      const copia = async (s: string) => {
+        await Clipboard.setStringAsync(s);
+        notizia(t('Testo copiato'));
+      };
+      const sulTelefono = sorgenti.filter(x => !x.stato);
+      const riconosciTutte = async () => {
+        const correnti = new Map<string, Bozza>();
+        const testi: (string | undefined)[] = [];
+        for (const x of sulTelefono) {
+          const b = await riconosciPagina(correnti.get(x.b.id) ?? x.b, x.pg.file);
+          correnti.set(x.b.id, b);
+          aggiorna(b);
+          testi.push(testoOcrPagina(b, x.pg) ?? undefined);
+        }
+        return testoDiPiuPagine(testi);
+      };
       return (
         <Schermo>
           <Visore
@@ -871,15 +1009,63 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
             onIndice={setVisore}
             dopoInvio={impostazioni.dopoInvio}
             occupato={!!occupato}
-            onChiudi={() => setVisore(null)}
+            onChiudi={() => { setTesto(null); setVisore(null); }}
+            filtri={{
+              onScegli: (i, f) => { const x = sorgenti[i]; if (!x.stato) modifica(x.b, () => impostaFiltroPagina(x.b, x.pg.file, f)); },
+              onTutte: f => esegui(t('Filtro'), async () => {
+                const correnti = new Map<string, Bozza>();
+                for (const x of sulTelefono) {
+                  const b = await impostaFiltroPagina(correnti.get(x.b.id) ?? x.b, x.pg.file, f);
+                  correnti.set(x.b.id, b);
+                  aggiorna(b);
+                }
+              })
+            }}
+            parole={i => paroleOcrPagina(sorgenti[i].b, sorgenti[i].pg)}
+            onCopia={s => esegui(t('Copia'), async () => { await copia(s); })}
+            onRiconosci={i => {
+              const x = sorgenti[i];
+              if (x.stato) return;
+              modifica(x.b, async () => {
+                const nb = await riconosciPagina(x.b, x.pg.file);
+                if (!paroleOcrPagina(nb, x.pg)?.length) notizia(t('Nessun testo riconosciuto in questa pagina.'));
+                return nb;
+              });
+            }}
+            onTesto={i => {
+              const x = sorgenti[i];
+              if (x.stato) return;
+              setTesto(i);
+              esegui(t('Riconoscimento del testo'), async () => {
+                try { aggiorna(await riconosciPagina(x.b, x.pg.file)); } catch (e) { setTesto(null); throw e; }
+              });
+            }}
             onEtichetta={(i, t) => aggiorna(etichettaPagina(sorgenti[i].b, sorgenti[i].pg.file, t))}
             onNota={(i, t) => aggiorna(notaPagina(sorgenti[i].b, sorgenti[i].pg.file, t))}
             onRuota={su((b, p) => modifica(b, () => ruotaPagina(b, p.file)))}
             onRitaglia={su((b, p) => setDaRitagliare({ lotto: b.id, file: p.file }))}
             onRifai={su(rifai)}
             onDividi={su((b, p) => setDaDividere({ lotto: b.id, file: p.file }))}
+            onSepara={separa}
+            separabile={i => !!paginePerSeparare(sorgenti, i)}
             onElimina={su((b, p) => elimina(b, p, sorgenti.length === 1))}
           />
+          {testo !== null && sorgenti[testo] && !sorgenti[testo].stato && (() => {
+            const { b, pg } = sorgenti[testo];
+            return (
+              <TestoPagina
+                visibile
+                titolo={t('Testo della pagina {n}', { n: testo + 1 })}
+                testo={testoOcrPagina(b, pg)}
+                pagine={sulTelefono.length}
+                occupato={!!occupato}
+                onCorreggi={s => modifica(b, () => correggiTestoPagina(b, pg.file, s))}
+                onCopia={s => esegui(t('Copia'), async () => { await copia(s); })}
+                onCopiaTutte={() => esegui(t('Copia'), async () => { await copia(await riconosciTutte()); })}
+                onChiudi={() => setTesto(null)}
+              />
+            );
+          })()}
           <BarraStato />
         </Schermo>
       );
@@ -910,11 +1096,28 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
           onNotaSmistare={v => { setNotaSmistare(v); smistareInAttesa(titoloSmistare, v); }}
           onCambiaCartella={cartellaCambiabile ? () => setSceltaCartella(true) : undefined}
           onFotoLibera={() => esegui(t('Foto libera'), async () => { if (await prontoAScansionare()) setFotoLibera(true); })}
+          onCondividi={sorgenti.length ? () => setFoglio(true) : undefined}
           onEliminaPagine={eliminaPagine}
           onRiordina={suoi.some(l => l.id === invio?.id) ? undefined : riordinaPagine}
           onRinomina={cartellaCambiabile && scheda.tipo === 'nuova' ? v => aggiornaSchedaNuova(scheda, { segnatura: v }) : undefined}
           onElimina={cartellaCambiabile && scheda.tipo === 'nuova' ? () => eliminaSchedaNuova(scheda, precedenti.length) : undefined}
           onIndietro={() => setScheda(null)}
+        />
+        <Condividi
+          visibile={foglio}
+          pagine={sorgenti.length}
+          cartellaScelta={!!cartellaSalvata()}
+          occupato={!!occupato}
+          onChiudi={() => setFoglio(false)}
+          onCondividi={(f, r) => esegui(t('Condivisione'), async () => { await condividi(await esportabili(r), f, r); setFoglio(false); })}
+          onSalva={(f, r) => esegui(t('Salvataggio'), async () => {
+            const esito = await salva(await esportabili(r), f, r);
+            setFoglio(false);
+            avviso(t('Salvato'), esito.file.length === 1
+              ? t('«{file}» in «{cartella}».', { file: esito.file[0], cartella: esito.cartella })
+              : t('{n} immagini in «{cartella}».', { n: esito.file.length, cartella: esito.cartella }));
+          })}
+          onCambiaCartella={() => esegui(t('Cartella'), async () => { await scegliCartella(); })}
         />
         <BarraFondo
           sinistra={vaiInvio}
@@ -937,13 +1140,6 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     g.pagine += l.pagine.length;
     if (l.pagine.length && (!g.miniatura || l.creatoIl > (recente.get(k) ?? ''))) { g.miniatura = uriAnteprima(l, l.pagine[0]); recente.set(k, l.creatoIl); }
   }
-  const righeInvio: RigaInvio[] = [
-    ...delArchivio.filter(l => l.stato !== 'inviato').map(l => ({
-      chiave: l.id, scelta: sceltaDelLotto(l), pagine: l.pagine.length,
-      ...(invio?.id === l.id ? { stato: 'caricamento' as const, fatte: invio.fatte, totali: invio.totali } : { stato: 'telefono' as const })
-    })),
-    ...tracce.map(l => ({ chiave: l.id, scelta: sceltaDelLotto(l), pagine: l.pagine, stato: l.arrivatoIl ? 'arrivato' as const : 'drive' as const, arrivatoIl: l.arrivatoIl }))
-  ].sort((a, b) => ORDINE_RIGA.indexOf(a.stato) - ORDINE_RIGA.indexOf(b.stato));
   const precedentiSmistare = delArchivio.filter(l => l.destinazione.tipo === 'nessuna').flatMap(l => l.pagine);
 
   return (
@@ -956,7 +1152,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
         inAttesa={[...gruppi.values()]}
         invii={righeInvio}
         primoInvio={primoInvio}
-        onInviaOra={vaiInvio.onPress}
+        onApriInvio={vaiInvio.onPress}
         aperte={aperte}
         onAlterna={alterna}
         attesa={attesa(!righeInvio.some(r => r.stato === 'caricamento'))}

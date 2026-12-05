@@ -118,11 +118,6 @@ export function alternaCartella(aperte: string[], percorso: string): string[] {
   return aperte.includes(percorso) ? aperte.filter(p => p !== percorso && !p.startsWith(percorso + '/')) : [...aperte, percorso];
 }
 
-export function perArchivio(nome: string, norma: (n: string) => string) {
-  const atteso = norma(nome);
-  return (b: { archivio?: string }) => !b.archivio || norma(b.archivio) === atteso;
-}
-
 export function chiaveDestinazione(d: Destinazione): string {
   return d.tipo === 'nessuna' ? '' : d.schedaId || '';
 }

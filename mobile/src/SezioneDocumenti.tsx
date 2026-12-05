@@ -1,21 +1,28 @@
 import { useCallback, useEffect, useState, type ComponentProps } from 'react';
 import { BackHandler } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { Scanner } from './schermate/Scanner';
+import type { Modo, PaginaScattata } from './scanner/lavora';
+import { cancellaScattate } from './scanner/cancella';
 import { avviso, notizia } from './ui/Avviso';
 import * as Clipboard from 'expo-clipboard';
 import { BarraStato } from './ui/BarraStato';
-import { launchDocumentScannerAsync, ResultFormatOptions, ScannerModeOptions } from '@infinitered/react-native-mlkit-document-scanner';
 import { FileText, ScanLine } from 'lucide-react-native';
-import { aggiungiPagine, correggiTesto, dividiDocumento, eliminaDocumento, elencaDocumenti, impostaFiltro, leggiCartelle, nuovoDocumento, paroleOcr, riconosci, rimuoviPagina, salvaCartelle, salvaDocumento, sostituisciPagina, unisciDocumenti, uriFile, uriPagina } from './documenti';
+import { File } from 'expo-file-system';
+import { aggiungiPagine, correggiTesto, dividiDocumento, dividiPaginaDoc, eliminaDocumento, elencaDocumenti, etichettaPaginaDoc, impostaFiltro, notaPaginaDoc, leggiCartelle, nuovoDocumento, paroleOcr, riconosci, rimuoviPagina, salvaCartelle, salvaDocumento, sostituisciPagina, unisciDocumenti, uriFile, uriPagina, uriUscita } from './documenti';
 import { nomeAutomatico, nomeSeguito, ocrAggiornato, spostata, type Documento as Doc } from './elencoDocumenti';
 import { testoDiPiuPagine } from './testo';
 import { TestoPagina } from './schermate/TestoPagina';
 import { prontoAScansionare } from './consenso';
-import { annullato, cartellaSalvata, condividi, salva, scegliCartella } from './esporta';
+import { annullato, cartellaSalvata, condividi, daDocumento, salva, scegliCartella } from './esporta';
 import { Condividi } from './schermate/Condividi';
 import { t } from './lingua';
 import { raddrizzata, ruotata } from './immagini';
 import { Documenti } from './schermate/Documenti';
 import { Documento } from './schermate/Documento';
+import { Dividi } from './Dividi';
+import { paginaDaMandare, type PaginaDaMandare } from './mandaDocumento';
+import { Fotocamera } from './schermate/Fotocamera';
 import { Ritaglia } from './schermate/Ritaglia';
 import { ScegliCartella } from './schermate/ScegliCartella';
 import { ScegliDocumento } from './schermate/ScegliDocumento';
@@ -25,13 +32,15 @@ import { Schermo } from './ui/Schermo';
 
 type VoceBarra = ComponentProps<typeof BarraFondo>['sinistra'];
 
-type Props = { invio: VoceBarra; impostazioni: VoceBarra; onCambiaArchivio: () => void; archivio?: { nome: string; onManda: (titolo: string, uris: string[]) => Promise<void> } };
+type Props = {
+  invio: VoceBarra; impostazioni: VoceBarra; onCambiaArchivio: () => void; archivio?: { nome: string; onManda: (titolo: string, pagine: PaginaDaMandare[]) => Promise<void> };
+  modo: Modo | undefined; onModo: (m: Modo | undefined) => void;
+};
 
-const scanner = async (pagine: number) => await prontoAScansionare()
-  ? launchDocumentScannerAsync({ pageLimit: pagine, galleryImportAllowed: true, scannerMode: ScannerModeOptions.BASE, resultFormats: ResultFormatOptions.JPEG })
-  : { canceled: true as const, pages: [] as string[] };
+type Scansione = { tipo: 'nuovo' } | { tipo: 'aggiungi'; d: Doc } | { tipo: 'rifai'; d: Doc; file: string; n: number };
 
-export function SezioneDocumenti({ invio, impostazioni, onCambiaArchivio, archivio }: Props) {
+export function SezioneDocumenti({ invio, impostazioni, onCambiaArchivio, archivio, modo, onModo }: Props) {
+  const [scansione, setScansione] = useState<Scansione | null>(null);
   const [docs, setDocs] = useState<Doc[]>([]);
   const [cartelle, setCartelle] = useState<string[]>([]);
   const [cartella, setCartella] = useState<string | null>(null);
@@ -43,6 +52,8 @@ export function SezioneDocumenti({ invio, impostazioni, onCambiaArchivio, archiv
   const [occupato, setOccupato] = useState(false);
   const [foglio, setFoglio] = useState(false);
   const [testo, setTesto] = useState<number | null>(null);
+  const [dividendo, setDividendo] = useState<string | null>(null);
+  const [libera, setLibera] = useState<{ d?: Doc } | null>(null);
 
   const ricarica = useCallback(() => {
     try {
@@ -56,6 +67,8 @@ export function SezioneDocumenti({ invio, impostazioni, onCambiaArchivio, archiv
 
   useEffect(() => {
     const s = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (libera) return false;
+      if (dividendo) { setDividendo(null); return true; }
       if (ritaglio) { setRitaglio(null); return true; }
       if (visore !== null) { setVisore(null); return true; }
       if (spostando) { setSpostando(false); return true; }
@@ -65,7 +78,7 @@ export function SezioneDocumenti({ invio, impostazioni, onCambiaArchivio, archiv
       return false;
     });
     return () => s.remove();
-  }, [ritaglio, visore, spostando, unendo, aperto, cartella]);
+  }, [libera, dividendo, ritaglio, visore, spostando, unendo, aperto, cartella]);
 
   const doc = docs.find(d => d.id === aperto);
   const aggiorna = (d: Doc) => setDocs(ds => (ds.some(x => x.id === d.id) ? ds.map(x => (x.id === d.id ? d : x)) : [...ds, d]));
@@ -94,17 +107,60 @@ export function SezioneDocumenti({ invio, impostazioni, onCambiaArchivio, archiv
     notizia(t('Testo copiato'));
   };
 
-  const nuovo = () => esegui(t('Scansione'), async () => {
-    const r = await scanner(100);
-    if (r.canceled || !r.pages?.length) return;
-    const d = await nuovoDocumento(nomeAutomatico(new Date()), cartella || '', r.pages, true);
-    if (d) { aggiorna(d); setAperto(d.id); }
+  const apriScanner = (s: Scansione) => esegui(t('Scansione'), async () => {
+    if (await prontoAScansionare()) setScansione(s);
   });
 
-  const altrePagine = (d: Doc) => esegui(t('Scansione'), async () => {
-    const r = await scanner(100);
-    if (!r.canceled && r.pages?.length) aggiorna(await aggiungiPagine(d, r.pages, true));
+  const filtra = async (d: Doc | null | undefined, da: number, pagine: PaginaScattata[]) => {
+    for (const [i, p] of pagine.entries()) if (d && p.filtro && d.pagine[da + i]) d = await impostaFiltro(d, d.pagine[da + i].file, p.filtro);
+    return d ?? undefined;
+  };
+
+  const fineScansione = (s: Scansione, pagine: PaginaScattata[]) => {
+    setScansione(null);
+    if (!pagine.length) return;
+    esegui(t('Scansione'), async () => {
+      try {
+        // ponytail: il filtro si ricalcola qui anche se la pagina è già filtrata (doppio calcolo), per tenerlo reversibile dal visore.
+        const colori = pagine.map(p => p.pagina);
+        if (s.tipo === 'nuovo') {
+          const d = await filtra(await nuovoDocumento(nomeAutomatico(new Date()), cartella || '', colori, true), 0, pagine);
+          if (d) { aggiorna(d); setAperto(d.id); }
+        } else if (s.tipo === 'aggiungi') {
+          aggiorna((await filtra(await aggiungiPagine(s.d, colori, true), s.d.pagine.length, pagine))!);
+        } else {
+          const i = s.d.pagine.findIndex(p => p.file === s.file);
+          aggiorna((await filtra(await sostituisciPagina(s.d, s.file, colori[0]), i, pagine.slice(0, 1)))!);
+        }
+      } finally {
+        cancellaScattate(pagine);
+      }
+    });
+  };
+
+  const nuovo = () => apriScanner({ tipo: 'nuovo' });
+
+  const apriLibera = (d?: Doc) => esegui(t('Foto libera'), async () => {
+    if (await prontoAScansionare()) setLibera({ d });
   });
+
+  const fineLibera = (l: { d?: Doc }, uris: string[]) => {
+    setLibera(null);
+    if (!uris.length) return;
+    esegui(t('Foto libera'), async () => {
+      try {
+        if (l.d) aggiorna(await aggiungiPagine(l.d, uris, true));
+        else {
+          const d = await nuovoDocumento(nomeAutomatico(new Date()), cartella || '', uris, true);
+          if (d) { aggiorna(d); setAperto(d.id); }
+        }
+      } finally {
+        for (const u of uris) { try { const f = new File(u); if (f.exists) f.delete(); } catch (e) { console.warn('[documenti] foto temporanea non eliminata', u, e); } }
+      }
+    });
+  };
+
+  const altrePagine = (d: Doc) => apriScanner({ tipo: 'aggiungi', d });
 
   const elimina = (d: Doc) => avviso(t('Eliminare il documento?'), t('«{nome}» e le sue pagine spariscono dal telefono.', { nome: d.nome }), [
     { text: t('Annulla'), style: 'cancel' },
@@ -123,6 +179,44 @@ export function SezioneDocumenti({ invio, impostazioni, onCambiaArchivio, archiv
       }
     ]);
   };
+
+  if (scansione) {
+    return (
+      <Schermo>
+        <Scanner
+          titolo={scansione.tipo === 'nuovo' ? cartella || t('Documenti') : scansione.d.nome}
+          singola={scansione.tipo === 'rifai' ? { pagina: scansione.n, vecchia: uriPagina(scansione.d, scansione.d.pagine.find(p => p.file === scansione.file) ?? scansione.d.pagine[scansione.n - 1]) } : undefined}
+          modo={modo}
+          onModo={onModo}
+          onFine={pagine => fineScansione(scansione, pagine)}
+          onChiudi={() => setScansione(null)}
+        />
+        <StatusBar style="light" />
+      </Schermo>
+    );
+  }
+
+  if (libera) {
+    return (
+      <Schermo>
+        <Fotocamera titolo={libera.d ? libera.d.nome : cartella || t('Documenti')} onFine={uris => fineLibera(libera, uris)} />
+        <StatusBar style="light" />
+      </Schermo>
+    );
+  }
+
+  if (doc && dividendo) {
+    const pg = doc.pagine.find(p => p.file === dividendo);
+    if (pg) {
+      return (
+        <Schermo>
+          <Dividi uri={uriFile(doc, pg)} onAnnulla={() => setDividendo(null)}
+            onDividi={async frazione => { await esegui(t('Dividi'), async () => { aggiorna(await dividiPaginaDoc(doc, pg.file, frazione)); }); setDividendo(null); }} />
+          <BarraStato />
+        </Schermo>
+      );
+    }
+  }
 
   if (doc && ritaglio) {
     const pg = doc.pagine.find(p => p.file === ritaglio);
@@ -143,7 +237,10 @@ export function SezioneDocumenti({ invio, impostazioni, onCambiaArchivio, archiv
       <Schermo>
         <Visore
           titolo={doc.nome}
-          pagine={doc.pagine.map(p => ({ chiave: p.file + p.v, uri: uriPagina(doc, p), filtro: p.filtro }))}
+          pagine={doc.pagine.map(p => ({ chiave: p.file + p.v, uri: uriPagina(doc, p), filtro: p.filtro, etichetta: p.etichetta, nota: p.nota, doppia: !!p.doppia }))}
+          onEtichetta={(i, s) => aggiorna(etichettaPaginaDoc(doc, file(i), s))}
+          onNota={(i, s) => aggiorna(notaPaginaDoc(doc, file(i), s))}
+          onDividi={i => setDividendo(file(i))}
           filtri={{
             onScegli: (i, f) => esegui(t('Filtro'), async () => aggiorna(await impostaFiltro(doc, file(i), f))),
             onTutte: f => esegui(t('Filtro'), async () => {
@@ -164,10 +261,7 @@ export function SezioneDocumenti({ invio, impostazioni, onCambiaArchivio, archiv
           onChiudi={() => setVisore(null)}
           onRuota={i => esegui(t('Rotazione'), async () => aggiorna(await sostituisciPagina(doc, file(i), (await ruotata(uriFile(doc, doc.pagine[i]))).uri)))}
           onRitaglia={i => setRitaglio(file(i))}
-          onRifai={i => esegui(t('Scansione'), async () => {
-            const r = await scanner(1);
-            if (!r.canceled && r.pages?.length) aggiorna(await sostituisciPagina(doc, file(i), r.pages[0]));
-          })}
+          onRifai={i => apriScanner({ tipo: 'rifai', d: doc, file: file(i), n: i + 1 })}
           onElimina={i => eliminaPagina(doc, file(i))}
           onSepara={i => {
             const nome = nomeSeguito(doc.nome);
@@ -255,13 +349,14 @@ export function SezioneDocumenti({ invio, impostazioni, onCambiaArchivio, archiv
         <Documento doc={doc} onIndietro={() => setAperto(null)} onApri={setVisore} onSposta={() => setSpostando(true)} onElimina={() => elimina(doc)}
           onCondividi={() => setFoglio(true)}
           onUnisci={() => setUnendo(true)}
+          onFotoLibera={() => apriLibera(doc)}
           archivio={archivio?.nome}
           onArchivio={archivio ? () => avviso(t('Mandare all\'archivio «{nome}»?', { nome: archivio.nome }),
             doc.pagine.length === 1
-              ? t('La pagina va in «Senza scheda» e parte col prossimo invio, senza filtri. Il documento resta qui.')
-              : t('Le {n} pagine vanno in «Senza scheda» e partono col prossimo invio, senza filtri. Il documento resta qui.', { n: doc.pagine.length }), [
+              ? t('La pagina va in «Da smistare» e parte col prossimo invio, con filtro e testo. Il documento resta qui.')
+              : t('Le {n} pagine vanno in «Da smistare» e partono col prossimo invio, con filtro e testo. Il documento resta qui.', { n: doc.pagine.length }), [
               { text: t('Annulla'), style: 'cancel' },
-              { text: t('Manda'), onPress: () => esegui(t('Invio all\'archivio'), async () => { await archivio.onManda(doc.nome, doc.pagine.map(p => uriFile(doc, p))); notizia(t('Pagine in «Da inviare»')); }) }
+              { text: t('Manda'), onPress: () => esegui(t('Invio all\'archivio'), async () => { await archivio.onManda(doc.nome, doc.pagine.map(p => paginaDaMandare(p, uriUscita(doc, p), uriFile(doc, p), paroleOcr(doc, p)))); notizia(t('Pagine in «Sul telefono»')); }) }
             ]) : undefined}
           onEliminaPagine={file => {
             const tutte = file.length >= doc.pagine.length;
@@ -287,9 +382,9 @@ export function SezioneDocumenti({ invio, impostazioni, onCambiaArchivio, archiv
           cartellaScelta={!!cartellaSalvata()}
           occupato={occupato}
           onChiudi={() => setFoglio(false)}
-          onCondividi={(f, r) => esegui(t('Condivisione'), async () => { await condividi(r ? await riconosciTutte(doc) : doc, f, r); setFoglio(false); })}
+          onCondividi={(f, r) => esegui(t('Condivisione'), async () => { await condividi(daDocumento(r ? await riconosciTutte(doc) : doc), f, r); setFoglio(false); })}
           onSalva={(f, ricercabile) => esegui(t('Salvataggio'), async () => {
-            const r = await salva(ricercabile ? await riconosciTutte(doc) : doc, f, ricercabile);
+            const r = await salva(daDocumento(ricercabile ? await riconosciTutte(doc) : doc), f, ricercabile);
             setFoglio(false);
             avviso(t('Salvato'), r.file.length === 1
               ? t('«{file}» in «{cartella}».', { file: r.file[0], cartella: r.cartella })
@@ -310,6 +405,7 @@ export function SezioneDocumenti({ invio, impostazioni, onCambiaArchivio, archiv
   return (
     <Schermo conBarra>
       <Documenti
+        onFotoLibera={() => apriLibera()}
         docs={docs}
         cartelle={cartelle}
         cartella={cartella}

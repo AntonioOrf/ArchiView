@@ -10,6 +10,7 @@ export type Invio = {
   pagine: number;
   partitoIl: string;
   arrivatoIl?: string;
+  parcheggiato?: true;
 };
 
 export type Invii = { lotti: Invio[]; archivi: string[] };
@@ -21,7 +22,7 @@ const GIORNO = 86_400_000;
 export function registra(s: Invii, l: Omit<Invio, 'partitoIl' | 'arrivatoIl'>, ora: Date, arrivato: boolean): Invii {
   const iso = ora.toISOString();
   const voce: Invio = { ...l, partitoIl: iso, ...(arrivato ? { arrivatoIl: iso } : {}) };
-  const archivi = arrivato && l.archivio && !s.archivi.includes(l.archivio) ? [...s.archivi, l.archivio] : s.archivi;
+  const archivi = arrivato && !l.parcheggiato && l.archivio && !s.archivi.includes(l.archivio) ? [...s.archivi, l.archivio] : s.archivi;
   return { lotti: [...s.lotti.filter(x => x.id !== l.id), voce], archivi };
 }
 
@@ -29,7 +30,7 @@ export function arrivati(s: Invii, suDrive: Set<string>, account: string, ora: D
   const iso = ora.toISOString();
   const lotti = s.lotti.map(l => (l.arrivatoIl || l.account !== account || suDrive.has(l.id) ? l : { ...l, arrivatoIl: iso }));
   const archivi = new Set(s.archivi);
-  for (const l of lotti) if (l.arrivatoIl && l.archivio) archivi.add(l.archivio);
+  for (const l of lotti) if (l.arrivatoIl && !l.parcheggiato && l.archivio) archivi.add(l.archivio);
   return recenti({ lotti, archivi: [...archivi] }, ora);
 }
 

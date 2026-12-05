@@ -13,7 +13,7 @@ test('errori della coda: frasi leggibili, mai il testo grezzo', () => {
     ['drive_429: rate', /non risponde/],
     ['upload_503: ', /non risponde/],
     ['wifi_401: p0001.jpg', /riabbina/],
-    ['wifi_rete: Network request failed', /Il computer non risponde/],
+    ['wifi_rete: Network request failed', /Computer non raggiungibile/],
     ['wifi_422: {"falliti":["altro_archivio"]}', /rifiutato le pagine/],
     ['lotto_non_valido: pagina_sha256@pagine[0]', /bug/],
     ['dimensione_diversa: p0001.jpg 10/20', /incompleta/],

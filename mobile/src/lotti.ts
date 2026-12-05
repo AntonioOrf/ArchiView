@@ -1,19 +1,24 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Crypto from 'expo-crypto';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { ImageManipulator } from 'expo-image-manipulator';
 import { prossimaEtichetta } from './etichette';
 import Nativo from '../modules/nativo';
-import { filtrata, raddrizzata, ruotata, sfocata } from './immagini';
+import { dividiImmagine, filtrata, raddrizzata, ruotata, sfocata } from './immagini';
 import type { Filtro } from './filtri';
 import { inviatiScaduti, type DopoInvio } from './pagine';
 import type { Angoli } from './scanner/bordi';
 import { ScannerLotto, type Destinazione, type Lotto, type Modalita, type Pagina } from './contratto';
 import { leggiJson, rimpiazzaFile, scriviJson } from './fileJson';
 import { t } from './lingua';
+import { recognizeText } from '@infinitered/react-native-mlkit-text-recognition';
+import { daRisultato, type Parola } from './testo';
+import { ocrLottoAggiornato, paginaManifest, type OcrLotto } from './paginaManifest';
 
 const ALFABETO = '0123456789abcdefghijklmnopqrstuvwxyz';
 
 export type StatoLotto = 'aperto' | 'in_coda' | 'inviato';
+
+export type StatPagina = { previsti: Angoli | null; luce: number | null; l: number; a: number; auto: boolean | null; ms: number | null; rifatta?: boolean };
 
 export type Bozza = {
   id: string;
@@ -29,7 +34,25 @@ export type Bozza = {
   sfocate?: string[];
   angoli?: Record<string, Angoli>;
   filtri?: Record<string, Filtro>;
+  ocr?: Record<string, OcrLotto>;
+  stat?: Record<string, StatPagina>;
 };
+
+const nomeParole = (file: string) => file.replace(/\.[a-z]+$/i, '.ocr.json');
+
+function fileParole(b: Bozza, file: string): File {
+  if (!ScannerLotto.nomeFileValido(file)) throw new Error('file_non_valido');
+  return new File(cartellaLotto(b.id), nomeParole(file));
+}
+
+const nonVuoto = (chiave: string, m: object) => (Object.keys(m).length ? { [chiave]: m } : {});
+
+function conStat(b: Bozza, file: string, s: StatPagina | null | undefined): Bozza {
+  const { [file]: _v, ...resto } = b.stat ?? {};
+  const stat = s ? { ...resto, [file]: s } : resto;
+  const { stat: _s, ...senza } = b;
+  return Object.keys(stat).length ? { ...senza, stat } : senza;
+}
 
 const fileOriginale = (b: Bozza, file: string) => new File(cartellaLotto(b.id), `originale-${file}`);
 
@@ -39,14 +62,17 @@ export function originaleDi(b: Bozza, file: string): { uri: string; angoli?: Ang
   return f.exists ? { uri: f.uri, angoli: b.angoli?.[file] } : null;
 }
 
-function senzaOriginale(b: Bozza, file: string): Bozza {
+function senzaOriginale(b: Bozza, file: string, tieniOcr = false): Bozza {
   const f = fileOriginale(b, file);
   if (f.exists) f.delete();
-  if (!b.angoli?.[file] && !b.filtri?.[file]) return b;
+  const p = fileParole(b, file);
+  if (!tieniOcr && p.exists) p.delete();
+  if (!b.angoli?.[file] && !b.filtri?.[file] && (tieniOcr || !b.ocr?.[file])) return b;
   const { [file]: _a, ...angoli } = b.angoli ?? {};
   const { [file]: _f, ...filtri } = b.filtri ?? {};
-  const { angoli: _va, filtri: _vf, ...senza } = b;
-  return { ...senza, ...(Object.keys(angoli).length ? { angoli } : {}), ...(Object.keys(filtri).length ? { filtri } : {}) };
+  const { [file]: _o, ...ocr } = b.ocr ?? {};
+  const { angoli: _va, filtri: _vf, ocr: _vo, ...senza } = b;
+  return { ...senza, ...nonVuoto('angoli', angoli), ...nonVuoto('filtri', filtri), ...nonVuoto('ocr', tieniOcr ? { ...b.ocr } : ocr) };
 }
 
 function radice(): Directory {
@@ -133,7 +159,7 @@ function prossimoNome(b: Bozza): string {
   return ScannerLotto.nomePagina(max + 1);
 }
 
-export async function aggiungiPagina(b: Bozza, uriSorgente: string, modalita: Modalita, extra?: { larghezza?: number; altezza?: number; etichetta?: string; nota?: string; sposta?: boolean; originale?: string; angoli?: Angoli; filtro?: Filtro | null }): Promise<Bozza> {
+export async function aggiungiPagina(b: Bozza, uriSorgente: string, modalita: Modalita, extra?: { larghezza?: number; altezza?: number; etichetta?: string; nota?: string; doppia?: Pagina['doppia']; sposta?: boolean; originale?: string; angoli?: Angoli; filtro?: Filtro | null; stat?: StatPagina }): Promise<Bozza> {
   const nome = prossimoNome(b);
   const dest = new File(cartellaLotto(b.id), nome);
   if (dest.exists) dest.delete();
@@ -149,9 +175,11 @@ export async function aggiungiPagina(b: Bozza, uriSorgente: string, modalita: Mo
   if (extra?.altezza) pagina.altezza = Math.round(extra.altezza);
   if (extra?.etichetta?.trim()) pagina.etichetta = extra.etichetta.trim();
   if (extra?.nota?.trim()) pagina.nota = extra.nota.trim();
+  if (extra?.doppia) pagina.doppia = extra.doppia;
   const angoli = extra?.originale && extra.angoli ? { ...b.angoli, [nome]: extra.angoli } : b.angoli;
   const filtri = extra?.originale && extra.filtro ? { ...b.filtri, [nome]: extra.filtro } : b.filtri;
-  return salvaBozza({ ...b, ...(angoli ? { angoli } : {}), ...(filtri ? { filtri } : {}), pagine: [...b.pagine, pagina] });
+  const nb = { ...b, ...(angoli ? { angoli } : {}), ...(filtri ? { filtri } : {}), pagine: [...b.pagine, pagina] };
+  return salvaBozza(extra?.stat ? conStat(nb, nome, extra.stat) : nb);
 }
 
 export async function riordinaLotti(ordine: { b: Bozza; pg: Pagina }[]): Promise<{ resta: Bozza; tolti: Bozza[] }> {
@@ -161,21 +189,55 @@ export async function riordinaLotti(ordine: { b: Bozza; pg: Pagina }[]): Promise
   const tolti = lotti.filter(b => b.id !== resta.id);
   let max = resta.pagine.reduce((m, p) => Math.max(m, Number(p.file.slice(1, 5))), 0);
   const pagine: Pagina[] = [];
-  const sfocate = [...(resta.sfocate ?? [])];
+  const m = mappeDi(resta);
   for (const { b, pg } of ordine) {
     if (b.id === resta.id) { pagine.push(pg); continue; }
-    const nome = ScannerLotto.nomePagina(++max);
-    const dest = new File(cartellaLotto(resta.id), nome);
-    if (dest.exists) dest.delete();
-    await fileDellaPagina(b, pg.file).copy(dest);
-    pagine.push({ ...pg, file: nome });
-    if (b.sfocate?.includes(pg.file)) sfocate.push(nome);
+    pagine.push(await copiaPagina(b, pg, resta, ScannerLotto.nomePagina(++max), m));
   }
-  const finale = salvaBozza(conSfocate({ ...resta, pagine }, sfocate));
+  const finale = salvaBozza(conMappe(resta, pagine, m));
   for (const b of tolti) {
     try { eliminaLotto(b); } catch (e) { console.warn('[lotti] lotto unito non eliminato', b.id, e); }
   }
   return { resta: finale, tolti };
+}
+
+type Mappe = { angoli: Record<string, Angoli>; filtri: Record<string, Filtro>; ocr: Record<string, OcrLotto>; stat: Record<string, StatPagina>; sfocate: string[] };
+
+const mappeDi = (b: Bozza): Mappe => ({ angoli: { ...b.angoli }, filtri: { ...b.filtri }, ocr: { ...b.ocr }, stat: { ...b.stat }, sfocate: [...(b.sfocate ?? [])] });
+
+function conMappe(b: Bozza, pagine: Pagina[], m: Mappe): Bozza {
+  const { angoli: _a, filtri: _f, ocr: _o, stat: _s, ...resto } = b;
+  return conSfocate({ ...resto, pagine, ...nonVuoto('angoli', m.angoli), ...nonVuoto('filtri', m.filtri), ...nonVuoto('ocr', m.ocr), ...nonVuoto('stat', m.stat) }, m.sfocate);
+}
+
+async function copiaPagina(b: Bozza, pg: Pagina, dest: Bozza, nome: string, m: Mappe): Promise<Pagina> {
+  const d = new File(cartellaLotto(dest.id), nome);
+  if (d.exists) d.delete();
+  await fileDellaPagina(b, pg.file).copy(d);
+  for (const [da, a] of [[`originale-${pg.file}`, `originale-${nome}`], [nomeParole(pg.file), nomeParole(nome)]]) {
+    const f = new File(cartellaLotto(b.id), da);
+    if (!f.exists) continue;
+    const t = new File(cartellaLotto(dest.id), a);
+    if (t.exists) t.delete();
+    await f.copy(t);
+  }
+  if (b.sfocate?.includes(pg.file)) m.sfocate.push(nome);
+  if (b.angoli?.[pg.file] && originaleDi(b, pg.file)) m.angoli[nome] = b.angoli[pg.file];
+  if (b.filtri?.[pg.file]) m.filtri[nome] = b.filtri[pg.file];
+  if (b.ocr?.[pg.file]) m.ocr[nome] = b.ocr[pg.file];
+  if (b.stat?.[pg.file]) m.stat[nome] = b.stat[pg.file];
+  return { ...pg, file: nome };
+}
+
+export async function spostaPagine(voci: { b: Bozza; pg: Pagina }[], dest: Bozza): Promise<{ dest: Bozza; resti: Bozza[] }> {
+  let max = dest.pagine.reduce((x, p) => Math.max(x, Number(p.file.slice(1, 5))), 0);
+  const m = mappeDi(dest);
+  const pagine = [...dest.pagine];
+  for (const { b, pg } of voci) pagine.push(await copiaPagina(b, pg, dest, ScannerLotto.nomePagina(++max), m));
+  const nuovo = salvaBozza({ ...conMappe(dest, pagine, m), stato: 'in_coda' });
+  const resti = new Map<string, Bozza>();
+  for (const { b, pg } of voci) resti.set(b.id, rimuoviPagina(resti.get(b.id) ?? b, pg.file));
+  return { dest: nuovo, resti: [...resti.values()] };
 }
 
 export function etichettaPagina(b: Bozza, file: string, etichetta: string): Bozza {
@@ -198,7 +260,7 @@ function testoPagina(b: Bozza, file: string, chiave: 'etichetta' | 'nota', valor
 export function rimuoviPagina(b: Bozza, file: string): Bozza {
   const f = fileDellaPagina(b, file);
   if (f.exists) f.delete();
-  return salvaBozza(conSfocate({ ...senzaOriginale(b, file), pagine: b.pagine.filter(p => p.file !== file) }, b.sfocate ?? []));
+  return salvaBozza(conSfocate({ ...conStat(senzaOriginale(b, file), file, null), pagine: b.pagine.filter(p => p.file !== file) }, b.sfocate ?? []));
 }
 
 function conSfocate(b: Bozza, sfocate: string[]): Bozza {
@@ -228,28 +290,24 @@ export async function dividiPagina(b: Bozza, file: string, frazione: number): Pr
   const pg = b.pagine[i];
   if (pg.doppia) throw new Error('pagina_gia_divisa');
   const sorgente = fileDellaPagina(b, file);
-  const intera = await ImageManipulator.manipulate(sorgente.uri).renderAsync();
-  const piega = Math.round(Math.min(0.9, Math.max(0.1, frazione)) * intera.width);
-  const meta = async (originX: number, width: number) => {
-    const ctx = ImageManipulator.manipulate(sorgente.uri);
-    ctx.crop({ originX, originY: 0, width, height: intera.height });
-    return (await ctx.renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: 1 });
-  };
-  const sx = await meta(0, piega);
-  const dx = await meta(piega, intera.width - piega);
+  const { sx, dx } = await dividiImmagine(sorgente.uri, frazione);
 
-  let nb = await aggiungiPagina(b, sx.uri, pg.modalita, { larghezza: sx.width, altezza: sx.height, etichetta: pg.etichetta, nota: pg.nota });
+  let nb = await aggiungiPagina(b, sx.uri, pg.modalita, { larghezza: sx.width, altezza: sx.height, etichetta: pg.etichetta, nota: pg.nota, stat: b.stat?.[file] });
   nb = await aggiungiPagina(nb, dx.uri, pg.modalita, { larghezza: dx.width, altezza: dx.height, etichetta: prossimaEtichetta(pg.etichetta), nota: pg.nota });
   const [psx, pdx] = nb.pagine.slice(-2);
   const pagine = [...b.pagine.slice(0, i), { ...psx, doppia: { lato: 'sx' as const } }, { ...pdx, doppia: { lato: 'dx' as const } }, ...b.pagine.slice(i + 1)];
-  const finale = salvaBozza(conSfocate({ ...senzaOriginale(nb, file), pagine }, b.sfocate ?? []));
+  const filtro = b.filtri?.[file];
+  const base = conStat(senzaOriginale(nb, file), file, null);
+  // ponytail: se la pagina ha filtro ma nessun originale, le metà sono già filtrate: il filtro è solo informazione per il manifest.
+  const filtri = filtro ? { ...base.filtri, [psx.file]: filtro, [pdx.file]: filtro } : base.filtri;
+  const finale = salvaBozza(conSfocate({ ...base, ...(filtri ? { filtri } : {}), pagine }, b.sfocate ?? []));
   for (const uri of [sorgente.uri, sx.uri, dx.uri]) {
     try { new File(uri).delete(); } catch (e) { console.warn('[lotti] file temporaneo non eliminato', uri, e); }
   }
   return finale;
 }
 
-export async function sostituisciPagina(b: Bozza, file: string, uriNuova: string, dim?: { larghezza: number; altezza: number }, tieniOriginale = false): Promise<Bozza> {
+export async function sostituisciPagina(b: Bozza, file: string, uriNuova: string, dim?: { larghezza: number; altezza: number }, tieniOriginale = false, stat?: StatPagina | null): Promise<Bozza> {
   const vecchia = b.pagine.find(p => p.file === file);
   if (!vecchia) throw new Error('pagina_assente');
   await rimpiazzaFile(fileDellaPagina(b, file), uriNuova);
@@ -257,12 +315,105 @@ export async function sostituisciPagina(b: Bozza, file: string, uriNuova: string
   const { larghezza: _l, altezza: _a, ...resto } = vecchia;
   const pagina: Pagina = { ...resto, ...(await impronta(fileDellaPagina(b, file))) };
   if (dim) { pagina.larghezza = Math.round(dim.larghezza); pagina.altezza = Math.round(dim.altezza); }
-  return salvaBozza({ ...b, pagine: b.pagine.map(p => (p.file === file ? pagina : p)) });
+  const nb = { ...b, pagine: b.pagine.map(p => (p.file === file ? pagina : p)) };
+  return salvaBozza(stat === undefined ? nb : conStat(nb, file, stat));
+}
+
+const dimensioni = async (uri: string) => {
+  const i = await ImageManipulator.manipulate(uri).renderAsync();
+  return { width: i.width, height: i.height };
+};
+
+async function applicaFiltro(b: Bozza, file: string, filtro: Filtro | null): Promise<Bozza> {
+  let orig = originaleDi(b, file);
+  if (!orig) {
+    const o = fileOriginale(b, file);
+    await fileDellaPagina(b, file).copy(o);
+    orig = { uri: o.uri };
+  }
+  const temp = !!orig.angoli;
+  const src = orig.angoli ? await raddrizzata(orig.uri, orig.angoli) : { uri: orig.uri, ...(await dimensioni(orig.uri)) };
+  let uri = src.uri;
+  if (filtro || !temp) {
+    const dest = new File(Paths.cache, `filtrata-${Date.now()}.jpg`);
+    if (filtro) await filtrata(src.uri, filtro, dest.uri);
+    else await new File(src.uri).copy(dest);
+    if (temp) new File(src.uri).delete();
+    uri = dest.uri;
+  }
+  const nb = await sostituisciPagina(b, file, uri, { larghezza: src.width, altezza: src.height }, true);
+  const { [file]: _v, ...resto } = nb.filtri ?? {};
+  const { filtri: _x, ...senza } = nb;
+  return salvaBozza({ ...senza, ...nonVuoto('filtri', filtro ? { ...resto, [file]: filtro } : resto) });
+}
+
+export async function impostaFiltroPagina(b: Bozza, file: string, filtro: Filtro | null): Promise<Bozza> {
+  if (!b.pagine.some(p => p.file === file)) throw new Error('pagina_assente');
+  if ((b.filtri?.[file] ?? null) === filtro) return b;
+  if (!filtro && !originaleDi(b, file)) {
+    const { [file]: _v, ...filtri } = b.filtri ?? {};
+    const { filtri: _x, ...senza } = b;
+    return salvaBozza({ ...senza, ...nonVuoto('filtri', filtri) });
+  }
+  return applicaFiltro(b, file, filtro);
 }
 
 export async function ruotaPagina(b: Bozza, file: string): Promise<Bozza> {
+  const filtro = b.filtri?.[file];
+  const orig = filtro ? originaleDi(b, file) : null;
+  if (filtro && orig) {
+    const base = orig.angoli ? await raddrizzata(orig.uri, orig.angoli) : { uri: orig.uri };
+    const r = await ruotata(base.uri);
+    if (orig.angoli) new File(base.uri).delete();
+    await rimpiazzaFile(fileOriginale(b, file), r.uri);
+    const { [file]: _a, ...angoli } = b.angoli ?? {};
+    const { angoli: _va, ...senza } = b;
+    return applicaFiltro({ ...senza, ...nonVuoto('angoli', angoli) }, file, filtro);
+  }
   const img = await ruotata(fileDellaPagina(b, file).uri);
   return sostituisciPagina(b, file, img.uri, { larghezza: img.width, altezza: img.height });
+}
+
+export async function riconosciPagina(b: Bozza, file: string): Promise<Bozza> {
+  const pg = b.pagine.find(p => p.file === file);
+  if (!pg) throw new Error('pagina_assente');
+  const o = b.ocr?.[file];
+  if (o?.sha === pg.sha256 && fileParole(b, file).exists) return b;
+  const { testo, parole } = daRisultato(await recognizeText(fileDellaPagina(b, file).uri));
+  fileParole(b, file).write(JSON.stringify({ sha: pg.sha256, parole }));
+  const ocr: OcrLotto = o?.corretto ? { ...o, sha: pg.sha256 } : { sha: pg.sha256, testo };
+  return salvaBozza({ ...b, ocr: { ...b.ocr, [file]: ocr } });
+}
+
+export function importaOcrPagina(b: Bozza, file: string, testo: string, corretto: boolean, parole?: Parola[]): Bozza {
+  const pg = b.pagine.find(p => p.file === file);
+  if (!pg) throw new Error('pagina_assente');
+  if (parole?.length) fileParole(b, file).write(JSON.stringify({ sha: pg.sha256, parole }));
+  const ocr: OcrLotto = { sha: pg.sha256, testo, ...(corretto ? { corretto: true as const } : {}) };
+  return salvaBozza({ ...b, ocr: { ...b.ocr, [file]: ocr } });
+}
+
+export function correggiTestoPagina(b: Bozza, file: string, testo: string): Bozza {
+  const pg = b.pagine.find(p => p.file === file);
+  if (!pg) throw new Error('pagina_assente');
+  return salvaBozza({ ...b, ocr: { ...b.ocr, [file]: { sha: b.ocr?.[file]?.sha ?? pg.sha256, testo, corretto: true } } });
+}
+
+export function testoOcrPagina(b: Bozza, pg: Pagina): string | null {
+  const o = b.ocr?.[pg.file];
+  return o && ocrLottoAggiornato(o, pg.sha256) ? o.testo : null;
+}
+
+export function paroleOcrPagina(b: Bozza, pg: Pagina): Parola[] | null {
+  try {
+    const f = fileParole(b, pg.file);
+    if (!f.exists) return null;
+    const o = JSON.parse(f.textSync()) as { sha: string; parole: Parola[] };
+    return o.sha === pg.sha256 && Array.isArray(o.parole) ? o.parole : null;
+  } catch (e) {
+    console.warn('[lotti] parole OCR illeggibili', pg.file, e);
+    return null;
+  }
 }
 
 export async function ritagliaPagina(b: Bozza, file: string, q: Angoli): Promise<Bozza> {
@@ -296,7 +447,7 @@ export function manifest(b: Bozza, dispositivo?: string): Lotto {
     id: b.id,
     creatoIl: b.creatoIl,
     destinazione: b.destinazione,
-    pagine: b.pagine
+    pagine: b.pagine.map(pg => paginaManifest(pg, ScannerLotto.LIMITI.testo, b.filtri?.[pg.file], b.ocr?.[pg.file]))
   };
   if (b.archivio) {
     l.archivio = b.archivio;
@@ -316,7 +467,7 @@ export function eliminaLotto(b: Bozza): void {
 export function segnaInviato(b: Bozza, regola: DopoInvio): void {
   if (regola.modo === 'subito') { eliminaLotto(b); return; }
   let nb = b;
-  for (const p of b.pagine) nb = senzaOriginale(nb, p.file);
+  for (const p of b.pagine) nb = senzaOriginale(nb, p.file, true);
   salvaBozza({ ...nb, stato: 'inviato', inviatoIl: isoLocale(new Date()) });
 }
 
