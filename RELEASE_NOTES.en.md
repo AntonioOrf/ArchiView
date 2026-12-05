@@ -1,3 +1,19 @@
+## ArchiView 4.1.0 — Wi-Fi from the phone and page text
+
+### New
+
+- **Text recognized on the phone**: the text ArchiScanner reads on a page becomes the transcription of that sheet, without touching a transcription already written by hand.
+- **Guided Wi-Fi pairing**: in the "From the phone" panel, a QR code with step-by-step instructions pairs ArchiScanner with the computer. Wi-Fi stays on with the panel closed and turns off with "Stop Wi-Fi".
+- **Pages for other archives**: pages received over Wi-Fi for an archive other than the open one stay on the computer, under "For other archives", and go into the right archive with one click.
+- **Pages to sort at a glance**: the "From the phone" button shows how many pages are waiting to be sorted.
+
+### Fixes
+
+- **Damaged database on Drive**: sync stops without uploading anything and explains how to restore an earlier version from the history.
+- **Attachments missing on Drive**: a message lists the attachments that could not be downloaded, instead of failing silently.
+- **Moving to a Shared archive without Drive**: if the latest changes from Drive cannot be downloaded, you are asked to confirm before starting from the data on this computer.
+- **Archive created from the scanner panel**: it becomes a Personal backup right away, like those created on the phone.
+
 ## ArchiView 4.0.5 — Scan notes
 
 ### Fixes

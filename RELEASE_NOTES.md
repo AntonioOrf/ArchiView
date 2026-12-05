@@ -1,3 +1,19 @@
+## ArchiView 4.1.0 — Wi-Fi dal telefono e testo delle pagine
+
+### Novità
+
+- **Testo riconosciuto dal telefono**: il testo letto da ArchiScanner su una pagina diventa la trascrizione di quella carta, senza toccare quella già scritta a mano.
+- **Abbinamento Wi-Fi guidato**: nel pannello «Dal telefono» un QR con i passi da seguire abbina ArchiScanner al computer. Il Wi-Fi resta acceso anche a pannello chiuso e si spegne con «Ferma il Wi-Fi».
+- **Pagine per altri archivi**: le pagine arrivate via Wi-Fi per un archivio diverso da quello aperto restano sul computer, in «Per altri archivi», e si mettono nell'archivio giusto con un clic.
+- **Pagine da smistare a colpo d'occhio**: il pulsante «Dal telefono» mostra quante pagine aspettano di essere smistate.
+
+### Correzioni
+
+- **Database su Drive danneggiato**: la sincronizzazione si ferma senza caricare nulla e indica come ripristinare una versione precedente dalla cronologia.
+- **Allegati mancanti su Drive**: un messaggio indica quali allegati non si sono potuti scaricare, invece di fallire in silenzio.
+- **Passaggio all'Archivio condiviso senza Drive**: se le ultime modifiche da Drive non arrivano, si chiede conferma prima di partire dai dati di questo computer.
+- **Archivio creato dal pannello scanner**: diventa subito un Backup personale, come quelli creati sul telefono.
+
 ## ArchiView 4.0.5 — Note delle scansioni
 
 ### Correzioni
