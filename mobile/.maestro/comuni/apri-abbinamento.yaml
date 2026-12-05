@@ -1,0 +1,13 @@
+appId: com.antonioorf.archiview.scanner
+---
+- tapOn: "Invio, .*sul telefono"
+- runFlow:
+    when:
+      visible: Invia via Wi-Fi al PC
+    commands:
+      - tapOn: Invia via Wi-Fi al PC
+- runFlow:
+    when:
+      notVisible: Invia via Wi-Fi al PC
+    commands:
+      - tapOn: Wi-Fi al PC

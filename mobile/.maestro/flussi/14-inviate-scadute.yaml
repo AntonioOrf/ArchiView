@@ -7,10 +7,10 @@ name: Dopo l'invio, conserva 1 giorno - le scadute spariscono all'avvio (M8.31)
     timeout: 180000
 - tapOn: Perg. 7, Privilegio
 - assertVisible: "Nessuna pagina."
-- assertNotVisible: "Inviate · .*"
+- assertNotVisible: "Sul PC · .*"
 - back
 - tapOn: "Cartella Notarile.*"
 - tapOn: "Cartella Atti.*"
 - tapOn: "Reg\\. 42, Atti sciolti.*"
-- assertVisible: Inviate · 1 pagina
+- assertVisible: Sul PC · 1 pagina
 - assertVisible: "5r · inviata"

@@ -1,0 +1,12 @@
+appId: com.antonioorf.archiview.scanner
+name: Invio senza rete
+---
+- launchApp
+- extendedWaitUntil:
+    visible: Fondo Prova, cambia archivio
+    timeout: 180000
+- setAirplaneMode: enabled
+- tapOn: "Invio, 4.*"
+- assertVisible: In attesa di rete
+- assertVisible: "Nessuna rete. Le pagine restano al sicuro sul telefono: partono da sole quando torna il Wi-Fi."
+- setAirplaneMode: disabled

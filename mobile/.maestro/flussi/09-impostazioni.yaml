@@ -1,5 +1,5 @@
 appId: com.antonioorf.archiview.scanner
-name: Impostazioni - invio, dopo l'invio, copia dei Documenti, abbinamento Wi-Fi
+name: Impostazioni - dopo l'invio, copia dei Documenti; abbinamento Wi-Fi dalla schermata Invio
 ---
 - launchApp
 - extendedWaitUntil:
@@ -39,9 +39,8 @@ name: Impostazioni - invio, dopo l'invio, copia dei Documenti, abbinamento Wi-Fi
 - assertVisible:
     text: Conserva per 3 giorni
     checked: true
-- scrollUntilVisible:
-    element: Abbina col computer
-- tapOn: Abbina col computer
+- tapOn: Indietro
+- runFlow: ../comuni/apri-abbinamento.yaml
 - assertVisible: "L'abbinamento usa la fotocamera.*"
 - tapOn: "Consenti.*"
 - runFlow:
@@ -53,7 +52,5 @@ name: Impostazioni - invio, dopo l'invio, copia dei Documenti, abbinamento Wi-Fi
     visible: Inquadra il codice QR sul computer.
     timeout: 15000
 - tapOn: "(?i)annulla"
-- scrollUntilVisible:
-    element: Abbina col computer
-- tapOn: Indietro
+- tapOn: Torna all'archivio
 - assertVisible: Fondo Prova, cambia archivio

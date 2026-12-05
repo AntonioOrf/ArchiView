@@ -16,7 +16,7 @@ name: Fotocamera - Android la chiede prima dello scanner, negata non scansiona, 
 - assertVisible: Fotocamera non consentita
 - tapOn: Non ora
 - assertNotVisible:
-    id: ".*optional_mlkit_docscan_ui.*"
+    id: "scanner-scatta"
 - assertVisible: "Ricevuta biblioteca.*"
 - tapOn: Impostazioni
 - scrollUntilVisible:

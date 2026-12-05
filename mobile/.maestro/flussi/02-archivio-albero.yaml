@@ -6,13 +6,13 @@ name: Archivio, albero delle cartelle e ricerca
     visible: Fondo Prova, cambia archivio
     timeout: 180000
 - assertVisible: "3 schede sul computer.*"
-- assertVisible: Invii · 2 lotti
+- assertVisible: "Invio, 4 sul telefono"
 - assertVisible: "Cartella Notarile.*"
 - assertVisible: Cartella Vuota, vuota
 - assertVisible: Perg. 7, Privilegio
 - assertNotVisible: "Reg\\. 41, Imbreviature.*"
 - tapOn: "Cartella Notarile.*"
-- assertVisible: Reg. 41, Imbreviature, 3 pagine da inviare
+- assertVisible: Reg. 41, Imbreviature, 3 pagine sul telefono
 - assertVisible: Busta 3, Creata qui
 - tapOn: "Cartella Atti.*"
 - assertVisible: Reg. 42, Atti sciolti
@@ -21,10 +21,10 @@ name: Archivio, albero delle cartelle e ricerca
 - tapOn: Cerca nell'archivio
 - inputText: atti
 - assertVisible: Reg. 42, Atti sciolti
-- assertNotVisible: Invii · 2 lotti
+- assertNotVisible: "Invio, .*"
 - eraseText: 10
 - inputText: zzz
 - assertVisible: Nessuna scheda trovata.
 - eraseText: 10
 - hideKeyboard
-- assertVisible: Invii · 2 lotti
+- assertVisible: "Invio, 4 sul telefono"

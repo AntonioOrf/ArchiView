@@ -7,7 +7,7 @@ name: F7 - foto libera senza ritaglio, fuori dalla numerazione
     timeout: 180000
 - tapOn: "Cartella Notarile.*"
 - tapOn: "Reg. 41, Imbreviature.*"
-- assertVisible: Da inviare · 3 pagine
+- assertVisible: Sul telefono · 3 pagine
 - scrollUntilVisible:
     element: "Foto libera, senza ritaglio"
 - tapOn: "Foto libera, senza ritaglio"
@@ -27,7 +27,7 @@ name: F7 - foto libera senza ritaglio, fuori dalla numerazione
 - tapOn: Annulla
 - assertVisible: Scartare le foto?
 - tapOn: "(?i)scarta"
-- assertVisible: Da inviare · 3 pagine
+- assertVisible: Sul telefono · 3 pagine
 - tapOn: "Foto libera, senza ritaglio"
 - extendedWaitUntil:
     visible: Scatta
@@ -40,6 +40,6 @@ name: F7 - foto libera senza ritaglio, fuori dalla numerazione
 - assertVisible: Conservare le foto?
 - tapOn: "(?i)conserva"
 - extendedWaitUntil:
-    visible: Da inviare · 4 pagine
+    visible: Sul telefono · 4 pagine
     timeout: 20000
 - assertVisible: "Apri Pagina 4.*"

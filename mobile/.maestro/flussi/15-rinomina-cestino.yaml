@@ -7,7 +7,7 @@ name: Scheda nata qui - rinomina con pagine in attesa, cestino con conferma (M10
     timeout: 180000
 - tapOn: "Cartella Notarile.*"
 - tapOn: "Busta 3, Creata qui.*"
-- assertVisible: Da inviare · 2 pagine
+- assertVisible: Sul telefono · 2 pagine
 - tapOn: Altre azioni
 - tapOn: Rinomina la scheda
 - eraseText: 20
@@ -18,14 +18,14 @@ name: Scheda nata qui - rinomina con pagine in attesa, cestino con conferma (M10
 - assertVisible: Busta 3 bis
 - back
 - assertVisible: "Busta 3 bis, Creata qui.*"
-- assertVisible: "Busta 3 bis, 2 pagine, Sul telefono.*"
+- assertVisible: "Busta 3 bis, 2 pagine, .*sul telefono.*"
 - tapOn: "Busta 3 bis, Creata qui.*"
 - tapOn: Altre azioni
 - tapOn: Elimina la scheda
 - assertVisible: Eliminare «Busta 3 bis»?
 - assertVisible: Le 2 pagine non inviate si perdono.
 - tapOn: "(?i)annulla"
-- assertVisible: Da inviare · 2 pagine
+- assertVisible: Sul telefono · 2 pagine
 - tapOn: Altre azioni
 - tapOn: Elimina la scheda
 - tapOn: "(?i)elimina"
@@ -33,4 +33,4 @@ name: Scheda nata qui - rinomina con pagine in attesa, cestino con conferma (M10
     visible: Fondo Prova, cambia archivio
     timeout: 10000
 - assertNotVisible: "Busta 3 bis.*"
-- assertVisible: Invii · 2 lotti
+- assertVisible: "Invio, .*sul telefono"

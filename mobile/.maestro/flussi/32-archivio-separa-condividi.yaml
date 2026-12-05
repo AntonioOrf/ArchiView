@@ -1,0 +1,32 @@
+appId: com.antonioorf.archiview.scanner
+name: Archivio - condividi dalla scheda, separa dal visore
+---
+- launchApp
+- extendedWaitUntil:
+    visible: Fondo Prova, cambia archivio
+    timeout: 180000
+- tapOn: "Cartella Notarile.*"
+- tapOn: Reg. 41, Imbreviature, 3 pagine sul telefono
+- tapOn: Condividi o salva
+- assertVisible: Salva in Download
+- back
+- assertNotVisible: Salva in Download
+- tapOn: Apri 1r
+- assertVisible:
+    text: Separa
+    enabled: false
+- swipe:
+    direction: LEFT
+- assertVisible: "Pagina 2 di 3"
+- tapOn: Separa
+- assertVisible: Separare la scheda?
+- tapOn: "(?i)annulla"
+- assertVisible: "Pagina 2 di 3"
+- tapOn: Separa
+- tapOn: "(?i)separa"
+- extendedWaitUntil:
+    visible: "Creato «Reg. 41.*"
+    timeout: 20000
+- assertVisible: Sul telefono · 1 pagina
+- tapOn: Indietro
+- assertVisible: "Reg. 41 \\(2\\).*"

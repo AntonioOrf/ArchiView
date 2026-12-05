@@ -7,18 +7,14 @@ name: Fotocamera negata - messaggio, nessun crash; concessa, il lettore parte (M
 - extendedWaitUntil:
     visible: Fondo Prova, cambia archivio
     timeout: 180000
-- tapOn: Impostazioni
-- scrollUntilVisible:
-    element: Abbina col computer
-- tapOn: Abbina col computer
+- runFlow: ../comuni/apri-abbinamento.yaml
 - tapOn: "Consenti.*"
 - tapOn: "(?i)(don.t allow|non consentire|nega)"
 - extendedWaitUntil:
     visible: Serve la fotocamera
     timeout: 10000
 - tapOn: "(?i)annulla|indietro"
-- scrollUntilVisible:
-    element: Abbina col computer
+- assertVisible: Inquadra di nuovo il QR
 - stopApp
 - launchApp:
     permissions:
@@ -26,10 +22,7 @@ name: Fotocamera negata - messaggio, nessun crash; concessa, il lettore parte (M
 - extendedWaitUntil:
     visible: Fondo Prova, cambia archivio
     timeout: 30000
-- tapOn: Impostazioni
-- scrollUntilVisible:
-    element: Abbina col computer
-- tapOn: Abbina col computer
+- runFlow: ../comuni/apri-abbinamento.yaml
 - runFlow:
     when:
       visible: "Consenti.*"

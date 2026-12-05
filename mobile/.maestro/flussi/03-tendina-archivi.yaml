@@ -15,12 +15,12 @@ name: Tendina degli archivi, cambio archivio
 - tapOn: Fondo Altro
 - assertVisible: Fondo Altro, cambia archivio
 - assertVisible: Elenco delle schede non ancora arrivato
-- assertNotVisible: "Invii · .*"
+- assertNotVisible: "Invio, .*"
 - tapOn: Fondo Altro, cambia archivio
 - tapOn: Fondo Prova
 - assertVisible: Fondo Prova, cambia archivio
 - assertVisible: "3 schede sul computer.*"
-- assertVisible: Invii · 2 lotti
+- assertVisible: "Invio, 4 sul telefono"
 - stopApp
 - launchApp
 - extendedWaitUntil:

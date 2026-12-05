@@ -6,8 +6,8 @@ name: Scheda e visore - etichetta, ruota, ritaglia, dividi, elimina
     visible: Fondo Prova, cambia archivio
     timeout: 180000
 - tapOn: "Cartella Notarile.*"
-- tapOn: Reg. 41, Imbreviature, 3 pagine da inviare
-- assertVisible: Da inviare · 3 pagine
+- tapOn: Reg. 41, Imbreviature, 3 pagine sul telefono
+- assertVisible: Sul telefono · 3 pagine
 - assertVisible: Fondo Prova
 - tapOn: Numera le carte
 - tapOn: Prima carta
@@ -72,8 +72,8 @@ name: Scheda e visore - etichetta, ruota, ritaglia, dividi, elimina
     visible: "Pagina . di 3"
     timeout: 10000
 - tapOn: Indietro
-- assertVisible: Da inviare · 3 pagine
+- assertVisible: Sul telefono · 3 pagine
 - assertVisible: 3r
 - assertVisible: dx
 - back
-- assertVisible: Invii · 2 lotti
+- assertVisible: "Invio, .*sul telefono"

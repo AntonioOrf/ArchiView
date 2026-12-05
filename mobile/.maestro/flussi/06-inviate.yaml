@@ -6,8 +6,8 @@ name: Pagine inviate tenute sul telefono
     visible: Fondo Prova, cambia archivio
     timeout: 180000
 - tapOn: Perg. 7, Privilegio
-- assertVisible: Inviate · 1 pagina
-- assertVisible: Nessuna pagina da inviare.
+- assertVisible: Sul PC · 1 pagina
+- assertVisible: Nessuna pagina sul telefono.
 - assertVisible: recto · inviata
 - tapOn: Apri recto, inviata
 - assertVisible: Inviata · sola lettura
@@ -23,4 +23,4 @@ name: Pagine inviate tenute sul telefono
 - extendedWaitUntil:
     visible: "Nessuna pagina."
     timeout: 10000
-- assertNotVisible: Inviate · 1 pagina
+- assertNotVisible: Sul PC · 1 pagina

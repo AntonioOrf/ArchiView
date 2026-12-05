@@ -1,0 +1,37 @@
+appId: com.antonioorf.archiview.scanner
+name: Documento - carta e nota, dividi pagina doppia, foto libera
+---
+- launchApp
+- extendedWaitUntil:
+    visible: ArchiScanner
+    timeout: 180000
+- tapOn: Documenti, Ricevute, articoli, fotocopie
+- tapOn: "Ricevuta biblioteca, .*"
+- tapOn: Apri la pagina 1
+- tapOn: Etichetta di Pagina 1
+- inputText: 12r
+- hideKeyboard
+- assertVisible: Etichetta di 12r
+- tapOn: Nota di 12r
+- inputText: macchia
+- hideKeyboard
+- tapOn: Dividi
+- assertVisible: Dividi la pagina doppia
+- tapOn: "Dividi in due.*"
+- extendedWaitUntil:
+    visible: "Pagina 1 di .*"
+    timeout: 15000
+- assertVisible: Etichetta di 12r
+- assertVisible:
+    text: Dividi
+    enabled: false
+- tapOn: Indietro
+- assertVisible: "Apri la pagina 1, carta 12r.*"
+- assertVisible: "Apri la pagina 2, carta 12v.*"
+- tapOn: Altre azioni
+- tapOn: Foto libera, senza ritaglio
+- extendedWaitUntil:
+    visible: Scatta
+    timeout: 20000
+- back
+- assertVisible: "Apri la pagina 1, carta 12r.*"

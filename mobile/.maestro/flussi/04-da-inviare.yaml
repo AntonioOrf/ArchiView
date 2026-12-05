@@ -1,24 +1,30 @@
 appId: com.antonioorf.archiview.scanner
-name: Da inviare, Invia ora senza account
+name: Sul telefono, Invia senza account
 ---
 - launchApp
 - extendedWaitUntil:
     visible: Fondo Prova, cambia archivio
     timeout: 180000
-- assertVisible: Invii · 2 lotti
-- assertVisible: "Reg\\. 41, 3 pagine, Sul telefono · premi Invia ora"
-- assertVisible: "Senza scheda, 1 pagina, Sul telefono · premi Invia ora"
-- tapOn: Invia ora
+- assertVisible: "Invio, 4 sul telefono"
+- tapOn: "Invio, 4 sul telefono"
+- assertVisible: "Sul telefono, 4 pagine"
+- assertVisible: "Reg\\. 41, 3 pagine"
+- assertVisible: "Da smistare, 1 pagina"
+- tapOn: Invia 4 pagine
 - assertVisible: 4 pagine in attesa
 - assertVisible: "Non posso inviarle ora: accedi per inviare."
 - tapOn: OK
-- tapOn: Invia ora, 4 pagine in attesa, accedi per inviare
+- tapOn: Torna all'archivio
+- tapOn: Invio, 4 pagine in attesa
+- tapOn: Invia 4 pagine
 - assertVisible: 4 pagine in attesa
 - tapOn: OK
-- tapOn: "Reg\\. 41, 3 pagine.*"
+- tapOn: Torna all'archivio
+- tapOn: "Cartella Notarile.*"
+- tapOn: "Reg\\. 41, Imbreviature.*"
 - tapOn: Apri 1v
 - assertVisible: "Pagina 2 di 3"
 - tapOn: Indietro
-- assertVisible: Da inviare · 3 pagine
+- assertVisible: Sul telefono · 3 pagine
 - back
 - assertVisible: Fondo Prova, cambia archivio

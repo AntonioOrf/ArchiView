@@ -36,5 +36,5 @@ name: F11 e F6 - unisci e separa documenti, manda un documento all'archivio
 - tapOn: Documenti, cambia archivio
 - tapOn: Fondo Prova
 - extendedWaitUntil:
-    visible: Invii · 1 lotto
+    visible: "Invio, .*sul telefono"
     timeout: 20000

@@ -1,0 +1,51 @@
+appId: com.antonioorf.archiview.scanner
+name: Archivio - filtri e testo nel visore delle pagine sul telefono
+---
+- launchApp
+- extendedWaitUntil:
+    visible: Fondo Prova, cambia archivio
+    timeout: 180000
+- tapOn: "Cartella Notarile.*"
+- tapOn: Reg. 41, Imbreviature, 3 pagine sul telefono
+- tapOn: Apri 1r
+- assertVisible: "Pagina 1 di 3"
+- tapOn: Filtri
+- tapOn: B/N
+- extendedWaitUntil:
+    visible:
+      text: Ruota
+      enabled: true
+    timeout: 15000
+- assertVisible:
+    text: B/N
+    checked: true
+- tapOn: Usa per tutte
+- extendedWaitUntil:
+    visible:
+      text: Ruota
+      enabled: true
+    timeout: 30000
+- swipe:
+    direction: LEFT
+- assertVisible: "Pagina 2 di 3"
+- assertVisible:
+    text: B/N
+    checked: true
+- tapOn: Originale
+- extendedWaitUntil:
+    visible:
+      text: Ruota
+      enabled: true
+    timeout: 15000
+- tapOn: Filtri
+- tapOn: Testo
+- assertVisible: Testo della pagina 2
+- extendedWaitUntil:
+    notVisible: Riconosco il testo…
+    timeout: 60000
+- tapOn:
+    text: Chiudi
+    rightOf: Testo della pagina 2
+- assertNotVisible: Testo della pagina 2
+- tapOn: Indietro
+- assertVisible: Sul telefono · 3 pagine

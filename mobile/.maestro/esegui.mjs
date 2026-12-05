@@ -216,7 +216,8 @@ const SEME_DEL_FLUSSO = {
   '17-permesso-negato': 'archivio', '18-stato-ricordato': 'archivio', '19-schermate': 'archivio', '20-wifi-diretto': 'wifi',
   '21-fotocamera': 'documenti', '22-benvenuto': 'vuoto', '23-sfocata-nota': 'novita', '24-da-vedere': 'novita',
   '25-foto-libera': 'archivio', '26-documenti-unisci': 'documentiArchivio', '27-documento-testo': 'documenti', '28-inglese': 'archivio',
-  '29-documento-selezione': 'documenti', '98-wiki-archivio': 'archivio', '99-wiki-documenti': 'documenti'
+  '29-documento-selezione': 'documenti', '30-senza-rete': 'archivio', '31-archivio-filtri-testo': 'archivio', '32-archivio-separa-condividi': 'archivio',
+  '33-documento-carta-dividi-foto': 'documenti', '98-wiki-archivio': 'archivio', '99-wiki-documenti': 'documenti'
 };
 const LINGUA_DEL_FLUSSO = { '28-inglese': 'en' };
 

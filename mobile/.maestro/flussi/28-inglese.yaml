@@ -48,7 +48,7 @@ name: App in inglese (PIANO-INGLESE-MOBILE) - archivio, scheda, visore, Document
 - assertVisible:
     text: Italiano
     checked: true
-- assertVisible: Abbina col computer
+- assertVisible: Lingua
 - assertVisible: "Automatica \\(lingua del telefono\\)"
 - stopApp
 - launchApp
