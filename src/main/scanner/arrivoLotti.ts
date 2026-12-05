@@ -119,6 +119,34 @@ async function scaricaLotto(id: string, o: OpzioniArrivo): Promise<void> {
   }
 }
 
+function sorgenteCartella(base: string, soloId?: string): SorgenteLotti {
+  const manifest = (id: string) => path.join(base, id, ScannerLotto.NOME_MANIFEST);
+  return {
+    async elenca() {
+      let ids: string[];
+      if (soloId) ids = [soloId];
+      else {
+        try {
+          ids = (await fsp.readdir(base)).filter((n: string) => ScannerLotto.idValido(n));
+        } catch (e: any) {
+          if (e && e.code === 'ENOENT') return [];
+          throw e;
+        }
+      }
+      return ids.map(id => ({ id, completo: fs.existsSync(manifest(id)) }));
+    },
+    async leggiManifest(id: string, maxByte: number) {
+      const st = await fsp.stat(manifest(id));
+      if (st.size > maxByte) throw new Error('manifest_troppo_grande');
+      return fsp.readFile(manifest(id), 'utf8');
+    },
+    async scaricaPagina(id: string, pagina: PaginaLotto, destinazione: string) {
+      await fsp.copyFile(path.join(base, id, pagina.file), destinazione);
+    },
+    async rimuovi(id: string) { await fsp.rm(path.join(base, id), { recursive: true, force: true }); }
+  };
+}
+
 async function riceviLotti(o: OpzioniArrivo): Promise<EsitoArrivo> {
   const esito: EsitoArrivo = { ricevuti: [], giaPresenti: [], inCaricamento: [], altroArchivio: [], falliti: [], nonRimossi: [] };
   await fsp.mkdir(o.cartellaArrivo, { recursive: true });
@@ -161,4 +189,4 @@ async function riceviLotti(o: OpzioniArrivo): Promise<EsitoArrivo> {
   return esito;
 }
 
-export { riceviLotti, MAX_BYTE_MANIFEST };
+export { riceviLotti, sorgenteCartella, MAX_BYTE_MANIFEST };

@@ -18,6 +18,17 @@ function lotto(extra) {
 const codici = (esito) => esito.ok ? [] : esito.errori.map(e => e.codice + '@' + e.percorso);
 
 {
+  const base = { sha256: SHA, byte: 1, modalita: 'documento' };
+  const e = L.valida(lotto({ pagine: [{ ...base, file: 'p0001.jpg', filtro: 'bn', testo: '  riga 1\nriga 2  ' }, { ...base, file: 'p0002.jpg', testo: '   ' }] }));
+  assert.strictEqual(e.ok, true, JSON.stringify(e));
+  assert.deepStrictEqual(e.lotto.pagine[0], { ...base, file: 'p0001.jpg', filtro: 'bn', testo: 'riga 1\nriga 2' });
+  assert.ok(!('testo' in e.lotto.pagine[1]));
+  assert.deepStrictEqual(L.FILTRI, ['migliora', 'grigi', 'bn']);
+  const male = L.valida(lotto({ pagine: [{ ...base, file: 'p0001.jpg', filtro: 'seppia' }, { ...base, file: 'p0002.jpg', testo: 'x'.repeat(L.LIMITI.testo + 1) }, { ...base, file: 'p0003.jpg', testo: 3 }] }));
+  assert.deepStrictEqual(codici(male), ['filtro_non_valido@pagine[0].filtro', 'testo_non_valido@pagine[1].testo', 'testo_non_valido@pagine[2].testo']);
+}
+
+{
   const sorgente = lotto();
   const e = L.valida(sorgente);
   assert.strictEqual(e.ok, true, JSON.stringify(e));

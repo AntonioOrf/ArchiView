@@ -6,7 +6,7 @@ import * as path from 'path';
 import * as crypto from 'crypto';
 import { pipeline } from 'stream/promises';
 const ScannerLotto = require('../../shared/scannerLotto');
-import { riceviLotti, MAX_BYTE_MANIFEST } from './arrivoLotti';
+import { riceviLotti, sorgenteCartella, MAX_BYTE_MANIFEST } from './arrivoLotti';
 
 export interface OpzioniWifi {
   cartellaArrivo: string;
@@ -14,7 +14,10 @@ export interface OpzioniWifi {
   cartellaAssegnati?: string;
   cartellaStaging: string;
   archivio: string;
-  onLotto?: (id: string) => void;
+  token?: string;
+  porta?: number;
+  parcheggio?: { cartella: string; temp: string };
+  onLotto?: (id: string, parcheggiato: boolean) => void;
 }
 
 export interface ServerWifi {
@@ -56,37 +59,33 @@ function tokenValido(header: unknown, token: string): boolean {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-function sorgenteStaging(staging: string, id: string) {
-  const dir = path.join(staging, id);
-  return {
-    async elenca() { return [{ id, completo: fs.existsSync(path.join(dir, ScannerLotto.NOME_MANIFEST)) }]; },
-    async leggiManifest(_id: string, maxByte: number) {
-      const st = await fsp.stat(path.join(dir, ScannerLotto.NOME_MANIFEST));
-      if (st.size > maxByte) throw new Error('manifest_troppo_grande');
-      return fsp.readFile(path.join(dir, ScannerLotto.NOME_MANIFEST), 'utf8');
-    },
-    async scaricaPagina(_id: string, pagina: { file: string }, destinazione: string) {
-      await fsp.copyFile(path.join(dir, pagina.file), destinazione);
-    },
-    async rimuovi() { await fsp.rm(dir, { recursive: true, force: true }); }
-  };
-}
-
 async function avviaServerWifi(o: OpzioniWifi): Promise<ServerWifi> {
-  const token = crypto.randomBytes(32).toString('hex');
+  const token = typeof o.token === 'string' && /^[0-9a-f]{64}$/.test(o.token) ? o.token : crypto.randomBytes(32).toString('hex');
   let catena: Promise<any> = Promise.resolve();
 
   async function ricevi(id: string): Promise<{ stato: number; corpo?: any }> {
-    const esito = await riceviLotti({
-      sorgente: sorgenteStaging(o.cartellaStaging, id),
+    let esito = await riceviLotti({
+      sorgente: sorgenteCartella(o.cartellaStaging, id),
       cartellaArrivo: o.cartellaArrivo,
       cartellaTemp: o.cartellaTemp,
       cartellaAssegnati: o.cartellaAssegnati,
       archivio: o.archivio
     });
-    if (esito.ricevuti.includes(id) || esito.giaPresenti.includes(id)) {
-      if (o.onLotto) o.onLotto(id);
+    const arrivato = () => esito.ricevuti.includes(id) || esito.giaPresenti.includes(id);
+    if (arrivato()) {
+      if (o.onLotto) o.onLotto(id, false);
       return { stato: 201 };
+    }
+    if (o.parcheggio && esito.altroArchivio.includes(id)) {
+      esito = await riceviLotti({
+        sorgente: sorgenteCartella(o.cartellaStaging, id),
+        cartellaArrivo: o.parcheggio.cartella,
+        cartellaTemp: o.parcheggio.temp
+      });
+      if (arrivato()) {
+        if (o.onLotto) o.onLotto(id, true);
+        return { stato: 201, corpo: { parcheggiato: true } };
+      }
     }
     await fsp.rm(path.join(o.cartellaStaging, id), { recursive: true, force: true });
     const codici = esito.falliti.map((f: any) => f.codice).concat(esito.altroArchivio.map(() => 'altro_archivio'));
@@ -130,7 +129,17 @@ async function avviaServerWifi(o: OpzioniWifi): Promise<ServerWifi> {
       if (!res.headersSent) rispondi(res, 500); else res.destroy();
     });
   });
-  await new Promise<void>((ok, ko) => { server.once('error', ko); server.listen(0, '0.0.0.0', () => ok()); });
+  const ascolta = (porta: number) => new Promise<void>((ok, ko) => {
+    server.once('error', ko);
+    server.listen(porta, '0.0.0.0', () => { server.off('error', ko); ok(); });
+  });
+  const voluta = Number.isInteger(o.porta) && (o.porta as number) > 1023 && (o.porta as number) < 65536 ? o.porta as number : 0;
+  try {
+    await ascolta(voluta);
+  } catch (e: any) {
+    if (!voluta || !e || e.code !== 'EADDRINUSE') throw e;
+    await ascolta(0);
+  }
 
   return {
     porta: (server.address() as import('net').AddressInfo).port,

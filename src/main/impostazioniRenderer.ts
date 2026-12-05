@@ -39,6 +39,7 @@ const AMMESSE: { [chiave: string]: Validatore } = {
   aggiornamentiAutomatici: booleano,
   scannerPdf: booleano,
   scannerImportaSempre: booleano,
+  scannerWifi: booleano,
   scannerRimandato: testo(8000)
 };
 

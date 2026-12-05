@@ -82,10 +82,51 @@ function richiesta(porta, metodo, percorso, corpo, token) {
     assert.ok(fs.existsSync(path.join(o.cartellaArrivo, id, 'p0001.jpg')));
     assert.ok(!fs.existsSync(path.join(o.cartellaStaging, id)));
     assert.deepStrictEqual(arrivati, [id]);
+
+    const id2 = '20261009-150000-altr';
+    const man2 = Buffer.from(JSON.stringify({
+      formato: 'archiview-scanner/lotto', versione: 1, id: id2, creatoIl: '2026-10-09T15:00:00+02:00', archivio: 'Altro',
+      destinazione: { tipo: 'nessuna' }, pagine: [{ file: 'p0001.jpg', sha256: sha(pagina), byte: pagina.length, modalita: 'raffica' }]
+    }));
+    await richiesta(s.porta, 'PUT', `/lotti/${id2}/p0001.jpg`, pagina, t);
+    const rifiutato = await richiesta(s.porta, 'PUT', `/lotti/${id2}/lotto.json`, man2, t);
+    assert.strictEqual(rifiutato.stato, 422);
+    assert.deepStrictEqual(JSON.parse(rifiutato.corpo).falliti, ['altro_archivio']);
   } finally {
     await s.ferma();
   }
   await assert.rejects(richiesta(s.porta, 'GET', '/ping', null, t));
+
+  {
+    const parcheggiati = [];
+    const p = await avviaServerWifi({
+      ...o,
+      cartellaArrivo: path.join(base, 'arrivo2'),
+      cartellaStaging: path.join(base, 'staging2'),
+      cartellaTemp: path.join(base, 'tmp-wifi2'),
+      parcheggio: { cartella: path.join(base, 'parcheggio'), temp: path.join(base, 'tmp-parcheggio') },
+      onLotto: (id, park) => parcheggiati.push([id, park])
+    });
+    try {
+      const id = '20261009-160000-park';
+      const pagina = Buffer.from('foto finta');
+      const man = Buffer.from(JSON.stringify({
+        formato: 'archiview-scanner/lotto', versione: 1, id, creatoIl: '2026-10-09T16:00:00+02:00', archivio: 'Altro',
+        destinazione: { tipo: 'nessuna' }, pagine: [{ file: 'p0001.jpg', sha256: sha(pagina), byte: pagina.length, modalita: 'raffica' }]
+      }));
+      assert.strictEqual((await richiesta(p.porta, 'PUT', `/lotti/${id}/p0001.jpg`, pagina, p.token)).stato, 204);
+      const r = await richiesta(p.porta, 'PUT', `/lotti/${id}/lotto.json`, man, p.token);
+      assert.strictEqual(r.stato, 201);
+      assert.deepStrictEqual(JSON.parse(r.corpo), { parcheggiato: true });
+      assert.ok(fs.existsSync(path.join(base, 'parcheggio', id, 'p0001.jpg')));
+      assert.ok(fs.existsSync(path.join(base, 'parcheggio', id, 'lotto.json')));
+      assert.ok(!fs.existsSync(path.join(base, 'staging2', id)));
+      assert.ok(!fs.existsSync(path.join(base, 'arrivo2', id)));
+      assert.deepStrictEqual(parcheggiati, [[id, true]]);
+    } finally {
+      await p.ferma();
+    }
+  }
 
   console.log('✓ wifiArrivo: token, URL, verifica e arrivo');
 })().catch(e => { console.error(e); process.exit(1); });

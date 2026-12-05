@@ -1,12 +1,13 @@
 import * as path from 'path';
-import { ipcMain, nativeImage } from 'electron';
+import { app, ipcMain, nativeImage } from 'electron';
 import { state, getAllSettings } from '../workspaceManager';
 import { authenticateDrive, loadSavedTokens } from './drive/auth';
-import { riceviLotti, MAX_BYTE_MANIFEST } from '../scanner/arrivoLotti';
+import { riceviLotti, sorgenteCartella, MAX_BYTE_MANIFEST } from '../scanner/arrivoLotti';
 import { creaSorgenteDrive, pubblicaConfig, manifestSuDrive } from '../scanner/driveArrivo';
 const ScannerLotto = require('../../shared/scannerLotto');
 import * as arrivo from '../scanner/arrivoLocale';
 import { avviaServerWifi, indirizziLan, urlAbbinamento } from '../scanner/wifiArrivo';
+import { readSerialized, writeSerialized } from '../cloudTokenStore';
 const QRCode = require('qrcode');
 
 const LATO_MINIATURA = 240;
@@ -36,6 +37,56 @@ function cartelleScanner(): { arrivo: string; temp: string; assegnati: string } 
   if (!state.workspacePath) throw new Error('nessun_archivio_aperto');
   const base = path.join(state.workspacePath, '.archiview', 'scanner');
   return { arrivo: path.join(base, 'arrivo'), temp: path.join(base, 'tmp'), assegnati: path.join(base, 'assegnati') };
+}
+
+function cartelleParcheggio(): { cartella: string; temp: string } {
+  const base = path.join(app.getPath('userData'), 'scanner');
+  return { cartella: path.join(base, 'parcheggio'), temp: path.join(base, 'tmp-parcheggio') };
+}
+
+let catenaParcheggio: Promise<any> = Promise.resolve();
+
+const fileAbbinamento = () => path.join(app.getPath('userData'), 'scanner', 'wifi.json');
+
+function abbinamentoSalvato(): { token?: string; porta?: number } {
+  try {
+    const v = JSON.parse(readSerialized(fileAbbinamento()) || '{}');
+    return { token: typeof v.token === 'string' ? v.token : undefined, porta: typeof v.porta === 'number' ? v.porta : undefined };
+  } catch (e: any) {
+    console.warn('[scanner] abbinamento Wi-Fi illeggibile, ne creo uno nuovo:', e && e.message);
+    return {};
+  }
+}
+
+function importaParcheggio(daArchivio: string): Promise<string[]> {
+  const lavoro = catenaParcheggio.catch(() => {}).then(async () => {
+    const c = cartelleScanner();
+    const esito = await riceviLotti({
+      sorgente: sorgenteCartella(cartelleParcheggio().cartella),
+      cartellaArrivo: c.arrivo,
+      cartellaTemp: path.join(path.dirname(c.arrivo), 'tmp-parcheggio'),
+      cartellaAssegnati: c.assegnati,
+      archivio: daArchivio
+    });
+    if (esito.falliti.length) console.warn('[scanner] lotti parcheggiati non importati:', JSON.stringify(esito.falliti));
+    return esito.ricevuti;
+  });
+  catenaParcheggio = lavoro;
+  return lavoro;
+}
+
+async function altriParcheggiati(archivio: string, percorsoDi: (nome: string) => string | null) {
+  const altri = new Map<string, { nome: string; pagine: number; nuovo: boolean; percorso: string | null; suPc: true }>();
+  for (const l of await arrivo.elencaArrivo({ arrivo: cartelleParcheggio().cartella, assegnati: '' })) {
+    if (l.archivio === undefined) continue;
+    const suo = ScannerLotto.nomeArchivio(l.archivio);
+    if (suo === archivio) continue;
+    const a = altri.get(suo) || { nome: suo, pagine: 0, nuovo: false, percorso: percorsoDi(suo), suPc: true as const };
+    a.pagine += l.pagine.length;
+    a.nuovo = a.nuovo || (!!l.archivioNuovo && !a.percorso);
+    altri.set(suo, a);
+  }
+  return [...altri.values()].sort((a, b) => a.nome.localeCompare(b.nome));
 }
 
 function gestisci(canale: string, fn: (...args: any[]) => Promise<any>) {
@@ -113,9 +164,11 @@ function setupScannerIpc() {
 
   gestisci('scanner-controlla-drive', async () => {
     const archivio = nomeArchivio();
-    if (!loadSavedTokens()) return { collegato: false, qui: [], altri: [] };
     const recenti: string[] = (getAllSettings().recentWorkspaces || []).map(String);
     const percorsoDi = (nome: string) => recenti.find((p) => ScannerLotto.nomeArchivio(path.basename(p)) === nome) || null;
+    const importati = (await importaParcheggio(archivio)).length;
+    const suPc = await altriParcheggiati(archivio, percorsoDi);
+    if (!loadSavedTokens()) return { collegato: false, qui: [], altri: suPc, importati };
     const qui: { id: string; pagine: number; destinazione: unknown }[] = [];
     const altri = new Map<string, { nome: string; pagine: number; nuovo: boolean; percorso: string | null }>();
     for (const testo of await manifestSuDrive(MAX_BYTE_MANIFEST)) {
@@ -130,7 +183,12 @@ function setupScannerIpc() {
       a.nuovo = a.nuovo || (!!l.archivioNuovo && !a.percorso);
       altri.set(suo, a);
     }
-    return { collegato: true, qui, altri: [...altri.values()].sort((a, b) => a.nome.localeCompare(b.nome)) };
+    return { collegato: true, qui, altri: [...suPc, ...[...altri.values()].sort((a, b) => a.nome.localeCompare(b.nome))], importati };
+  });
+
+  gestisci('scanner-parcheggio-importa', async (nome: unknown) => {
+    if (typeof nome !== 'string' || !nome || nome.length > 200) throw new Error('archivio_non_valido');
+    return { importati: (await importaParcheggio(nome)).length };
   });
 
   ipcMain.handle('scanner-wifi-avvia', async (event: any) => {
@@ -138,15 +196,26 @@ function setupScannerIpc() {
       await fermaWifi();
       const c = cartelleScanner();
       const base = path.dirname(c.arrivo);
+      const salvato = abbinamentoSalvato();
       const server = await avviaServerWifi({
+        token: salvato.token,
+        porta: salvato.porta,
         cartellaArrivo: c.arrivo,
         cartellaTemp: path.join(base, 'tmp-wifi'),
         cartellaAssegnati: c.assegnati,
         cartellaStaging: path.join(base, 'staging-wifi'),
         archivio: nomeArchivio(),
-        onLotto: (id: string) => { if (!event.sender.isDestroyed()) event.sender.send('scanner-wifi-lotto', id); }
+        parcheggio: cartelleParcheggio(),
+        onLotto: (id: string, parcheggiato: boolean) => { if (!event.sender.isDestroyed()) event.sender.send('scanner-wifi-lotto', id, parcheggiato); }
       });
       wifi = { server, sender: event.sender };
+      if (server.token !== salvato.token || server.porta !== salvato.porta) {
+        try {
+          writeSerialized(fileAbbinamento(), JSON.stringify({ token: server.token, porta: server.porta }));
+        } catch (e: any) {
+          console.warn('[scanner] abbinamento Wi-Fi non salvato:', e && e.message);
+        }
+      }
       if (!finestreConAscolto.has(event.sender)) {
         finestreConAscolto.add(event.sender);
         event.sender.once('destroyed', () => { fermaWifi(); });

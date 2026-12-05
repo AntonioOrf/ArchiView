@@ -146,4 +146,9 @@ function unisciPagine(pagine, etichettaPagina?) {
   return { piano: piano.join('\n\n'), html: html.join('\n') };
 }
 
-export { SOGLIA_CONFIDENZA, normalizzaRiga, unisciSillabazione, raggruppaParagrafi, righeNormalizzate, testoOcrPiano, testoOcrInHtml, confidenzaMedia, confidenzePerParola, unisciPagine };
+function testoPianoInHtml(testo) {
+  return String(testo || '').split(/\n\s*\n/).map(p => p.trim()).filter(Boolean)
+    .map(p => '<p>' + p.split('\n').map(r => escapeHtml(r.trim())).join('<br>') + '</p>').join('\n');
+}
+
+export { SOGLIA_CONFIDENZA, normalizzaRiga, unisciSillabazione, raggruppaParagrafi, righeNormalizzate, testoOcrPiano, testoOcrInHtml, testoPianoInHtml, confidenzaMedia, confidenzePerParola, unisciPagine };

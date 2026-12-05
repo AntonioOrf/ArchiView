@@ -3,6 +3,7 @@ window.testoErroreDrive = function(e) {
     if (testo.includes('ACCESSO_SCADUTO')) return window.t('err_drive_accesso_scaduto', "L'accesso a Google non è stato completato nel browser entro 5 minuti. Riprova.");
     if (testo.includes('DRIVE_PIENO')) return window.t('err_drive_pieno', "Spazio Google Drive esaurito: libera spazio sul Drive e sincronizza di nuovo.");
     if (testo.includes('BACKUP_ALTRO_ACCOUNT')) return window.t('err_backup_altro_account', "La cartella di questo backup non è sul Drive dell'account Google collegato. Torna all'account di prima, oppure collega o crea un backup su questo account.");
+    if (testo.includes('DB_DRIVE_ILLEGGIBILE')) return window.t('err_drive_db_illeggibile', "Il database su Google Drive è illeggibile o danneggiato: sincronizzazione interrotta, sul Cloud non è stato caricato nulla. Puoi ripristinare una versione precedente dalla cronologia del menu Cloud.");
     return testo;
 };
 
@@ -275,6 +276,7 @@ window.logoutGoogleDrive = async function() {
             if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_disconnesso_da_google_dri", "Disconnesso da Google Drive."), "info");
         } catch (e) {
             console.error(e);
+            if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_errore", "Errore: ") + window.testoErroreDrive(e), "error");
         }
     }
 };
@@ -414,6 +416,13 @@ async function scaricaUnisciCarica(apiCloud, silent) {
     return caricaDopoMerge(apiCloud, driveData, silent);
 }
 
+function testoAllegatiMancanti(esito) {
+    const mancanti: string[] = esito && Array.isArray(esito.mancanti) ? esito.mancanti : [];
+    if (!mancanti.length) return null;
+    return window.t('msg_allegati_drive_mancanti', "{var0} allegato/i non scaricabile/i da Drive (blocchi mancanti o danneggiati): ").replace('{var0}', String(mancanti.length))
+        + mancanti.slice(0, 3).join(', ') + (mancanti.length > 3 ? '…' : '');
+}
+
 async function caricaDopoMerge(apiCloud, driveData, silent) {
     if (typeof window.flushSalvataggio === 'function') await window.flushSalvataggio();
     const inviate = structuredClone(appData.manoscritti);
@@ -423,7 +432,11 @@ async function caricaDopoMerge(apiCloud, driveData, silent) {
 
     let erroreAllegati: string | null = null;
     try {
-        if (apiCloud.syncAttachments) await apiCloud.syncAttachments();
+        const testoMancanti = testoAllegatiMancanti(apiCloud.syncAttachments ? await apiCloud.syncAttachments() : undefined);
+        if (testoMancanti) {
+            erroreAllegati = testoMancanti;
+            if (!silent && typeof mostraMessaggio === 'function') mostraMessaggio(erroreAllegati, "warning");
+        }
     } catch (attErr) {
         console.error("Errore sync allegati:", attErr);
         erroreAllegati = window.t('msg_sync_ok_attachments_failed', 'Sincronizzazione DB completata, ma errore negli allegati: ') + window.testoErroreDrive(attErr);
@@ -545,17 +558,21 @@ async function eseguiScaricamentoDalCloud(silent = false) {
                 window.lastDriveModifiedTime = driveData.driveModifiedTime;
                 await registraSyncAvvenuta(driveData.driveModifiedTime || Date.now());
 
+                let testoErrAllegati: string | null = null;
                 try {
-                    if (apiCloud.syncAttachments) {
-                        await apiCloud.syncAttachments();
-                    }
+                    testoErrAllegati = testoAllegatiMancanti(apiCloud.syncAttachments ? await apiCloud.syncAttachments() : undefined);
                 } catch (attErr) {
                     console.error("Errore sync allegati:", attErr);
-                    const testo = window.t('msg_sync_ok_attachments_failed', 'Sincronizzazione DB completata, ma errore negli allegati: ') + window.testoErroreDrive(attErr);
-                    window.impostaErroreCloud(testo);
-                    if (!silent && typeof mostraMessaggio === 'function') mostraMessaggio(testo, "warning");
+                    testoErrAllegati = window.t('msg_sync_ok_attachments_failed', 'Sincronizzazione DB completata, ma errore negli allegati: ') + window.testoErroreDrive(attErr);
+                }
+                if (testoErrAllegati) {
+                    window.impostaErroreCloud(testoErrAllegati);
+                    if (!silent && typeof mostraMessaggio === 'function') mostraMessaggio(testoErrAllegati, "warning");
                     return;
                 }
+            } else {
+                if (!silent && typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_nessun_db_da_ricevere", "Nessun database trovato sul Cloud: non c'è nulla da ricevere. Verifica dal menu Cloud di essere collegato alla cartella Drive giusta."), "warning");
+                return;
             }
             window.azzeraErroreCloud();
             if (!silent && typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_scaricamento_completato", 'Scaricamento completato.'), "success");
@@ -641,7 +658,19 @@ window.migraVaultSuHub = async function(skipConfirm = false) {
                     if (driveData?.database && typeof window.sincronizzaEUnisciDati === 'function') {
                         annullato = await window.sincronizzaEUnisciDati(driveData.database) === false;
                     }
-                } catch (e) { console.warn("Pull Drive pre-migrazione fallito (procedo con i dati locali):", e); }
+                } catch (e) {
+                    console.warn("Pull Drive pre-migrazione fallito:", e);
+                    if (typeof nascondiProgressoCloud === 'function') nascondiProgressoCloud();
+                    const procedi = await window.chiediConfermaBloccante(
+                        window.t('confirm_migra_hub_senza_drive', "Non è stato possibile scaricare le ultime modifiche da Google Drive ({var0}). Se procedi, l'archivio condiviso partirà dai dati di questo computer e le modifiche dei colleghi non ancora ricevute resteranno solo su Drive.").replace('{var0}', window.testoErroreDrive(e)),
+                        window.t('btn_migra_comunque', 'Procedi comunque'),
+                        window.t('title_migra_hub_senza_drive', 'Drive non raggiungibile'),
+                        'btn-primary'
+                    );
+                    if (procedi) {
+                        if (typeof mostraProgressoCloud === 'function') mostraProgressoCloud(window.t("prog_migrate_title", "Migrazione su Hub"), window.t("prog_migrate_pull", "Scarico le ultime modifiche da Google Drive…"));
+                    } else annullato = true;
+                }
                 if (annullato) {
                     if (typeof nascondiProgressoCloud === 'function') nascondiProgressoCloud();
                     mostraMessaggio(window.t("msg_migrazione_hub_annullata", "Migrazione annullata: l'archivio resta su Google Drive."), "info");

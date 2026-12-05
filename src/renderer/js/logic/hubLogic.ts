@@ -64,7 +64,7 @@ window.pulisciModificheInEntrataHub = function() {
 window.riceviModificheHub = async function(isSilent = false) {
     if (!window.hubConfig) {
         if (!isSilent) mostraMessaggio(window.t("msg_questo_archivio_non_colle", "Questo archivio non è collegato ad un repository Hub."), "error");
-        return;
+        return false;
     }
 
     try {
@@ -74,12 +74,10 @@ window.riceviModificheHub = async function(isSilent = false) {
 
         if (!resPull.ok) {
             if (resPull.status === 401 || resPull.status === 403) {
-                if (isSilent) return;
                 throw new Error(resPull.status === 403
                     ? window.t('hub_err_revocato', "Il tuo accesso a questo repository è stato revocato dall'amministratore.")
                     : window.t('hub_err_chiave', "Chiave di accesso non valida per questo repository."));
             }
-            if (isSilent) return;
             throw new Error(resPull.error || "Impossibile scaricare i dati dal server.");
         }
 
@@ -87,7 +85,7 @@ window.riceviModificheHub = async function(isSilent = false) {
         if (dataPull.unchanged === true) {
             window.pulisciModificheInEntrataHub();
             if (!isSilent || _hubAttachmentsPending) window.sincronizzaAllegatiHub(isSilent);
-            return;
+            return true;
         }
 
         const esterniDati = dataPull.database;
@@ -97,7 +95,7 @@ window.riceviModificheHub = async function(isSilent = false) {
             window.pulisciModificheInEntrataHub();
             if (!isSilent || _hubAttachmentsPending) window.sincronizzaAllegatiHub(isSilent);
             if (!isSilent) mostraMessaggio(window.t("msg_nessuna_nuova_modifica_su", "Nessuna nuova modifica sul server. Sei aggiornato."), "success");
-            return;
+            return true;
         }
 
         if (isSilent) {
@@ -105,17 +103,20 @@ window.riceviModificheHub = async function(isSilent = false) {
                 appData.baseHashes || {}, appData.baseObjects || {});
             if (conflitti.length > 0) {
                 mostraMessaggio(window.t("msg_attenzione_rilevati_confl", "Attenzione: rilevati conflitti di sincronizzazione dal server. Clicca 'Ricevi' per risolverli."), "warning");
-                return;
+                return false;
             }
             const locali = new Set((appData.manoscritti || []).map(m => m.id));
             const remoti = new Set((esterniDati.manoscritti || []).map(m => m.id));
             if ((esterniDati.deletedIds || []).some(id => locali.has(id)) || (appData.deletedIds || []).some(id => remoti.has(id))) {
                 mostraMessaggio(window.t("msg_attenzione_alcuni_file_so", "Attenzione: alcuni file sono stati eliminati sul server. Clicca 'Ricevi' per verificare."), "warning");
-                return;
+                return false;
             }
         }
 
-        if (await window.sincronizzaEUnisciDati(esterniDati) === false) return;
+        if (await window.sincronizzaEUnisciDati(esterniDati) === false) {
+            if (isSilent) mostraMessaggio(window.t("msg_sync_annullata_nulla_caricato", "Sincronizzazione annullata: sul Cloud non è stato caricato nulla."), "info");
+            return false;
+        }
 
         window.hubConfig.version = serverVersion;
         window.hubConfig.lastLoadedAt = Date.now();
@@ -128,13 +129,13 @@ window.riceviModificheHub = async function(isSilent = false) {
         mostraMessaggio(isSilent
             ? window.t("msg_dati_sincronizzati_automa", "Dati sincronizzati automaticamente dal server.")
             : window.t("msg_dati_scaricati_e_fusi_con", 'Dati scaricati e uniti in locale.'), isSilent ? "info" : "success");
+        return true;
 
     } catch (error) {
         window.impostaErroreCloud(error.message);
-        if (!isSilent) {
-            console.error("Errore di ricezione:", error);
-            mostraMessaggio(error.message || window.t('hub_err_ricezione', "Errore durante la ricezione dall'Hub."), "error");
-        }
+        console.error("Errore di ricezione:", error);
+        mostraMessaggio(error.message || window.t('hub_err_ricezione', "Errore durante la ricezione dall'Hub."), "error");
+        return false;
     }
 };
 
@@ -295,7 +296,7 @@ window.ripristinaVersioneHub = async function(versionNumber) {
 
 window.sincronizzaConHub = async function() {
     mostraMessaggio(window.t("msg_sincronizzazione", "Sincronizzazione…"), "info");
-    await window.riceviModificheHub(true);
+    if (await window.riceviModificheHub(true) === false) return;
     await window.inviaModificheHub();
 };
 
@@ -312,7 +313,10 @@ window.sincronizzaAllegatiHub = async function(isSilent = true) {
     try {
         const r = await window.apiBrowser.syncHubAttachments();
         if (!r || !r.ok) {
-            if (!isSilent) mostraMessaggio(r?.error || window.t('hub_err_allegati', "Errore sincronizzazione allegati Hub."), "error");
+            const testoErr = r?.error || window.t('hub_err_allegati', "Errore sincronizzazione allegati Hub.");
+            console.error("Errore sync allegati Hub:", testoErr);
+            window.impostaErroreCloud(testoErr);
+            if (!isSilent) mostraMessaggio(testoErr, "error");
             return r;
         }
         _hubAttachmentsPending = !!(r.unavailable || r.notPublished || (r.skippedUpload && r.hasLocalAttachments));
@@ -345,7 +349,8 @@ window.sincronizzaAllegatiHub = async function(isSilent = true) {
         }
         return r;
     } catch (e) {
-        if (!isSilent) console.error("Errore sync allegati Hub:", e);
+        console.error("Errore sync allegati Hub:", e);
+        window.impostaErroreCloud(window.t('hub_err_allegati', "Errore sincronizzazione allegati Hub."));
         return null;
     }
 };

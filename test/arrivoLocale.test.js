@@ -25,7 +25,7 @@ function png() {
   ]);
 }
 
-function preparaArrivo(id, etichette) {
+function preparaArrivo(id, etichette, testi) {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'av-locale-'));
   const c = { arrivo: path.join(base, 'arrivo'), assegnati: path.join(base, 'assegnati') };
   const allegati = path.join(base, 'allegati');
@@ -38,6 +38,7 @@ function preparaArrivo(id, etichette) {
     fs.writeFileSync(path.join(dir, file), b);
     const pg = { file, sha256: sha(b), byte: b.length, modalita: 'documento' };
     if (et) pg.etichetta = et;
+    if (testi && testi[i]) pg.testo = testi[i];
     return pg;
   });
   fs.writeFileSync(path.join(dir, 'lotto.json'), JSON.stringify({
@@ -103,6 +104,21 @@ function preparaArrivo(id, etichette) {
     const { PDFDocument } = require('pdf-lib');
     assert.strictEqual((await PDFDocument.load(byte)).getPageCount(), 3);
     assert.deepStrictEqual(await arrivo.unisciInPdf(c, id, 'sch-3', allegati), v);
+  }
+
+  {
+    const { c, allegati } = preparaArrivo(id, ['1r', '1v'], ['Incipit <b>\nliber\n\nexplicit', '']);
+    const voci = await arrivo.copiaInAllegati(c, id, 'sch-4', allegati);
+    assert.strictEqual(voci[0].trascrizione, '<p>Incipit &lt;b&gt;<br>liber</p>\n<p>explicit</p>');
+    assert.ok(!('trascrizione' in voci[1]));
+    const pdf = await arrivo.unisciInPdf(c, id, 'sch-4', allegati);
+    assert.strictEqual(pdf.trascrizione, voci[0].trascrizione);
+  }
+
+  {
+    const { c, allegati } = preparaArrivo(id, ['', '', ''], ['', 'due', 'tre']);
+    const pdf = await arrivo.unisciInPdf(c, id, 'sch-5', allegati);
+    assert.strictEqual(pdf.trascrizione, '<p class="ocr-pagina"><strong>[p. 2]</strong></p>\n<p>due</p>\n<p class="ocr-pagina"><strong>[p. 3]</strong></p>\n<p>tre</p>');
   }
 
   {

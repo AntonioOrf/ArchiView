@@ -228,7 +228,9 @@ async function syncHubAttachmentsImpl(): Promise<SyncAttachmentsResult> {
           .filter((c: any) => c.uploaderMemberId === selfMemberId && !stillReferenced.has(c.hash))
           .map((c: any) => c.hash);
         await asyncPool(5, ownOrphanHashes, async (hash: string) => {
-          try { await hubApi(cfg, 'DELETE', `/attachments/chunks/${hash}`); } catch {}
+          try { await hubApi(cfg, 'DELETE', `/attachments/chunks/${hash}`); } catch (e: any) {
+            console.warn(`[hub-att] eliminazione chunk orfano ${hash.slice(0, 8)} fallita: ${e?.message || e}`);
+          }
         });
       }
     } else {

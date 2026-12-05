@@ -409,7 +409,9 @@ function pianificaControlli(settings) {
     };
     setTimeout(controllaAggiornamentiSeOnline, 2000);
     setInterval(controllaAggiornamentiSeOnline, 4 * 60 * 60 * 1000);
+    const INTERVALLO_SCANSIONI_MS = 10 * 60 * 1000;
     setTimeout(() => window.controllaScansioniAllApertura && window.controllaScansioniAllApertura(), 2500);
+    setInterval(() => window.controllaScansioniAllApertura && window.controllaScansioniAllApertura(true), INTERVALLO_SCANSIONI_MS);
 
     function mostraInvitoTutorial() {
         const banner = document.getElementById('tutorial-banner');

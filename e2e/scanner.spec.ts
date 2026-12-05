@@ -24,15 +24,15 @@ function png(): Buffer {
   ]);
 }
 
-function lottoInArrivo(ws: string, id: string, titolo: string, etichette: string[], destinazione: any = { tipo: 'nessuna' }, extra: any = {}, note: string[] = []) {
-  const dir = path.join(ws, '.archiview', 'scanner', 'arrivo', id);
+function lottoInArrivo(ws: string, id: string, titolo: string, etichette: string[], destinazione: any = { tipo: 'nessuna' }, extra: any = {}, note: string[] = [], radice?: string, testi: string[] = []) {
+  const dir = path.join(radice || path.join(ws, '.archiview', 'scanner', 'arrivo'), id);
   fs.mkdirSync(dir, { recursive: true });
   const b = png();
   const sha = crypto.createHash('sha256').update(b).digest('hex');
   const pagine = etichette.map((etichetta, i) => {
     const file = `p000${i + 1}.png`;
     fs.writeFileSync(path.join(dir, file), b);
-    return { file, sha256: sha, byte: b.length, modalita: 'documento', etichetta, ...(note[i] ? { nota: note[i] } : {}) };
+    return { file, sha256: sha, byte: b.length, modalita: 'documento', etichetta, ...(note[i] ? { nota: note[i] } : {}), ...(testi[i] ? { testo: testi[i], filtro: 'bn' } : {}) };
   });
   fs.writeFileSync(path.join(dir, 'lotto.json'), JSON.stringify({
     formato: 'archiview-scanner/lotto', versione: 1, id, creatoIl: '2026-10-09T10:00:00+02:00',
@@ -80,6 +80,53 @@ test.describe('Scanner — scansioni in arrivo', () => {
     expect(dopo.allegati.map((a: any) => a.tipo)).toEqual(['immagine', 'immagine', 'pdf']);
     expect(dopo.note).toBe('legatura fragile\n\n1v: rifilata\n\ncucitura rotta\n\np. 3: macchia');
     expect(fs.existsSync(path.join(ws, '.archiview', 'scanner', 'assegnati', '20261009-110000-bbbb'))).toBe(true);
+  });
+
+  test('il testo OCR del telefono diventa la trascrizione delle carte, senza perdere quella scritta a mano', async ({ page, userDataDir }) => {
+    const ws = await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Scanner');
+    lottoInArrivo(ws, '20261204-100000-tttt', 'Reg. 30', ['1r']);
+    await page.locator('#btn-scansioni').click();
+    const modal = page.locator('#scanner-modal');
+    await modal.locator('.scan-lotto').getByRole('button', { name: 'Nuova scheda' }).click();
+    await expect(modal).toBeHidden();
+    const id = await page.evaluate(() => {
+      const m = appData.manoscritti.find((x: any) => x.segnatura === 'Reg. 30');
+      m.trascrizione = '<p>a mano</p>';
+      (window as any).selectedRecords = [m.id];
+      return m.id;
+    });
+
+    lottoInArrivo(ws, '20261204-110000-uuuu', 'Reg. 30 bis', ['1v', '2r'], undefined, {}, [], undefined, ['<img src=x onerror=alert(1)>\nseconda riga', '']);
+    await page.locator('#btn-scansioni').click();
+    await modal.locator('.scan-lotto').getByRole('button', { name: /^Aggiungi a/ }).click();
+    await expect(modal.locator('.scan-lotto')).toHaveCount(0);
+    const m = await page.evaluate((x: string) => appData.manoscritti.find((s: any) => s.id === x), id);
+    expect(m.allegati.map((a: any) => a.trascrizione)).toEqual(['<p>a mano</p>', '<p>&lt;img src=x onerror=alert(1)&gt;<br>seconda riga</p>', undefined]);
+    expect(m.trascrizione).toContain('<p>a mano</p>');
+    expect(m.trascrizione).toContain('seconda riga');
+    expect(m.trascrizione).not.toContain('<img');
+  });
+
+  test('le pagine parcheggiate sul PC: quelle di questo archivio entrano, le altre si mettono a mano', async ({ page, userDataDir }) => {
+    const ws = await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Scanner');
+    const parcheggio = path.join(userDataDir, 'scanner', 'parcheggio');
+    const mio = lottoInArrivo(ws, '20261009-100000-pppp', 'Mio', ['1r'], undefined, { archivio: 'Scanner' }, [], parcheggio);
+    const altro = lottoInArrivo(ws, '20261009-110000-qqqq', 'Altro lotto', ['2r'], undefined, { archivio: 'Altro' }, [], parcheggio);
+
+    await page.locator('#btn-scansioni').click();
+    const modal = page.locator('#scanner-modal');
+    await expect(modal.locator('.scan-lotto h5')).toHaveText('Mio');
+    expect(fs.existsSync(mio)).toBe(false);
+    const riga = modal.locator('#scan-altri-lista li');
+    await expect(riga).toHaveCount(1);
+    await expect(riga).toContainText('Altro');
+    await expect(riga).toContainText('già su questo PC');
+    await expect(modal.locator('#scan-altri-titolo')).toHaveText('Per altri archivi');
+
+    await riga.getByRole('button', { name: 'Metti in «Scanner»' }).click();
+    await expect(modal.locator('.scan-lotto')).toHaveCount(2);
+    await expect(modal.locator('#scan-altri-lista li')).toHaveCount(0);
+    expect(fs.existsSync(altro)).toBe(false);
   });
 
   test('la scheda scelta sul telefono è proposta senza selezionarla', async ({ page, userDataDir }) => {
@@ -283,20 +330,27 @@ test.describe('Scanner — scansioni in arrivo', () => {
     expect(await page.locator('#scanner-modal').evaluate(el => getComputedStyle(el).pointerEvents)).toBe('none');
   });
 
-  test('Wi-Fi diretto: il QR compare, il server risponde solo col token e si spegne alla chiusura', async ({ page, userDataDir }) => {
+  test('Wi-Fi diretto: il QR compare, il server risponde solo col token, resta acceso a pannello chiuso e dopo il ricaricamento sulla stessa porta, si spegne con «Ferma il Wi-Fi»', async ({ page, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Scanner');
     await page.locator('#btn-scansioni').click();
     await page.locator('#scan-wifi').click();
     const qr = page.locator('#scan-wifi-qr img');
     await expect(qr).toBeVisible();
     expect(await qr.getAttribute('src')).toMatch(/^data:image\/png;base64,/);
-    const info = await page.locator('#scan-wifi-info').textContent();
-    const porta = Number(/:(\d+)/.exec(info || '')![1]);
+    await expect(page.locator('#scan-wifi-box')).toContainText('Wi-Fi al PC');
+    const porta = Number(await page.locator('#scan-wifi-box').getAttribute('data-porta'));
     const ping = (h: Record<string, string>) => fetch(`http://127.0.0.1:${porta}/ping`, { headers: h }).then(r => r.status);
     expect(await ping({})).toBe(401);
 
     await page.keyboard.press('Escape');
     await expect(page.locator('#scanner-modal')).toBeHidden();
+    expect(await ping({})).toBe(401);
+
+    await page.reload();
+    await expect.poll(() => ping({}).catch(() => 'spento'), { timeout: 20_000 }).toBe(401);
+    await page.locator('#btn-scansioni').click();
+    await expect(page.locator('#scan-wifi-box')).toHaveAttribute('data-porta', String(porta));
+    await page.locator('#scan-wifi').click();
     await expect.poll(() => ping({}).catch(() => 'spento')).toBe('spento');
   });
 
@@ -312,6 +366,8 @@ test.describe('Scanner — scansioni in arrivo', () => {
       await page.locator('#scan-wifi').click();
       await expect(page.locator('#scan-wifi-qr img')).toBeVisible();
       avvii.push(await conta());
+      await page.locator('#scan-wifi').click();
+      await expect(page.locator('#scan-wifi-box')).toBeHidden();
       await page.keyboard.press('Escape');
       await expect(page.locator('#scanner-modal')).toBeHidden();
     }
@@ -361,5 +417,19 @@ test.describe('Scanner — scansioni in arrivo', () => {
     await page.locator('#btn-bottom-confirm-yes').click();
     await expect(page.locator('#scanner-modal .scan-lotto')).toHaveCount(0);
     expect(fs.existsSync(dir)).toBe(false);
+  });
+
+  test('il pulsante Dal telefono mostra le pagine da smistare e il numero sparisce dopo Scarta', async ({ page, userDataDir }) => {
+    const ws = await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Scanner');
+    lottoInArrivo(ws, '20261009-130000-dddd', 'Da contare', ['1r', '1v', '2r']);
+    await page.evaluate(() => (window as any).controllaScansioniAllApertura());
+    const numero = page.locator('#btn-scansioni .badge-conteggio');
+    await expect(numero).toHaveText('3');
+    await expect(page.locator('#btn-scansioni')).toHaveAttribute('aria-label', /3 da smistare/);
+    await page.locator('#btn-scansioni').click();
+    await page.locator('#scanner-modal .scan-lotto').getByRole('button', { name: 'Scarta' }).click();
+    await page.locator('#btn-bottom-confirm-yes').click();
+    await expect(numero).toBeHidden();
+    await expect(page.locator('#btn-scansioni')).not.toHaveAttribute('aria-label', /da smistare/);
   });
 });

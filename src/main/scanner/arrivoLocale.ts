@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as fsp from 'fs/promises';
 import * as path from 'path';
 import { hashFile } from '../chunkingLogic';
+import { testoPianoInHtml } from '../ocr/ocrText';
 const ScannerLotto = require('../../shared/scannerLotto');
 
 export type CartelleScanner = { arrivo: string; assegnati: string };
@@ -51,7 +52,17 @@ function prefissoScheda(schedaId: unknown): string {
   return pulito;
 }
 
-type VoceAllegato = { nome: string; tipo: 'immagine' | 'pdf'; originalName: string; hash: string };
+type VoceAllegato = { nome: string; tipo: 'immagine' | 'pdf'; originalName: string; hash: string; trascrizione?: string };
+
+function conTesto(v: VoceAllegato, html: string): VoceAllegato {
+  return html ? { ...v, trascrizione: html } : v;
+}
+
+function trascrizionePdf(lotto: any): string {
+  const pagine = lotto.pagine.map((pg: any, k: number) => ({ k, html: testoPianoInHtml(pg.testo) })).filter((x: any) => x.html);
+  if (pagine.length === 1 && pagine[0].k === 0) return pagine[0].html;
+  return pagine.map((x: any) => '<p class="ocr-pagina"><strong>[p. ' + (x.k + 1) + ']</strong></p>\n' + x.html).join('\n');
+}
 
 async function hashEsistente(p: string): Promise<string | null> {
   try {
@@ -71,13 +82,14 @@ async function copiaInAllegati(c: CartelleScanner, id: unknown, schedaId: unknow
     for (const pg of lotto.pagine) {
       const nome = prefisso + pg.file;
       const dest = path.join(cartellaAllegati, nome);
+      const voce = conTesto({ nome, tipo: 'immagine', originalName: pg.etichetta || pg.file, hash: pg.sha256 }, testoPianoInHtml(pg.testo));
       if (await hashEsistente(dest) === pg.sha256) {
-        voci.push({ nome, tipo: 'immagine', originalName: pg.etichetta || pg.file, hash: pg.sha256 });
+        voci.push(voce);
         continue;
       }
       await fsp.copyFile(path.join(cartellaLotto(c, id), pg.file), dest, fs.constants.COPYFILE_EXCL);
       copiati.push(dest);
-      voci.push({ nome, tipo: 'immagine', originalName: pg.etichetta || pg.file, hash: pg.sha256 });
+      voci.push(voce);
     }
     return voci;
   } catch (e) {
@@ -91,7 +103,7 @@ async function unisciInPdf(c: CartelleScanner, id: unknown, schedaId: unknown, c
   const nome = prefissoScheda(schedaId) + '_' + lotto.id + '.pdf';
   const dest = path.join(cartellaAllegati, nome);
   if (await hashEsistente(dest)) {
-    return { nome, tipo: 'pdf', originalName: lotto.titolo || lotto.id, hash: await hashFile(dest) };
+    return conTesto({ nome, tipo: 'pdf', originalName: lotto.titolo || lotto.id, hash: await hashFile(dest) }, trascrizionePdf(lotto));
   }
   const { PDFDocument } = require('pdf-lib');
   // ponytail: il PDF si compone in memoria (pdf-lib non scrive a flusso): ~ somma delle pagine,
@@ -106,7 +118,7 @@ async function unisciInPdf(c: CartelleScanner, id: unknown, schedaId: unknown, c
   if (lotto.titolo) doc.setTitle(lotto.titolo);
   await fsp.writeFile(dest, await doc.save(), { flag: 'wx' });
   try {
-    return { nome, tipo: 'pdf', originalName: lotto.titolo || lotto.id, hash: await hashFile(dest) };
+    return conTesto({ nome, tipo: 'pdf', originalName: lotto.titolo || lotto.id, hash: await hashFile(dest) }, trascrizionePdf(lotto));
   } catch (e) {
     await fsp.rm(dest, { force: true }).catch(() => {});
     throw e;

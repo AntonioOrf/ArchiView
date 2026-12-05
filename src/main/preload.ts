@@ -143,9 +143,10 @@ const apiScanner = {
     togli: (id) => ipcRenderer.invoke('scanner-togli', id),
     pubblicaSchede: (schede, cartelle) => ipcRenderer.invoke('scanner-pubblica-schede', schede, cartelle),
     controllaDrive: () => ipcRenderer.invoke('scanner-controlla-drive'),
+    importaParcheggio: (nome) => ipcRenderer.invoke('scanner-parcheggio-importa', nome),
     avviaWifi: () => ipcRenderer.invoke('scanner-wifi-avvia'),
     fermaWifi: () => ipcRenderer.invoke('scanner-wifi-ferma'),
-    onLottoWifi: (callback) => ipcRenderer.on('scanner-wifi-lotto', (event, id) => callback(id)),
+    onLottoWifi: (callback) => ipcRenderer.on('scanner-wifi-lotto', (event, id, parcheggiato) => callback(id, parcheggiato === true)),
     onProgress: (callback) => ipcRenderer.on('scanner-progress', (event, dati) => callback(dati))
 };
 contextBridge.exposeInMainWorld('apiScanner', apiScanner);

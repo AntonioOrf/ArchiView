@@ -53,8 +53,24 @@ window.apriScansioni = async function() {
 
 window.chiudiScansioni = function() {
     document.getElementById('scanner-modal')?.classList.add('hidden-tab');
-    if (_scWifiAttivo) window.attivaWifiScansioni();
 };
+
+async function _scRicordaWifi(acceso) {
+    try {
+        await window.apiSettings.patch({ scannerWifi: acceso });
+    } catch (e) {
+        console.warn('[scanner] scelta del Wi-Fi non salvata:', e);
+    }
+}
+
+async function _scRiprendiWifi() {
+    if (_scWifiAttivo || !window.apiScanner || !window.apiScanner.avviaWifi) return;
+    try {
+        if ((await window.apiSettings.get()).scannerWifi === true) await window.attivaWifiScansioni(false);
+    } catch (e) {
+        console.warn('[scanner] Wi-Fi non riattivato:', e);
+    }
+}
 
 async function _scControllaDrive(scarica) {
     if (!window.apiScanner || !window.apiScanner.controllaDrive) return null;
@@ -66,6 +82,7 @@ async function _scControllaDrive(scarica) {
         return null;
     }
     if (!r || !r.success) { console.warn('[scanner] controllo di Drive non riuscito:', r && r.error); return null; }
+    if (r.importati > 0) await window.disegnaScansioni();
     _scDrive = { collegato: !!r.collegato, qui: r.qui || [], altri: r.altri || [], ora: new Date() };
     _scDisegnaDrive();
     if (scarica && _scDrive.collegato && _scDrive.qui.length) await window.riceviScansioni();
@@ -91,12 +108,17 @@ function _scDisegnaDrive() {
     if (!box || !lista) return;
     const altri = (_scDrive && _scDrive.altri) || [];
     box.classList.toggle('hidden-tab', !altri.length);
+    const titolo = document.getElementById('scan-altri-titolo');
+    if (titolo) titolo.textContent = altri.some(a => a.suPc)
+        ? _scT('scan_other_title_pc', 'Per altri archivi')
+        : _scT('scan_other_title', 'Per altri archivi · restano su Drive');
     lista.replaceChildren(...altri.map(a => {
         const riga = _scEl('li', 'scan-riga');
         const testoRiga = _scEl('span', 'scan-riga-testo');
         testoRiga.append(_scEl('span', 'scan-serif', a.nome), ' ');
         if (a.nuovo) testoRiga.append(_scEl('span', 'stato-badge is-info', _scT('scan_new_badge', 'nuovo')), ' ');
         testoRiga.append(_scEl('span', 'scan-sotto', '· ' + _scPagine(a.pagine)));
+        if (a.suPc) testoRiga.append(' ', _scEl('span', 'scan-sotto', '· ' + _scT('scan_on_pc', 'già su questo PC')));
         riga.appendChild(testoRiga);
         const btn = _scEl('button', 'btn btn-secondary');
         btn.type = 'button';
@@ -108,8 +130,26 @@ function _scDisegnaDrive() {
             btn.textContent = _scT('scan_create_vault', 'Crea archivio…');
             btn.onclick = () => _scCreaArchivio(a.nome);
             riga.appendChild(btn);
-        } else {
+        } else if (!a.suPc) {
             riga.appendChild(_scEl('span', 'scan-sotto', _scT('scan_other_hint', 'si importano aprendo quell\'archivio')));
+        }
+        if (a.suPc) {
+            const qui = String(typeof window.nomeArchivioCorrente === 'function' ? window.nomeArchivioCorrente() : '').replace(/_ArchiView$/, '');
+            const metti = _scEl('button', 'btn btn-secondary', _scT('scan_put_here', 'Metti in «{var0}»').replace('{var0}', qui)) as HTMLButtonElement;
+            metti.type = 'button';
+            metti.onclick = async () => {
+                metti.disabled = true;
+                try {
+                    const r = await window.apiScanner.importaParcheggio(a.nome);
+                    if (!r || !r.success) throw new Error(r && r.error);
+                } catch (e) {
+                    console.error('[scanner] pagine non messe in questo archivio:', a.nome, e);
+                    mostraMessaggio(_scErrore(e && e.message), 'error');
+                }
+                await window.disegnaScansioni();
+                await _scControllaDrive(false);
+            };
+            riga.appendChild(metti);
         }
         return riga;
     }));
@@ -139,7 +179,7 @@ async function _scCreaArchivio(nome) {
 
 let _scWifiAttivo = false;
 
-window.attivaWifiScansioni = async function() {
+window.attivaWifiScansioni = async function(ricorda?) {
     const box = document.getElementById('scan-wifi-box');
     const btn = document.getElementById('scan-wifi') as HTMLButtonElement;
     const etichetta = document.getElementById('scan-wifi-label');
@@ -147,6 +187,7 @@ window.attivaWifiScansioni = async function() {
         _scWifiAttivo = false;
         box?.classList.add('hidden-tab');
         if (etichetta) etichetta.textContent = _scT('scan_wifi', 'Ricevi via Wi-Fi, senza Drive…');
+        await _scRicordaWifi(false);
         try {
             await window.apiScanner.fermaWifi();
         } catch (e) {
@@ -164,13 +205,13 @@ window.attivaWifiScansioni = async function() {
             return;
         }
         _scWifiAttivo = true;
+        if (ricorda !== false) await _scRicordaWifi(true);
         const qr = document.createElement('img');
         qr.src = r.qr;
         qr.alt = _scT('scan_wifi_qr', 'Codice QR di abbinamento');
-        qr.width = qr.height = 180;
+        qr.width = qr.height = 160;
         document.getElementById('scan-wifi-qr').replaceChildren(qr);
-        document.getElementById('scan-wifi-info').textContent = _scT('scan_wifi_info', 'Dal telefono: «Abbina col computer» e inquadra il codice. Telefono e computer sulla stessa rete. Indirizzo: {var0}')
-            .replace('{var0}', r.indirizzi.map(i => i + ':' + r.porta).join(', '));
+        if (box) box.dataset.porta = String(r.porta);
         box?.classList.remove('hidden-tab');
         if (etichetta) etichetta.textContent = _scT('scan_wifi_stop', 'Ferma il Wi-Fi');
     } catch (e) {
@@ -231,6 +272,23 @@ function _scDestinazione(lotto) {
     return sel.length === 1 ? trova(sel[0]) || null : null;
 }
 
+function _scAggiornaNumero(pagine) {
+    const btn = document.getElementById('btn-scansioni');
+    if (!btn) return;
+    let num = btn.querySelector('.badge-conteggio');
+    if (!num) {
+        num = _scEl('span', 'badge-conteggio');
+        num.setAttribute('aria-hidden', 'true');
+        btn.appendChild(num);
+    }
+    num.textContent = String(pagine);
+    num.classList.toggle('hidden', !pagine);
+    const base = _scT('scan_title', 'Dal telefono');
+    const testo = pagine ? _scT('scan_btn_to_sort', '{var0} · {var1} da smistare').replace('{var0}', base).replace('{var1}', String(pagine)) : base;
+    btn.title = testo;
+    btn.setAttribute('aria-label', testo);
+}
+
 window.disegnaScansioni = async function() {
     const lista = document.getElementById('scan-lista');
     if (!lista) return;
@@ -245,7 +303,8 @@ window.disegnaScansioni = async function() {
     _scDisegnaImportate();
     lista.replaceChildren();
     const titolo = document.getElementById('scan-da-smistare-titolo');
-    if (!r || !r.success) { _scStato(_scErrore(r && r.error)); return; }
+    if (!r || !r.success) { _scAggiornaNumero(0); _scStato(_scErrore(r && r.error)); return; }
+    _scAggiornaNumero(r.lotti.reduce((s, l) => s + (l.pagine ? l.pagine.length : 0), 0));
     if (titolo) titolo.textContent = _scT('scan_to_sort', 'Da smistare · {var0}').replace('{var0}', String(r.lotti.length));
     if (!r.lotti.length) {
         const niente = !_scImportate.size && !(_scDrive && _scDrive.altri.length);
@@ -403,6 +462,7 @@ async function _scApplica(lotto, id, comePdf, datiNuova) {
             allegatoTipo: r.allegati[0].tipo,
             creatoDa: username
         })));
+        window.ricomponiTrascrizioneFusa(appData.manoscritti[appData.manoscritti.length - 1]);
         window.Store.togliTombstone([id]);
         if (datiNuova.cartella && !appData.cartelle.includes(datiNuova.cartella)) appData.cartelle.push(datiNuova.cartella);
     } else {
@@ -410,7 +470,10 @@ async function _scApplica(lotto, id, comePdf, datiNuova) {
         if (vivo.allegato && vivo.allegati.length === 0) {
             vivo.allegati.push({ nome: vivo.allegato, tipo: vivo.allegatoTipo, originalName: 'Allegato' });
         }
-        vivo.allegati.push(...r.allegati.filter(a => !vivo.allegati.some(x => x.nome === a.nome)));
+        const nuovi = r.allegati.filter(a => !vivo.allegati.some(x => x.nome === a.nome));
+        if (nuovi.some(a => typeof a.trascrizione === 'string')) window.migraTrascrizioneSuAllegati(vivo);
+        vivo.allegati.push(...nuovi);
+        window.ricomponiTrascrizioneFusa(vivo);
         const giaNote = (t) => !t || String(vivo.note || '').includes(t);
         const note = _scUnisciNote(vivo.note, giaNote(lotto.nota) ? '' : lotto.nota, giaNote(notePagine) ? '' : notePagine);
         if (note !== (vivo.note || '')) vivo.note = note;
@@ -576,7 +639,8 @@ function _scAvviso(drive): Promise<{ importa: boolean; sempre: boolean }> {
     const modal = document.getElementById('scan-avviso');
     if (!modal) return Promise.resolve({ importa: false, sempre: false });
     const { perScheda, daSmistare } = _scRiepilogoQui(drive.qui);
-    const totale = drive.qui.reduce((s, l) => s + l.pagine, 0) + drive.altri.reduce((s, a) => s + a.pagine, 0);
+    const altriDrive = drive.altri.filter(a => !a.suPc);
+    const totale = drive.qui.reduce((s, l) => s + l.pagine, 0) + altriDrive.reduce((s, a) => s + a.pagine, 0);
     document.getElementById('scan-avviso-testo').textContent =
         _scT('scan_check_total', 'Su Drive ci sono {var0} scansionate col telefono.').replace('{var0}', _scPagine(totale));
 
@@ -591,10 +655,10 @@ function _scAvviso(drive): Promise<{ importa: boolean; sempre: boolean }> {
         if (daSmistare) g.appendChild(_scRigaRiepilogo(daSmistare, _scT('scan_check_sort', 'da smistare') + ' ', _scEl('span', 'scan-sotto', '· ' + _scT('scan_check_sort_hint', 'le assegni tu nel pannello'))));
         elenco.appendChild(g);
     }
-    if (drive.altri.length) {
+    if (altriDrive.length) {
         const g = _scEl('div', 'scan-riepilogo-gruppo');
         g.appendChild(_scEl('p', 'scan-riepilogo-titolo', _scT('scan_other_title', 'Per altri archivi · restano su Drive')));
-        for (const a of drive.altri) {
+        for (const a of altriDrive) {
             const parti: any[] = [_scEl('span', 'scan-serif', a.nome)];
             if (a.nuovo) parti.push(' ', _scEl('span', 'stato-badge is-info', _scT('scan_new_badge', 'nuovo')));
             g.appendChild(_scRigaRiepilogo(a.pagine, ...parti));
@@ -621,11 +685,21 @@ function _scAvviso(drive): Promise<{ importa: boolean; sempre: boolean }> {
     });
 }
 
-window.controllaScansioniAllApertura = async function() {
+window.controllaScansioniAllApertura = async function(periodico = false) {
+    if (!periodico) await _scRiprendiWifi();
     if (navigator.onLine === false) return;
+    if (periodico) {
+        const avviso = document.getElementById('scan-avviso');
+        if (_scOccupato || (avviso && !avviso.classList.contains('hidden-tab'))) return;
+        if (!document.getElementById('scanner-modal')?.classList.contains('hidden-tab')) {
+            await _scControllaDrive(true);
+            return;
+        }
+    }
     const drive = await _scControllaDrive(false);
+    await window.disegnaScansioni();
     if (!drive || !drive.collegato) return;
-    const nuovi = drive.altri.filter(a => a.nuovo);
+    const nuovi = drive.altri.filter(a => !a.suPc && a.nuovo);
     if (!drive.qui.length && !nuovi.length) return;
     let s: any = {};
     try {
@@ -634,7 +708,8 @@ window.controllaScansioniAllApertura = async function() {
         console.warn('[scanner] impostazioni non lette:', e);
     }
     if (drive.qui.length && s.scannerImportaSempre === true) {
-        window.apriScansioni();
+        if (periodico) window.riceviScansioni();
+        else window.apriScansioni();
         return;
     }
     const impronta = [...drive.qui.map(l => l.id), ...nuovi.map(a => '+' + a.nome)].sort().join('|').slice(0, 8000);
@@ -669,7 +744,7 @@ window.controllaScansioniAllApertura = async function() {
             </div>
             <div class="modal-body scan-corpo">
                 <section id="scan-importate" class="scan-sezione hidden-tab" aria-labelledby="scan-importate-titolo">
-                    <h4 id="scan-importate-titolo" class="scan-sezione-titolo" data-i18n="scan_imported_title">Importate ora</h4>
+                    <h4 id="scan-importate-titolo" class="scan-sezione-titolo" data-i18n="scan_imported_title">Sul PC · oggi</h4>
                     <ul id="scan-importate-lista" class="scan-righe"></ul>
                 </section>
                 <section class="scan-sezione" aria-labelledby="scan-da-smistare-titolo">
@@ -682,7 +757,15 @@ window.controllaScansioniAllApertura = async function() {
                 </section>
                 <div id="scan-wifi-box" class="scan-wifi hidden-tab">
                     <div id="scan-wifi-qr"></div>
-                    <p id="scan-wifi-info" class="modello-suggerimento"></p>
+                    <div class="scan-wifi-testo">
+                        <h4 class="scan-sezione-titolo" data-i18n="scan_wifi_title">Abbina il telefono</h4>
+                        <ol class="scan-wifi-passi">
+                            <li data-i18n="scan_wifi_step1">Sul telefono, in ArchiScanner, tocca «Invio».</li>
+                            <li data-i18n="scan_wifi_step2">Scegli «Wi-Fi al PC»: si apre la fotocamera.</li>
+                            <li data-i18n="scan_wifi_step3">Inquadra questo codice, poi tocca «Invia».</li>
+                        </ol>
+                        <p id="scan-wifi-info" class="modello-suggerimento" data-i18n="scan_wifi_info">Telefono e computer sulla stessa rete Wi-Fi, non sui dati mobili. Il codice cambia ogni volta che riattivi il Wi-Fi qui.</p>
+                    </div>
                 </div>
             </div>
             <div class="modal-footer-bar scan-piede">
@@ -724,7 +807,12 @@ window.controllaScansioniAllApertura = async function() {
             });
         }
         if (window.apiScanner && window.apiScanner.onLottoWifi) {
-            window.apiScanner.onLottoWifi(() => {
+            window.apiScanner.onLottoWifi((id, parcheggiato) => {
+                if (parcheggiato) {
+                    _scStato(_scT('scan_wifi_parked', 'Pagine ricevute per un altro archivio: le trovi in «Per altri archivi».'));
+                    _scControllaDrive(false);
+                    return;
+                }
                 _scStato(_scT('scan_wifi_received', 'Pagine ricevute via Wi-Fi.'));
                 window.disegnaScansioni();
             });

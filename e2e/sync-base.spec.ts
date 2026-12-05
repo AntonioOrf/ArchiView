@@ -173,6 +173,26 @@ test.describe('Base del merge e ripristini', () => {
     expect(creati).toBe(0);
   });
 
+  test('pull Drive fallito prima della migrazione all\'Hub: si chiede conferma, senza conferma nessun Hub', async ({ page, userDataDir }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'SyncBase');
+    const esito = await page.evaluate(async () => {
+      const w = window as any;
+      const risultati: any[] = [];
+      for (const risposta of [false, true]) {
+        let creati = 0, domande = 0;
+        w.hubConfig = null;
+        w.driveStatus = { ...(w.driveStatus || {}), isAuthenticated: true };
+        w.getApiCloud = async () => ({ pull: async () => { throw new Error('rete assente'); } });
+        w.chiediConfermaBloccante = async () => { domande++; return risposta; };
+        w.creaRepositoryHub = async () => { creati++; return true; };
+        await w.migraVaultSuHub(true);
+        risultati.push({ creati, domande });
+      }
+      return risultati;
+    });
+    expect(esito).toEqual([{ creati: 0, domande: 1 }, { creati: 1, domande: 1 }]);
+  });
+
   test('D17: il merge da solo non tocca ultimoCaricamento', async ({ page, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'SyncBase');
     const dopo = await page.evaluate(async () => {

@@ -10,6 +10,7 @@ const AVSL_RE_ID_SCHEDA = /^[0-9A-Za-z_-]{8,64}$/;
 
 const AVSL_MODALITA = ['documento', 'grezza', 'raffica'];
 const AVSL_LATI = ['sx', 'dx'];
+const AVSL_FILTRI = ['migliora', 'grigi', 'bn'];
 const AVSL_CHIAVI_RISERVATE = [
   'id', 'cartella', 'tipoDocumento', 'allegati', 'allegato', 'allegatoTipo', 'lastModified',
   'modificatoDa', 'creatoDa', 'trascrizione', 'schemaVersion', 'relazioni', 'campiPropri',
@@ -27,6 +28,7 @@ const AVSL_LIMITI = {
   dispositivo: 100,
   etichetta: 32,
   notaPagina: 500,
+  testo: 20000,
   schedaId: 200,
   archivio: 200,
   tipoDocumento: 200,
@@ -45,6 +47,8 @@ type AvslPagina = {
   etichetta?: string;
   nota?: string;
   doppia?: { lato: 'sx' | 'dx' };
+  filtro?: 'migliora' | 'grigi' | 'bn';
+  testo?: string;
 };
 
 type AvslDestinazione =
@@ -181,6 +185,8 @@ function avslPagina(x: any, i: number, visti: Set<string>, errori: AvslErrore[])
   if (x.doppia !== undefined && !(avslOggetto(x.doppia) && AVSL_LATI.indexOf(x.doppia.lato) !== -1)) {
     errori.push({ codice: 'doppia_non_valida', percorso: p + '.doppia' });
   }
+  if (x.filtro !== undefined && AVSL_FILTRI.indexOf(x.filtro) === -1) errori.push({ codice: 'filtro_non_valido', percorso: p + '.filtro' });
+  const testo = avslTesto(x.testo, AVSL_LIMITI.testo, p + '.testo', errori);
   if (errori.length > n0) return null;
 
   const out: AvslPagina = { file: x.file, sha256: sha, byte: x.byte, modalita: x.modalita };
@@ -189,6 +195,8 @@ function avslPagina(x: any, i: number, visti: Set<string>, errori: AvslErrore[])
   if (etichetta !== undefined) out.etichetta = etichetta;
   if (nota !== undefined) out.nota = nota;
   if (x.doppia !== undefined) out.doppia = { lato: x.doppia.lato };
+  if (x.filtro !== undefined) out.filtro = x.filtro;
+  if (testo !== undefined) out.testo = testo;
   return out;
 }
 
@@ -301,6 +309,7 @@ const ArchiViewScannerLotto = {
   VERSIONE: AVSL_VERSIONE,
   NOME_MANIFEST: 'lotto.json',
   MODALITA: AVSL_MODALITA.slice(),
+  FILTRI: AVSL_FILTRI.slice(),
   CHIAVI_RISERVATE: AVSL_CHIAVI_RISERVATE.slice(),
   LIMITI: Object.assign({}, AVSL_LIMITI),
   valida: avslValida,

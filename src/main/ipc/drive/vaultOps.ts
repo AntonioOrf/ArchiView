@@ -77,6 +77,8 @@ async function pullFromDrive(vaultFolderId: string | null = null): Promise<any |
   if (typeof parsedDb === 'string') {
     try { parsedDb = JSON.parse(parsedDb); } catch (e) { console.error("Errore parse JSON db da Drive:", e); }
   }
+  const valido = Array.isArray(parsedDb) || (!!parsedDb && typeof parsedDb === 'object' && Array.isArray(parsedDb.manoscritti));
+  if (!valido) throw new Error("DB_DRIVE_ILLEGGIBILE: il database su Google Drive è illeggibile o danneggiato. Sincronizzazione interrotta, sul Cloud non è stato caricato nulla.");
 
   return { database: parsedDb, driveModifiedTime, lastModifyingUser };
 }
@@ -106,7 +108,7 @@ async function syncToDrive(parentModifiedTime: number | null = null): Promise<nu
   }
 
   const dbPath = path.join(state.workspacePath, 'database_manoscritti.json');
-  if (!fs.existsSync(dbPath)) return Date.now();
+  if (!fs.existsSync(dbPath)) throw new Error("Database locale non trovato: sul Cloud non è stato caricato nulla.");
 
   if (parentModifiedTime) {
     const res = await driveState.drive.files.list({

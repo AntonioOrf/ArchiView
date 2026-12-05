@@ -3,7 +3,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
-const { riceviLotti } = require('../out/main/scanner/arrivoLotti');
+const { riceviLotti, sorgenteCartella } = require('../out/main/scanner/arrivoLotti');
 
 console.log('Running arrivoLotti tests...');
 
@@ -209,6 +209,24 @@ function cartelle() {
     const s = sorgenteFinta({ [id]: remoto(id, { 'p0001.jpg': P1 }, (m) => { m.archivio = 'Catasto affitti'; }) });
     const e = await riceviLotti({ sorgente: s, cartellaArrivo: c.arrivo, cartellaTemp: c.temp, archivio: 'Catasto affitti_ArchiView' });
     assert.deepStrictEqual(e.ricevuti, [id]);
+    fs.rmSync(c.base, { recursive: true, force: true });
+  }
+
+  {
+    const c = cartelle();
+    const sorg = path.join(c.base, 'sorgente');
+    const mio = '20261012-100000-aaaa', altro = '20261012-100000-bbbb';
+    for (const [id, arch] of [[mio, 'Podestà'], [altro, 'Notai']]) {
+      const f = remoto(id, { 'p0001.jpg': P1 }, (m) => { m.archivio = arch; });
+      fs.mkdirSync(path.join(sorg, id), { recursive: true });
+      for (const k of Object.keys(f)) fs.writeFileSync(path.join(sorg, id, k), f[k]);
+    }
+    const s = sorgenteCartella(sorg);
+    const e = await riceviLotti({ sorgente: s, cartellaArrivo: c.arrivo, cartellaTemp: c.temp, archivio: 'Podestà' });
+    assert.deepStrictEqual(e.ricevuti, [mio]);
+    assert.deepStrictEqual(e.altroArchivio, [altro]);
+    assert.deepStrictEqual(fs.readdirSync(sorg), [altro]);
+    assert.deepStrictEqual((await sorgenteCartella(path.join(c.base, 'manca')).elenca()), []);
     fs.rmSync(c.base, { recursive: true, force: true });
   }
 

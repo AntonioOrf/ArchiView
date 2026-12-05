@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import { state, finestraPrincipale, getAllSettings, getActiveVaultFlags } from '../../workspaceManager';
 import { splitFileIntoChunks, assembleFileFromChunks, filtraIndiceChunk, safeChunkPath, hashFile, leggiMappaChunk, scriviMappaChunk, conMappaChunk } from '../../chunkingLogic';
 import { driveState, loadSavedTokens } from './auth';
-const { getOrCreateFolder, uploadFile, downloadFile, asyncPool } = require('./fileOps');
+const { getOrCreateFolder, uploadFile, downloadFile, asyncPool, withDriveRetry } = require('./fileOps');
 import { safeAttachmentPath, safeAttachmentPathOrNull } from '../pathSafety';
 import { idDrive } from './pickerSecurity';
 
@@ -13,14 +13,26 @@ function indiceSicuro(grezzo: unknown): Record<string, string[]> {
   return indice;
 }
 
-let syncInCorso: Promise<void> | null = null;
+async function leggiIndiceRemoto(projectFolderId: string): Promise<Record<string, string[]>> {
+  const indexRes = await withDriveRetry(() => driveState.drive.files.list({
+    q: `name='index.json' and '${idDrive(projectFolderId)}' in parents and trashed=false`,
+    fields: 'files(id)'
+  }));
+  const files = indexRes.data.files;
+  if (!files || files.length === 0) return {};
+  const contenuto = await withDriveRetry(() => driveState.drive.files.get({ fileId: files[0].id, alt: 'media' }));
+  return indiceSicuro(typeof contenuto.data === 'string' ? JSON.parse(contenuto.data) : contenuto.data);
+}
 
-function syncAttachmentsBidirectional(): Promise<void> {
+let syncInCorso: Promise<{ mancanti: string[] }> | null = null;
+
+function syncAttachmentsBidirectional(): Promise<{ mancanti: string[] }> {
   if (!syncInCorso) syncInCorso = eseguiSyncAllegati().finally(() => { syncInCorso = null; });
   return syncInCorso;
 }
 
-async function eseguiSyncAllegati(): Promise<void> {
+async function eseguiSyncAllegati(): Promise<{ mancanti: string[] }> {
+  const mancanti: string[] = [];
   if (!state.workspacePath) throw new Error("Nessun workspace aperto");
   if (!loadSavedTokens()) throw new Error("Autenticazione Google Drive non effettuata.");
 
@@ -28,10 +40,10 @@ async function eseguiSyncAllegati(): Promise<void> {
   try {
     const s = { ...getAllSettings(), ...getActiveVaultFlags() };
     if ((s.isSharedVault || s.isPersonalCloud) && s.sharedVaultId) projectFolderId = s.sharedVaultId;
-    if (s.syncAttachments === false) return;
+    if (s.syncAttachments === false) return { mancanti };
   } catch (e) { console.error("Errore lettura settings:", e); }
 
-  if (!projectFolderId) return;
+  if (!projectFolderId) return { mancanti };
 
   const dbPath = path.join(state.workspacePath, 'database_manoscritti.json');
   const allegatiLocalDir = state.attachmentsDirPath;
@@ -53,27 +65,16 @@ async function eseguiSyncAllegati(): Promise<void> {
     }
   } catch (e) {
     console.error("Errore lettura db per filtro upload allegati:", e);
-    return;
+    throw new Error("Database locale illeggibile: allegati non sincronizzati.");
   }
 
   const dataFolderId = await getOrCreateFolder('data', projectFolderId);
 
-  let remoteIndex: any = {};
-  let indexFileId: string | null = null;
-  const indexRes = await driveState.drive.files.list({
-    q: `name='index.json' and '${idDrive(projectFolderId)}' in parents and trashed=false`,
-    fields: 'files(id)'
-  });
-  if (indexRes.data.files && indexRes.data.files.length > 0) {
-    indexFileId = indexRes.data.files[0].id;
-    const indexContent = await driveState.drive.files.get({ fileId: indexFileId, alt: 'media' });
-    remoteIndex = typeof indexContent.data === 'string' ? JSON.parse(indexContent.data) : indexContent.data;
-  }
-  remoteIndex = indiceSicuro(remoteIndex);
+  const remoteIndex = await leggiIndiceRemoto(projectFolderId);
 
   const filesToUpload = fs.readdirSync(allegatiLocalDir).filter((f: string) => usedAttachments.has(f));
   const allRequiredHashes = new Set<string>();
-  let indexChanged = false;
+  const nostreVoci = new Set<string>();
   const mappa = leggiMappaChunk(state.workspacePath);
   const daMappa = new Map<string, string[]>();
 
@@ -86,7 +87,7 @@ async function eseguiSyncAllegati(): Promise<void> {
       const currentHashes = remoteIndex[file];
       if (!currentHashes || JSON.stringify(currentHashes) !== JSON.stringify(hashes)) {
         remoteIndex[file] = hashes;
-        indexChanged = true;
+        nostreVoci.add(file);
       }
       hashes.forEach((h: string) => allRequiredHashes.add(h));
     }
@@ -151,6 +152,7 @@ async function eseguiSyncAllegati(): Promise<void> {
       if (win) win.webContents.send('allegato-scaricato', item.fileName);
     } catch (e: any) {
       console.warn(`[drive-att] ricomposizione saltata per ${item.fileName}: ${e.message}`);
+      mancanti.push(item.fileName);
     }
   }
 
@@ -172,19 +174,15 @@ async function eseguiSyncAllegati(): Promise<void> {
     }
   });
 
-  if (indexChanged) {
-    if (indexFileId) {
-      try {
-        const latestContent = await driveState.drive.files.get({ fileId: indexFileId, alt: 'media' });
-        const latestRemoteIndex = indiceSicuro(typeof latestContent.data === 'string' ? JSON.parse(latestContent.data) : latestContent.data);
-        remoteIndex = { ...latestRemoteIndex, ...remoteIndex };
-      } catch (e) { console.warn("Errore durante il refetch di index.json:", e); }
-    }
+  if (nostreVoci.size > 0) {
+    const indiceFinale = await leggiIndiceRemoto(projectFolderId);
+    for (const nome of nostreVoci) indiceFinale[nome] = remoteIndex[nome];
     const localIndexPath = path.join(cacheDir, 'index.json');
-    fs.writeFileSync(localIndexPath, JSON.stringify(remoteIndex, null, 2));
+    fs.writeFileSync(localIndexPath, JSON.stringify(indiceFinale, null, 2));
     await uploadFile(localIndexPath, 'index.json', projectFolderId, false);
   }
   await scriviMappaChunk(state.workspacePath, mappa);
+  return { mancanti };
 
   } finally {
     if (fs.existsSync(cacheDir)) fs.rmSync(cacheDir, { recursive: true, force: true });

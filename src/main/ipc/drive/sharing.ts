@@ -122,7 +122,9 @@ async function joinByFolderId(vaultId: string, vaultName: string, basePath: stri
         const dbContent = dbPerNuovoMembro(driveData.database);
         fs.writeFileSync(path.join(newPath, 'database_manoscritti.json'), dbContent, 'utf8');
       }
-    } catch (syncErr) {}
+    } catch (syncErr: any) {
+      console.warn("Scaricamento iniziale del database fallito, arriverà alla prima sincronizzazione:", syncErr.message);
+    }
   }
 
   if (state.mainWindow) state.mainWindow.reload();
