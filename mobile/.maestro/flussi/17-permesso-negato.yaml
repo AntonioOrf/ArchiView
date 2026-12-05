@@ -14,7 +14,7 @@ name: Fotocamera negata - messaggio, nessun crash; concessa, il lettore parte (M
     visible: Serve la fotocamera
     timeout: 10000
 - tapOn: "(?i)annulla|indietro"
-- assertVisible: Inquadra di nuovo il QR
+- assertVisible: Come inviarle
 - stopApp
 - launchApp:
     permissions:

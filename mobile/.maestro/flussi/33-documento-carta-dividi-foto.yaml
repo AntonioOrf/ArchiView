@@ -5,7 +5,7 @@ name: Documento - carta e nota, dividi pagina doppia, foto libera
 - extendedWaitUntil:
     visible: ArchiScanner
     timeout: 180000
-- tapOn: Documenti, Ricevute, articoli, fotocopie
+- tapOn: "Documenti, Ricevute, articoli, fotocopie.*"
 - tapOn: "Ricevuta biblioteca, .*"
 - tapOn: Apri la pagina 1
 - tapOn: Etichetta di Pagina 1
@@ -15,6 +15,10 @@ name: Documento - carta e nota, dividi pagina doppia, foto libera
 - tapOn: Nota di 12r
 - inputText: macchia
 - hideKeyboard
+- swipe:
+    from:
+      text: Rifai
+    direction: LEFT
 - tapOn: Dividi
 - assertVisible: Dividi la pagina doppia
 - tapOn: "Dividi in due.*"

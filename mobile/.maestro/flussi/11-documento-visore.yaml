@@ -5,7 +5,7 @@ name: Documento - visore con filtri, ruota, ritaglia, elimina pagina; Condividi 
 - extendedWaitUntil:
     visible: ArchiScanner
     timeout: 180000
-- tapOn: Documenti, Ricevute, articoli, fotocopie
+- tapOn: "Documenti, Ricevute, articoli, fotocopie.*"
 - tapOn: "Ricevuta biblioteca, .*"
 - tapOn: Apri la pagina 1
 - assertVisible: "Pagina 1 di 2"
@@ -41,6 +41,10 @@ name: Documento - visore con filtri, ruota, ritaglia, elimina pagina; Condividi 
 - extendedWaitUntil:
     visible: "Pagina 1 di 2"
     timeout: 20000
+- swipe:
+    from:
+      text: Rifai
+    direction: LEFT
 - tapOn: Elimina
 - assertVisible: Eliminare la pagina?
 - tapOn: "(?i)elimina"

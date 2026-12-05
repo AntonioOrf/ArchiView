@@ -5,7 +5,7 @@ name: Schermate della wiki - documenti
 - extendedWaitUntil:
     visible: ArchiScanner
     timeout: 180000
-- tapOn: Documenti, Ricevute, articoli, fotocopie
+- tapOn: "Documenti, Ricevute, articoli, fotocopie.*"
 - takeScreenshot: wiki/telefono-documenti
 - tapOn: "Ricevuta biblioteca, .*"
 - tapOn: Condividi o salva

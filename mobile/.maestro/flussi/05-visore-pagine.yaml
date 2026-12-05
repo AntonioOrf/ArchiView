@@ -8,7 +8,6 @@ name: Scheda e visore - etichetta, ruota, ritaglia, dividi, elimina
 - tapOn: "Cartella Notarile.*"
 - tapOn: Reg. 41, Imbreviature, 3 pagine sul telefono
 - assertVisible: Sul telefono · 3 pagine
-- assertVisible: Fondo Prova
 - tapOn: Numera le carte
 - tapOn: Prima carta
 - eraseText: 5
@@ -31,7 +30,7 @@ name: Scheda e visore - etichetta, ruota, ritaglia, dividi, elimina
       enabled: true
     timeout: 15000
 - tapOn: Rifai
-- runFlow: ../comuni/scatta.yaml
+- runFlow: ../comuni/rifai-scatta.yaml
 - extendedWaitUntil:
     visible: "Pagina 2 di 3"
     timeout: 15000
@@ -40,18 +39,22 @@ name: Scheda e visore - etichetta, ruota, ritaglia, dividi, elimina
 - assertVisible: Ritaglia 1v
 - assertVisible: Trascina gli angoli
 - swipe:
-    start: 6%, 32%
-    end: 15%, 40%
+    start: 6%, 21%
+    end: 15%, 28%
 - tapOn: Pagina intera
 - swipe:
-    start: 94%, 66%
-    end: 85%, 58%
+    start: 94%, 75%
+    end: 85%, 68%
 - tapOn:
     text: Ritaglia
     enabled: true
 - extendedWaitUntil:
     visible: "Pagina 2 di 3"
     timeout: 15000
+- swipe:
+    from:
+      text: Rifai
+    direction: LEFT
 - tapOn: Dividi
 - assertVisible: Dividi la pagina doppia
 - assertVisible: "Linea della piega, \\d+% da sinistra"
@@ -62,10 +65,18 @@ name: Scheda e visore - etichetta, ruota, ritaglia, dividi, elimina
 - assertVisible:
     text: Dividi
     enabled: false
+- swipe:
+    from:
+      text: Rifai
+    direction: LEFT
 - tapOn: Elimina
 - assertVisible: Eliminare la pagina?
 - tapOn: "(?i)annulla"
 - assertVisible: "Pagina 2 di 4"
+- swipe:
+    from:
+      text: Rifai
+    direction: LEFT
 - tapOn: Elimina
 - tapOn: "(?i)elimina"
 - extendedWaitUntil:

@@ -5,7 +5,7 @@ name: Documenti - scansione di un documento nuovo in una cartella, pagine aggiun
 - extendedWaitUntil:
     visible: ArchiScanner
     timeout: 180000
-- tapOn: Documenti, Ricevute, articoli, fotocopie
+- tapOn: "Documenti, Ricevute, articoli, fotocopie.*"
 - tapOn: Ricevute
 - tapOn: Scansiona un documento in Ricevute
 - runFlow: ../comuni/scatta.yaml
@@ -21,7 +21,7 @@ name: Documenti - scansione di un documento nuovo in una cartella, pagine aggiun
     timeout: 20000
 - tapOn: Apri la pagina 2
 - tapOn: Rifai
-- runFlow: ../comuni/scatta.yaml
+- runFlow: ../comuni/rifai-scatta.yaml
 - extendedWaitUntil:
     visible: "Pagina 2 di 2.*"
     timeout: 20000

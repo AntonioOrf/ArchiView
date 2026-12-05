@@ -7,7 +7,7 @@ name: Fotocamera - Android la chiede prima dello scanner, negata non scansiona, 
 - extendedWaitUntil:
     visible: ArchiScanner
     timeout: 180000
-- tapOn: Documenti, Ricevute, articoli, fotocopie
+- tapOn: "Documenti, Ricevute, articoli, fotocopie.*"
 - tapOn: Scansiona un documento
 - extendedWaitUntil:
     visible: "(?i)(don.t allow|non consentire)"

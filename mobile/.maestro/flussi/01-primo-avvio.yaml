@@ -7,6 +7,7 @@ name: Primo avvio, nuovo archivio, Documenti
     timeout: 180000
 - tapOn: Salta
 - tapOn: Più tardi
+- tapOn: No, grazie
 - assertVisible: Tutto pronto
 - tapOn: Vai all'app
 - assertVisible: Accedi con Google

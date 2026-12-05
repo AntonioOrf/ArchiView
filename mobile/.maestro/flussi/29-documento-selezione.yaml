@@ -5,7 +5,7 @@ name: Documento - selezione del testo sulla foto senza aver aperto «Testo» pri
 - extendedWaitUntil:
     visible: ArchiScanner
     timeout: 180000
-- tapOn: Documenti, Ricevute, articoli, fotocopie
+- tapOn: "Documenti, Ricevute, articoli, fotocopie.*"
 - tapOn: "Ricevuta biblioteca, .*"
 - tapOn: Apri la pagina 1
 - longPressOn: "Pagina 1\\. .*"

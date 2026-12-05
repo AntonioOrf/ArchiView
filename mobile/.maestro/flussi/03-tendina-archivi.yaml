@@ -15,7 +15,7 @@ name: Tendina degli archivi, cambio archivio
 - tapOn: Fondo Altro
 - assertVisible: Fondo Altro, cambia archivio
 - assertVisible: Elenco delle schede non ancora arrivato
-- assertNotVisible: "Invio, .*"
+- assertNotVisible: "Invio, .*(sul telefono|in viaggio).*"
 - tapOn: Fondo Altro, cambia archivio
 - tapOn: Fondo Prova
 - assertVisible: Fondo Prova, cambia archivio

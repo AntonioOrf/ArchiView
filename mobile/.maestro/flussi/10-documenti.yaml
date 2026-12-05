@@ -5,7 +5,7 @@ name: Documenti - elenco, cartelle, ricerca, rinomina, sposta, elimina
 - extendedWaitUntil:
     visible: ArchiScanner
     timeout: 180000
-- tapOn: Documenti, Ricevute, articoli, fotocopie
+- tapOn: "Documenti, Ricevute, articoli, fotocopie.*"
 - assertVisible: Documenti, cambia archivio
 - assertVisible: Solo su questo telefono · 2 documenti
 - assertVisible: Fuori dalle cartelle

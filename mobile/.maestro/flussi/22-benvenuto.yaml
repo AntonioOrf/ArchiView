@@ -6,7 +6,8 @@ name: Benvenuto - informativa, dopo l'invio, aiuto allo scanner, riepilogo e Imp
     visible: Benvenuto in ArchiScanner
     timeout: 180000
 - assertVisible: I tuoi dati
-- assertVisible: Leggi l'informativa sulla privacy
+- scrollUntilVisible:
+    element: Leggi l'informativa sulla privacy
 - tapOn: Inizia
 - assertVisible: "Dopo l'invio, le pagine…"
 - back
@@ -39,6 +40,8 @@ name: Benvenuto - informativa, dopo l'invio, aiuto allo scanner, riepilogo e Imp
 - scrollUntilVisible:
     element: Gestisci nelle impostazioni di Android
 - assertVisible: Fotocamera consentita
+- scrollUntilVisible:
+    element: Aiuta a migliorare lo scanner
 - assertVisible:
     text: Aiuta a migliorare lo scanner
     checked: false

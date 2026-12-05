@@ -176,13 +176,13 @@ function semina(nome, lingua = 'it') {
   adb('shell', 'run-as', PKG, 'sh', '-c', '"rm -rf files/* files/.[!.]*"');
   adb('shell', 'pm', 'clear-permission-flags', PKG, 'android.permission.CAMERA', 'user-set', 'user-fixed');
   adb('reverse', `tcp:${PORTA}`, `tcp:${PORTA}`);
-  const pref = join(tmpdir(), `archiview-preferenze-${process.env.ANDROID_SERIAL}.xml`);
+  const pref = join(tmpdir(), `archiview-preferenze-${process.env.ANDROID_SERIAL.replace(/\W/g, '_')}.xml`);
   writeFileSync(pref, PREFERENZE);
   adb('push', pref, '/data/local/tmp/archiview-preferenze.xml');
   adb('shell', 'run-as', PKG, 'sh', '-c', `"mkdir -p shared_prefs && cp /data/local/tmp/archiview-preferenze.xml shared_prefs/${PKG}_preferences.xml"`);
   const file = nome === 'vuoto' ? {} : { 'benvenuto.json': BENVENUTO, ...seme() };
   file['impostazioni.json'] = JSON.stringify({ ...JSON.parse(file['impostazioni.json'] || '{}'), lingua });
-  const dir = join(tmpdir(), `archiview-seme-${process.env.ANDROID_SERIAL}`);
+  const dir = join(tmpdir(), `archiview-seme-${process.env.ANDROID_SERIAL.replace(/\W/g, '_')}`);
   rmSync(dir, { recursive: true, force: true });
   for (const [p, dati] of Object.entries(file)) {
     if (dati === null) continue;

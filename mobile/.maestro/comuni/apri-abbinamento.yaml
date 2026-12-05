@@ -8,6 +8,6 @@ appId: com.antonioorf.archiview.scanner
       - tapOn: Invia via Wi-Fi al PC
 - runFlow:
     when:
-      notVisible: Invia via Wi-Fi al PC
+      visible: Wi-Fi al PC
     commands:
       - tapOn: Wi-Fi al PC

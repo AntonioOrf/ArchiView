@@ -17,6 +17,10 @@ name: F11 e F6 - unisci e separa documenti, manda un documento all'archivio
     timeout: 20000
 - tapOn: Apri la pagina 3
 - assertVisible: "Pagina 3 di 3"
+- swipe:
+    from:
+      text: Rifai
+    direction: LEFT
 - tapOn: Separa
 - assertVisible: Separare il documento?
 - tapOn: "(?i)separa"

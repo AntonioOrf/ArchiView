@@ -12,16 +12,28 @@ name: Archivio - condividi dalla scheda, separa dal visore
 - back
 - assertNotVisible: Salva in Download
 - tapOn: Apri 1r
+- swipe:
+    from:
+      text: Rifai
+    direction: LEFT
 - assertVisible:
     text: Separa
     enabled: false
 - swipe:
     direction: LEFT
 - assertVisible: "Pagina 2 di 3"
+- swipe:
+    from:
+      text: Rifai
+    direction: LEFT
 - tapOn: Separa
 - assertVisible: Separare la scheda?
 - tapOn: "(?i)annulla"
 - assertVisible: "Pagina 2 di 3"
+- swipe:
+    from:
+      text: Rifai
+    direction: LEFT
 - tapOn: Separa
 - tapOn: "(?i)separa"
 - extendedWaitUntil:

@@ -9,8 +9,8 @@ name: Bozza illeggibile - recupero delle foto in «Da smistare» (M10.11)
 - assertVisible: "Invio, 4 sul telefono"
 - tapOn: Recupera
 - extendedWaitUntil:
-    visible: "Invio, 5 sul telefono"
+    visible: "Invio, 6 sul telefono"
     timeout: 15000
 - assertNotVisible: "1 scansione da recuperare"
-- tapOn: "Invio, 5 sul telefono"
-- assertVisible: "Da smistare, 2 pagine"
+- tapOn: "Invio, 6 sul telefono"
+- assertVisible: "Da smistare, 3 pagine"

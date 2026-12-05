@@ -10,16 +10,10 @@ name: Sul telefono, Invia senza account
 - assertVisible: "Sul telefono, 4 pagine"
 - assertVisible: "Reg\\. 41, 3 pagine"
 - assertVisible: "Da smistare, 1 pagina"
-- tapOn: Invia 4 pagine
-- assertVisible: 4 pagine in attesa
-- assertVisible: "Non posso inviarle ora: accedi per inviare."
-- tapOn: OK
-- tapOn: Torna all'archivio
-- tapOn: Invio, 4 pagine in attesa
-- tapOn: Invia 4 pagine
-- assertVisible: 4 pagine in attesa
-- tapOn: OK
-- tapOn: Torna all'archivio
+- assertVisible: "Per inviare con Drive serve l'account Google usato da ArchiView sul PC."
+- assertVisible: Collega Drive
+- assertVisible: Invia via Wi-Fi al PC
+- tapOn: Indietro
 - tapOn: "Cartella Notarile.*"
 - tapOn: "Reg\\. 41, Imbreviature.*"
 - tapOn: Apri 1v

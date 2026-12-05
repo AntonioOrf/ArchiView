@@ -9,16 +9,16 @@ name: Scheda nata qui - rinomina con pagine in attesa, cestino con conferma (M10
 - tapOn: "Busta 3, Creata qui.*"
 - assertVisible: Sul telefono · 2 pagine
 - tapOn: Altre azioni
-- tapOn: Rinomina la scheda
+- tapOn: Modifica la scheda
 - eraseText: 20
 - inputText: Busta 3 bis
 - tapOn:
-    text: Rinomina
+    text: Salva
     enabled: true
 - assertVisible: Busta 3 bis
 - back
 - assertVisible: "Busta 3 bis, Creata qui.*"
-- assertVisible: "Busta 3 bis, 2 pagine, .*sul telefono.*"
+- assertVisible: "Busta 3 bis, Creata qui, 2 pagine sul telefono.*"
 - tapOn: "Busta 3 bis, Creata qui.*"
 - tapOn: Altre azioni
 - tapOn: Elimina la scheda

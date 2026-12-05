@@ -5,7 +5,7 @@ name: Documento - testo riconosciuto, correzione che resta, ricerca nel testo
 - extendedWaitUntil:
     visible: ArchiScanner
     timeout: 180000
-- tapOn: Documenti, Ricevute, articoli, fotocopie
+- tapOn: "Documenti, Ricevute, articoli, fotocopie.*"
 - tapOn: "Ricevuta biblioteca, .*"
 - tapOn: Apri la pagina 1
 - tapOn: Testo

@@ -10,18 +10,18 @@ name: Cartella di una scheda nata qui, titolo e nota senza scheda
 - assertVisible: Busta 3
 - tapOn: "Cartella: Notarile\\. Cambia"
 - assertVisible: Cartella di «Busta 3»
-- assertVisible: Le cartelle nuove si creano sul computer.
+- assertVisible: Le cartelle nuove arrivano sul computer con la prima scheda che contengono.
 - tapOn: Notarile, Atti
 - assertVisible: "Cartella: .*Atti\\. Cambia"
 - back
 - tapOn: "Cartella Atti.*"
 - assertVisible: Busta 3, Creata qui
-- tapOn: "Da smistare, 1 pagina.*"
+- tapOn: "Da smistare, .*1 pagina.*"
 - assertVisible: Da smistare
 - tapOn: Carte sciolte
 - eraseText: 20
 - inputText: Busta rossa
 - hideKeyboard
 - back
-- tapOn: "Da smistare, 1 pagina.*"
+- tapOn: "Da smistare, .*1 pagina.*"
 - assertVisible: Busta rossa

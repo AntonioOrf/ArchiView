@@ -9,7 +9,6 @@ name: Nuova scheda con lo scanner annullato - nessuna scheda fantasma (M10.7)
 - tapOn: Nuova scheda, senza cartella
 - tapOn: Es. Reg. 41
 - inputText: Reg. 77
-- hideKeyboard
 - tapOn: Crea e scansiona
 - runFlow: ../comuni/annulla-scanner.yaml
 - runFlow:
