@@ -52,7 +52,13 @@ function prefissoScheda(schedaId: unknown): string {
   return pulito;
 }
 
-type VoceAllegato = { nome: string; tipo: 'immagine' | 'pdf'; originalName: string; hash: string; trascrizione?: string };
+type VoceAllegato = { nome: string; tipo: 'immagine' | 'pdf'; originalName: string; hash: string; trascrizione?: string; nota?: string };
+
+function voceImmagine(nome: string, pg: { file: string; sha256: string; etichetta?: string; nota?: string }): VoceAllegato {
+  const v: VoceAllegato = { nome, tipo: 'immagine', originalName: pg.etichetta || pg.file, hash: pg.sha256 };
+  if (pg.nota) v.nota = pg.nota;
+  return v;
+}
 
 function conTesto(v: VoceAllegato, html: string): VoceAllegato {
   return html ? { ...v, trascrizione: html } : v;
@@ -82,7 +88,7 @@ async function copiaInAllegati(c: CartelleScanner, id: unknown, schedaId: unknow
     for (const pg of lotto.pagine) {
       const nome = prefisso + pg.file;
       const dest = path.join(cartellaAllegati, nome);
-      const voce = conTesto({ nome, tipo: 'immagine', originalName: pg.etichetta || pg.file, hash: pg.sha256 }, testoPianoInHtml(pg.testo));
+      const voce = conTesto(voceImmagine(nome, pg), testoPianoInHtml(pg.testo));
       if (await hashEsistente(dest) === pg.sha256) {
         voci.push(voce);
         continue;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type MutableRefObject, type RefObject } from 'react';
 import { ActivityIndicator, Alert, BackHandler, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Camera, CommonResolutions, useCameraDevice, useCameraPermission, useFrameOutput, usePhotoOutput, type CameraRef } from 'react-native-vision-camera';
 import { useResizer } from 'react-native-vision-camera-resizer';
@@ -49,7 +49,9 @@ function cerchio(x: number, y: number, r: number): string {
 
 type Rett = { x: number; y: number; w: number; h: number };
 
-function misura(r: RefObject<View | null>): Promise<Rett> {
+type RefVista = ComponentRef<typeof View>;
+
+function misura(r: RefObject<RefVista | null>): Promise<Rett> {
   return new Promise((ok, ko) => {
     const v = r.current;
     if (!v) { ko(new Error('vista assente')); return; }
@@ -165,9 +167,9 @@ function Corpo({ model, titolo, singola, foto, riquadro, aggiungi, chiedi, fine,
   useEffect(() => { ultimoScatto.current = performance.now(); }, []);
   const device = useCameraDevice('back');
   const cameraRef = useRef<CameraRef>(null);
-  const radiceRef = useRef<View>(null);
-  const mirinoRef = useRef<View>(null);
-  const riquadroRef = useRef<View>(null);
+  const radiceRef = useRef<RefVista>(null);
+  const mirinoRef = useRef<RefVista>(null);
+  const riquadroRef = useRef<RefVista>(null);
   const resizer = useResizer({ width: LATO, height: LATO, channelOrder: 'rgb', dataType: 'uint8', scaleMode: 'stretch', pixelLayout: 'interleaved' });
   const photoOutput = usePhotoOutput({ targetResolution: CommonResolutions.HIGHEST_4_3, qualityPrioritization: 'quality' });
   const ridotto = useReducedMotion();

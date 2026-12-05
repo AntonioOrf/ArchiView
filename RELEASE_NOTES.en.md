@@ -1,7 +1,12 @@
-## ArchiView 4.0.3 — Safer scans from the phone
+## ArchiView 4.0.5 — Scan notes
 
 ### Fixes
 
-- **Batches stuck on Drive**: a phone upload interrupted by the network could leave a duplicated batch on Drive that the computer refused every time. The batch now arrives and the duplicate copies are moved to the trash.
-- **Notes from the phone**: the note of a batch that arrives while the record is open in the form, or in the detached window, is no longer lost when the record is saved.
-- **Interrupted assignment**: if saving fails while a batch is being assigned to a record, the record goes back to how it was and the assignment can be repeated, without the "file exists" error and without duplicate pages.
+- **Sheet notes from the phone**: a note written on a page in ArchiScanner now reaches that sheet. It shows in a box over the image in the transcription view, can be edited or hidden, and appears as a caption in the documents gallery.
+- **Record note visible**: the note sent from the phone now shows in the form even for types without a Notes field, such as Notarial imbreviature, including records imported earlier.
+
+## ArchiView 4.0.4 — Archives created on the phone
+
+### New
+
+- **Archives created with ArchiScanner**: a new archive created on the phone shows up on Drive right away and opens on the computer from "Join a Shared Archive" → "Browse Google Drive…". If the folder is yours, the archive becomes a Personal backup instead of a Shared archive.
