@@ -126,7 +126,7 @@ function _scDisegnaDrive() {
             btn.textContent = _scT('scan_open_vault', 'Apri archivio');
             btn.onclick = () => _scApriArchivio(a.percorso);
             riga.appendChild(btn);
-        } else if (a.nuovo) {
+        } else if (a.nuovo || a.suPc) {
             btn.textContent = _scT('scan_create_vault', 'Crea archivio…');
             btn.onclick = () => _scCreaArchivio(a.nome);
             riga.appendChild(btn);
