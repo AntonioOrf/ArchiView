@@ -7,8 +7,6 @@ starts with «ArchiScanner»). It is free, like ArchiView.
 ::: info What you need
 - A phone with **Android 7.0 or later** and a 64-bit (ARM) processor: almost every phone from
   recent years has one.
-- **Google Play Services**, which provides the page scanner. Phones without Google services (some
-  recent Huawei models, for example) cannot scan.
 - Free space for the app and for the photos waiting to be sent: a day in the archive can take up a
   few hundred megabytes before sending.
 :::
@@ -46,8 +44,8 @@ Documents. To update, always install over the old version.
 
 ## Uninstalling
 
-Before uninstalling, check that no batch in **Invii** (Uploads) is still «Sul telefono» (On the
-phone): those pages have not reached the computer. Documents are lost unless you turned on the
+Before uninstalling, check that no page in **Invio** (Sending) is still under **Sul telefono** (On
+the phone): those pages have not reached the computer. Documents are lost unless you turned on the
 [copy to Drive](/en/archiscanner/documents#copy-to-drive). Then uninstall the app like any other,
 by pressing and holding its icon. The app's access to your Drive is revoked at
 [myaccount.google.com/permissions](https://myaccount.google.com/permissions).

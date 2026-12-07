@@ -19,7 +19,9 @@ check never opens a login window.
 ## The panel
 
 Open the panel with the phone icon at the bottom of the sidebar. It checks Drive by itself when
-it opens. It sits at the side, so the list of records stays usable while it is open.
+it opens. It sits at the side, so the list of records stays usable while it is open. The **From
+the phone** button also shows how many pages are waiting to be sorted («From the phone · 3 to
+sort»).
 
 ![The «From the phone» panel: pages just imported, a batch to sort and new archives created on the phone](/img/en/dal-telefono.png){.light-only}
 ![The «From the phone» panel: pages just imported, a batch to sort and new archives created on the phone](/img/en/dal-telefono-scuro.png){.dark-only}
@@ -38,14 +40,21 @@ batch:
 
 **For other archives** shows pages meant for archives other than the open one. They stay on
 Drive until you open that archive (**Open archive**) or, if it is new, until you create it
-(**Create archive…**).
+(**Create archive…**). Pages that arrived over [Wi-Fi](#direct-wi-fi-without-drive) stay on the
+computer instead, and go into the right archive with one click.
+
+If ArchiScanner has read the text of a page, that text becomes the **transcription** of the leaf.
+A transcription you have already written by hand is left untouched.
 
 Notes written on the phone for single pages are added to the record's **Notes** field, one line
 per page with the leaf label (`1v: trimmed`), also when the pages are merged into a PDF. The
-batch note is added to an existing record too.
+batch note is added to an existing record too, even when that record is open in the form or in a
+detached window: saving the record keeps the note.
 
 ArchiView removes pages from Drive only after downloading and checking them. Scans the phone is
-still uploading are left alone and arrive with the next receive.
+still uploading are left alone and arrive with the next receive. If an upload cut off by the
+network left a duplicate copy of the same batch on Drive, the batch arrives only once and the
+copies go to the Drive trash.
 
 ## Options
 
@@ -61,14 +70,20 @@ If you don't want to use a Google account, or there is no network in the archive
 send pages straight to the computer, as long as both are on the same Wi-Fi network.
 
 1. On the computer, in the «From the phone» panel, press **Receive over Wi-Fi, without
-   Drive…**: a QR code appears.
-2. On the phone, in **Impostazioni → Wi-Fi diretto** (Settings → Direct Wi-Fi), press **Abbina
-   col computer** (Pair with the computer) and frame the code.
-3. Press **Invia via Wi-Fi** (Send over Wi-Fi): the waiting pages move to the computer.
+   Drive…**: a QR code appears, with the steps to follow.
+2. On the phone, in ArchiScanner, tap **Invio** (Sending) and choose **Wi-Fi al PC** (Wi-Fi to
+   PC): the camera opens. Frame the code.
+3. Tap **Invia N pagine** (Send N pages): the waiting pages move to the computer.
 
-The computer only listens while the panel is open. The first time, Windows asks for firewall
-permission, which you need to grant. If the computer has a different archive open from the one
-chosen on the phone, the app warns that those pages would be refused.
+Phone and computer must be on the same Wi-Fi network, not on mobile data. Wi-Fi stays on even
+with the panel closed, and only turns off with **Stop Wi-Fi**. The code changes every time you
+turn it back on: if the phone is already paired and stops working, tap **Inquadra di nuovo il
+QR** (Scan the QR code again) on the phone. The first time, Windows asks for firewall permission,
+which you need to grant.
+
+If the computer has a different archive open from the one chosen on the phone, the app tells you.
+The pages are not lost: they stay on the computer under **For other archives**, and **Open
+archive** or **Create archive…** puts them in place.
 
 ## If something doesn't add up
 
@@ -80,8 +95,8 @@ Hub do not appear in any case.
 **A record created on the computer is missing on the phone.** The phone's list updates when the
 computer receives from Drive. Open the panel, then reopen the archive on the phone.
 
-**Pages are not leaving.** Pages leave only with the send button or with **Invia ora** (Send
-now). Also check that you are signed in to Google.
+**Pages are not leaving.** Pages leave only when you tap **Invia N pagine** (Send N pages) in the
+**Invio** (Sending) screen. For sending with Drive, also check that you are signed in to Google.
 
 **An archive created on the computer is missing from the list.** Open the archive list: it
 refreshes on its own, and the button next to its title reloads it.

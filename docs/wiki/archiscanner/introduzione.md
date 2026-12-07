@@ -23,13 +23,15 @@ Sul telefono si ragiona come sul computer: **archivio**, poi **scheda**, poi **p
 
 1. Scegli l'archivio e, dentro, la scheda (o creane una nuova).
 2. Scansioni le carte, una dopo l'altra, e le numeri.
-3. Premi Invio: le pagine partono verso Google Drive, e il riquadro **Invii** ne segue il percorso.
+3. Apri **Invio** e scegli **Con Drive** o **Wi-Fi al PC**: la schermata segue il percorso delle
+   pagine.
 4. Quando apri quell'archivio sul computer, ArchiView le scarica, controlla che siano arrivate
    intere e le aggiunge alla scheda.
 
 Le foto viaggiano come JPEG a piena risoluzione, una per pagina. Il riconoscimento del testo
-(OCR) non si fa sul telefono per le pagine d'archivio: si lancia dal computer, con le lingue che
-hai installato lì (vedi [OCR degli allegati](/guida/ocr)).
+(OCR) di un allegato si lancia dal computer, con le lingue che hai installato lì (vedi
+[OCR degli allegati](/guida/ocr)). Se ArchiScanner ha già letto il testo di una pagina, sul
+computer diventa la trascrizione di quella carta.
 
 ## Primo avvio
 

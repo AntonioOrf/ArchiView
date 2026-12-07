@@ -20,6 +20,8 @@ sincronizzazione: il controllo non apre mai una finestra di login.
 
 Il pannello si apre dall'icona del telefono in fondo alla barra laterale, e all'apertura
 controlla Drive da solo. Sta di lato: l'elenco delle schede resta utilizzabile mentre è aperto.
+Il pulsante **Dal telefono** mostra anche quante pagine aspettano di essere smistate
+(«Dal telefono · 3 da smistare»).
 
 ![Il pannello «Dal telefono»: le pagine appena importate, un gruppo da smistare e gli archivi nuovi creati sul telefono](/img/dal-telefono.png){.light-only}
 ![Il pannello «Dal telefono»: le pagine appena importate, un gruppo da smistare e gli archivi nuovi creati sul telefono](/img/dal-telefono-scuro.png){.dark-only}
@@ -38,14 +40,21 @@ gruppo:
 
 **Per altri archivi** mostra le pagine destinate ad archivi diversi da quello aperto. Restano su
 Drive finché non apri quell'archivio (**Apri archivio**), oppure, se è nuovo, finché non lo crei
-(**Crea archivio…**).
+(**Crea archivio…**). Le pagine arrivate via [Wi-Fi](#wi-fi-diretto-senza-drive) restano invece
+sul computer, e vanno nell'archivio giusto con un clic.
+
+Se ArchiScanner ha letto il testo di una pagina, quel testo diventa la **trascrizione** della
+carta. Una trascrizione che hai già scritto a mano non viene toccata.
 
 Le note scritte sul telefono per le singole pagine si aggiungono al campo **Note** della scheda,
 una riga per pagina con l'etichetta della carta (`1v: rifilata`), anche quando le pagine si
-uniscono in un PDF. La nota del lotto si aggiunge anche a una scheda che esiste già.
+uniscono in un PDF. La nota del lotto si aggiunge anche a una scheda che esiste già, anche se in
+quel momento è aperta nel modulo o in una finestra staccata: salvando la scheda la nota resta.
 
 ArchiView rimuove le pagine da Drive solo dopo averle scaricate e controllate. Le scansioni
-ancora in caricamento dal telefono non si toccano: arrivano alla ricezione successiva.
+ancora in caricamento dal telefono non si toccano: arrivano alla ricezione successiva. Se un
+invio interrotto dalla rete ha lasciato su Drive una copia doppia dello stesso lotto, il lotto
+arriva una volta sola e le copie finiscono nel cestino di Drive.
 
 ## Le opzioni
 
@@ -61,14 +70,19 @@ Se non vuoi usare un account Google, o in archivio non c'è rete, il telefono pu
 pagine direttamente al computer, purché siano sulla stessa rete Wi-Fi.
 
 1. Sul computer, nel pannello «Dal telefono», premi **Ricevi via Wi-Fi, senza Drive…**: compare
-   un codice QR.
-2. Sul telefono, in **Impostazioni → Wi-Fi diretto**, premi **Abbina col computer** e inquadra
-   il codice.
-3. Premi **Invia via Wi-Fi**: le pagine in attesa passano al computer.
+   un codice QR con i passi da seguire.
+2. Sul telefono, in ArchiScanner, tocca **Invio** e scegli **Wi-Fi al PC**: si apre la
+   fotocamera. Inquadra il codice.
+3. Tocca **Invia N pagine**: le pagine in attesa passano al computer.
 
-Il computer resta in ascolto solo finché il pannello è aperto. La prima volta Windows chiede il
-permesso del firewall, che va concesso. Se sul computer è aperto un archivio diverso da quello
-scelto sul telefono, l'app avvisa che quelle pagine verrebbero rifiutate.
+Telefono e computer devono essere sulla stessa rete Wi-Fi, non sui dati mobili. Il Wi-Fi resta
+attivo anche a pannello chiuso, e si spegne solo con **Ferma il Wi-Fi**. Il codice cambia ogni
+volta che lo riattivi: se è già abbinato e non funziona più, sul telefono tocca **Inquadra di
+nuovo il QR**. La prima volta Windows chiede il permesso del firewall, che va concesso.
+
+Se sul computer è aperto un archivio diverso da quello scelto sul telefono, l'app te lo dice. Le
+pagine non vanno perse: restano sul computer in **Per altri archivi**, e **Apri archivio** o
+**Crea archivio…** le mette al loro posto.
 
 ## Se qualcosa non torna
 
@@ -80,8 +94,8 @@ non compaiono comunque.
 **Una scheda creata sul computer non si vede sul telefono.** L'elenco del telefono si aggiorna
 quando il computer riceve da Drive. Apri il pannello, poi sul telefono riapri l'archivio.
 
-**Le pagine non partono.** Le pagine partono solo col pulsante d'invio o con **Invia ora**.
-Controlla anche di aver fatto l'accesso a Google.
+**Le pagine non partono.** Le pagine partono solo quando tocchi **Invia N pagine** nella
+schermata **Invio**. Per l'invio con Drive controlla anche di aver fatto l'accesso a Google.
 
 **Un archivio creato sul computer non compare nella tendina.** Apri la tendina degli archivi:
 l'elenco si aggiorna da solo, e il pulsante accanto al titolo lo ricarica.

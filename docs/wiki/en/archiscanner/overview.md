@@ -27,13 +27,15 @@ The phone follows the same structure as the computer: **archive**, then **record
 
 1. Pick the archive and, inside it, the record (or create a new one).
 2. Scan the leaves one after another and number them.
-3. Press send: the pages go up to Google Drive, and the **Invii** (Uploads) box follows them.
+3. Open **Invio** (Sending) and choose **With Drive** or **Wi-Fi to PC**: the screen follows the
+   pages' journey.
 4. When you open that archive on the computer, ArchiView downloads them, checks that they
    arrived whole, and adds them to the record.
 
-Photos travel as full-resolution JPEGs, one per page. Text recognition (OCR) for archive pages
-does not happen on the phone: you run it on the computer, with the languages you installed there
-(see [OCR of attachments](/en/guide/ocr)).
+Photos travel as full-resolution JPEGs, one per page. Text recognition (OCR) of an attachment
+is run on the computer, with the languages you installed there (see
+[OCR of attachments](/en/guide/ocr)). If ArchiScanner has already read the text of a page, on the
+computer it becomes the transcription of that leaf.
 
 ## First run
 
