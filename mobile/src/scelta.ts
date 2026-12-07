@@ -58,7 +58,7 @@ export function portatoreNota(nonInviati: { id: string; nota?: string }[], inVia
 }
 
 export function unisciArchivi(suDrive: string[], creati: string[]): { tutti: string[]; creati: string[] } {
-  const restano = [...new Set(creati.filter(n => !suDrive.includes(n)))];
+  const restano = [...new Set(creati)];
   return { tutti: [...new Set([...suDrive, ...restano])].sort((a, b) => a.localeCompare(b)), creati: restano };
 }
 

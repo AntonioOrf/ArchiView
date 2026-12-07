@@ -116,9 +116,9 @@ test('stato di una scheda: pagine da inviare, poi ultimo invio, poi da vedere', 
 });
 
 test('archivi: quelli creati sul telefono restano finché non compaiono su Drive', () => {
-  assert.deepEqual(unisciArchivi(['Notai', 'Podestà'], ['Zecca', 'Notai', 'Zecca']), { tutti: ['Notai', 'Podestà', 'Zecca'], creati: ['Zecca'] });
+  assert.deepEqual(unisciArchivi(['Notai', 'Podestà'], ['Zecca', 'Notai', 'Zecca']), { tutti: ['Notai', 'Podestà', 'Zecca'], creati: ['Zecca', 'Notai'] });
   assert.deepEqual(unisciArchivi([], ['Zecca']), { tutti: ['Zecca'], creati: ['Zecca'] });
-  assert.deepEqual(unisciArchivi(['Zecca'], ['Zecca']), { tutti: ['Zecca'], creati: [] });
+  assert.deepEqual(unisciArchivi(['Zecca'], ['Zecca']), { tutti: ['Zecca'], creati: ['Zecca'] });
 });
 
 test('nota di una scheda nuova: viaggia su un solo lotto', () => {

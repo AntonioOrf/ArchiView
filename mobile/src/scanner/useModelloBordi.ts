@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Asset } from 'expo-asset';
 import { loadTensorflowModel, type TensorflowModel } from 'react-native-fast-tflite';
 import { t } from '../lingua';
 
@@ -11,7 +12,8 @@ export function caricaModelloBordi(gpu: boolean, copia: Copia): Promise<Tensorfl
   let p = caricati.get(chiave);
   if (!p) {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    p = loadTensorflowModel(require('../../assets/modelli/bordi.tflite'), gpu ? ['android-gpu'] : []);
+    p = Asset.fromModule(require('../../assets/modelli/bordi.tflite')).downloadAsync()
+      .then(a => loadTensorflowModel({ url: a.localUri ?? a.uri }, gpu ? ['android-gpu'] : []));
     p.catch(() => caricati.delete(chiave));
     caricati.set(chiave, p);
   }
