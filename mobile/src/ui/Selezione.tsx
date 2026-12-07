@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { BackHandler, View } from 'react-native';
-import { Check, CheckCheck, Trash2 } from 'lucide-react-native';
+import { Check, CheckCheck, RotateCcw, Trash2 } from 'lucide-react-native';
 import { t } from '../lingua';
 import { raggio, useColori } from '../theme';
 import { Intestazione } from './Intestazione';
@@ -28,12 +28,13 @@ export function useSelezione() {
   };
 }
 
-type Props = { n: number; totale: number; onTutte: () => void; onElimina: () => void; onEsci: () => void };
+type Props = { n: number; totale: number; onTutte: () => void; onElimina: () => void; onEsci: () => void; onRimanda?: () => void };
 
-export function TestataSelezione({ n, totale, onTutte, onElimina, onEsci }: Props) {
+export function TestataSelezione({ n, totale, onTutte, onElimina, onEsci, onRimanda }: Props) {
   return (
     <Intestazione titolo={n === 1 ? t('1 selezionata') : t('{n} selezionate', { n })} onIndietro={onEsci} chiudi
       azioni={<>
+        {onRimanda && <Pulsante variante="ghost" icona={RotateCcw} etichetta={t('Rimanda al PC')} onPress={onRimanda} />}
         <Pulsante variante="ghost" icona={CheckCheck} etichetta={t('Seleziona tutte')} disabilitato={n === totale} onPress={onTutte} />
         <Pulsante variante="pericoloGhost" icona={Trash2} etichetta={t('Elimina le pagine selezionate')} onPress={onElimina} />
       </>} />

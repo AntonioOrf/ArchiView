@@ -60,6 +60,25 @@ export function inviatiScaduti(lotti: { id: string; stato: string; inviatoIl?: s
   return inviati.filter(l => !(Date.parse(l.inviatoIl || '') > limite)).map(l => l.id);
 }
 
+type PerConfronto = {
+  pagine: { file: string; sha256: string; etichetta?: string; nota?: string; doppia?: { lato: string } }[];
+  filtri?: Record<string, string>;
+  modificate?: string[];
+};
+
+export function pagineCambiate(prima: PerConfronto, dopo: PerConfronto): string[] {
+  const vecchie = new Map(prima.pagine.map(p => [p.file, p]));
+  return dopo.pagine.filter(p => {
+    const v = vecchie.get(p.file);
+    return !v || v.sha256 !== p.sha256 || v.etichetta !== p.etichetta || v.nota !== p.nota || v.doppia?.lato !== p.doppia?.lato || prima.filtri?.[p.file] !== dopo.filtri?.[p.file];
+  }).map(p => p.file);
+}
+
+export function modificateDopo(prima: PerConfronto, dopo: PerConfronto): string[] {
+  const presenti = new Set(dopo.pagine.map(p => p.file));
+  return [...new Set([...(prima.modificate ?? []), ...pagineCambiate(prima, dopo)])].filter(f => presenti.has(f));
+}
+
 export const quantiGiorni = (n: number) => (n === 1 ? t('1 giorno') : t('{n} giorni', { n }));
 
 export function giorniRimasti(inviatoIl: string | undefined, giorni: number, ora: Date): number {

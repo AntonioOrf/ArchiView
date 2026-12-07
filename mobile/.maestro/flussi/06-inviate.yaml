@@ -8,12 +8,11 @@ name: Pagine inviate tenute sul telefono
 - tapOn: Perg. 7, Privilegio
 - assertVisible: Sul PC · 1 pagina
 - assertVisible: Nessuna pagina sul telefono.
-- assertVisible: recto · inviata
 - tapOn: Apri recto, inviata
-- assertVisible: Inviata · sola lettura
-- assertVisible: Il computer ha già questa pagina.
-- assertNotVisible: Ruota
-- tapOn: Rimuovi dal telefono
+- assertVisible: "Sul PC.*"
+- assertVisible: Ruota
+- assertVisible: Rimanda al PC
+- tapOn: Elimina
 - assertVisible: Rimuovere dal telefono?
 - tapOn: "(?i)annulla"
 - tapOn: Indietro

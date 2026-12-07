@@ -67,6 +67,7 @@ import { daControllare, fatteGiro, inizioGiro, passoGiro } from './src/invii';
 import { annullato, cartellaSalvata, condividi, salva, scegliCartella, type DaEsportare } from './src/esporta';
 import { Condividi } from './src/schermate/Condividi';
 import { paginePerSeparare, titoloSeguito } from './src/separa';
+import { modificateDopo } from './src/pagine';
 
 const DISPOSITIVO = Platform.OS === 'android' ? `${Platform.constants.Manufacturer} ${Platform.constants.Model}` : Platform.OS;
 
@@ -137,10 +138,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
   const [elencoChiesto, setElencoChiesto] = useState<string>();
   const ricaricaArchivi = async () => {
     try {
-      const { tutti, suDrive } = await aggiornaArchivi();
-      setArchivi(tutti);
-      const a = leggiImpostazioni();
-      if (a.archivio?.nuovo && suDrive.includes(a.archivio.nome)) cambiaImpostazioni({ ...a, archivio: { nome: a.archivio.nome, nuovo: false } });
+      setArchivi((await aggiornaArchivi()).tutti);
       return true;
     } catch (e) {
       console.warn('[app] archivi non aggiornati', e);
@@ -648,8 +646,14 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     if (invio?.id === b.id) { avviso(t('Invio in corso'), t('Queste pagine stanno partendo: aspetta la fine dell\'invio.')); return; }
     return esegui(t('Modifica'), async () => {
       const nb = await fn();
-      if (nb.pagine.length) aggiorna(nb); else scarta(nb);
+      if (nb.pagine.length) aggiorna(conModificate(b, nb)); else scarta(nb);
     });
+  };
+  const conModificate = (prima: Bozza, dopo: Bozza) => {
+    if (prima.stato !== 'inviato') return dopo;
+    const { modificate: _m, ...senza } = dopo;
+    const modificate = modificateDopo(prima, dopo);
+    return salvaBozza(modificate.length ? { ...senza, modificate } : senza);
   };
 
   const elimina = (b: Bozza, p: Pagina, ultima: boolean) => avviso(
@@ -718,6 +722,12 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     if (utente && !driveOk && impostazioni.account) return chiediAccount(impostazioni.account, utente.email, pagineInCoda);
     inviaSeConfermato(pagineInCoda);
   };
+  const [rimandate, setRimandate] = useState(0);
+  useEffect(() => {
+    if (!rimandate) return;
+    setRimandate(0);
+    inviaOra();
+  }, [rimandate]);
   const scegliVia = (v: 'drive' | 'wifi') => {
     cambiaImpostazioni({ ...impostazioni, via: v });
     if (v === 'wifi' && !abbinamento) setAbbinando(true);
@@ -963,8 +973,33 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     ];
     const pagineVisore: PaginaVisore[] = sorgenti.map(({ b, pg, stato }) => ({
       chiave: b.id + pg.file + pg.sha256, uri: uriAnteprima(b, pg), etichetta: pg.etichetta, nota: pg.nota, doppia: !!pg.doppia, stato, inviatoIl: b.inviatoIl, filtro: b.filtri?.[pg.file],
-      sfocata: !!b.sfocate?.includes(pg.file)
+      sfocata: !!b.sfocate?.includes(pg.file), modificata: !!b.modificate?.includes(pg.file)
     }));
+    const rimanda = (voci: { b: Bozza; pg: Pagina }[]) => {
+      const scelte = voci.filter(x => x.b.stato === 'inviato');
+      if (!scelte.length) return;
+      if (scelte.some(x => inViaggioIds.has(x.b.id))) return avviso(t('In viaggio'), t('Queste pagine stanno ancora arrivando sul PC.'));
+      if (scelte.some(x => x.b.id === invio?.id)) return avviso(t('Invio in corso'), t('Queste pagine stanno partendo: aspetta la fine dell\'invio.'));
+      esegui(t('Rimando'), async () => {
+        const perLotto = new Map<string, { b: Bozza; pg: Pagina }[]>();
+        for (const x of scelte) perLotto.set(x.b.id, [...(perLotto.get(x.b.id) ?? []), x]);
+        for (const gruppo of perLotto.values()) {
+          const b = gruppo[0].b;
+          const dest = nuovoLotto(b.destinazione, { archivio: b.archivio, archivioNuovo: b.archivioNuovo, titolo: b.titolo });
+          try {
+            const { dest: d, resti } = await spostaPagine(gruppo, dest);
+            aggiorna(d);
+            for (const r of resti) { if (r.pagine.length) aggiorna(conModificate(b, r)); else scarta(r); }
+          } catch (e) {
+            eliminaLotto(dest);
+            throw e;
+          }
+        }
+        setVisore(null);
+        notizia(scelte.length === 1 ? t('1 pagina in coda per il PC') : t('{n} pagine in coda per il PC', { n: scelte.length }));
+        setRimandate(n => n + 1);
+      });
+    };
     const eliminaPagine = (indici: number[]) => {
       const scelte = indici.map(i => sorgenti[i]).filter(Boolean);
       if (!scelte.length) return;
@@ -1010,7 +1045,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
       const pagine: DaEsportare['pagine'] = [];
       for (const x of sorgenti) {
         let b = correnti.get(x.b.id) ?? x.b;
-        if (ricercabile && !x.stato) {
+        if (ricercabile && x.stato !== 'invio') {
           b = await riconosciPagina(b, x.pg.file);
           correnti.set(b.id, b);
           aggiorna(b);
@@ -1089,7 +1124,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
             occupato={!!occupato}
             onChiudi={() => { setTesto(null); setVisore(null); }}
             filtri={{
-              onScegli: (i, f) => { const x = sorgenti[i]; if (!x.stato) modifica(x.b, () => impostaFiltroPagina(x.b, x.pg.file, f)); },
+              onScegli: (i, f) => { const x = sorgenti[i]; if (x.stato !== 'invio') modifica(x.b, () => impostaFiltroPagina(x.b, x.pg.file, f)); },
               onTutte: f => esegui(t('Filtro'), async () => {
                 const correnti = new Map<string, Bozza>();
                 for (const x of sulTelefono) {
@@ -1103,7 +1138,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
             onCopia={s => esegui(t('Copia'), async () => { await copia(s); })}
             onRiconosci={i => {
               const x = sorgenti[i];
-              if (x.stato) return;
+              if (x.stato === 'invio') return;
               modifica(x.b, async () => {
                 const nb = await riconosciPagina(x.b, x.pg.file);
                 if (!paroleOcrPagina(nb, x.pg)?.length) notizia(t('Nessun testo riconosciuto in questa pagina.'));
@@ -1112,14 +1147,15 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
             }}
             onTesto={i => {
               const x = sorgenti[i];
-              if (x.stato) return;
+              if (x.stato === 'invio') return;
               setTesto(i);
               esegui(t('Riconoscimento del testo'), async () => {
                 try { aggiorna(await riconosciPagina(x.b, x.pg.file)); } catch (e) { setTesto(null); throw e; }
               });
             }}
-            onEtichetta={(i, t) => aggiorna(etichettaPagina(sorgenti[i].b, sorgenti[i].pg.file, t))}
-            onNota={(i, t) => aggiorna(notaPagina(sorgenti[i].b, sorgenti[i].pg.file, t))}
+            onEtichetta={(i, t) => aggiorna(conModificate(sorgenti[i].b, etichettaPagina(sorgenti[i].b, sorgenti[i].pg.file, t)))}
+            onNota={(i, t) => aggiorna(conModificate(sorgenti[i].b, notaPagina(sorgenti[i].b, sorgenti[i].pg.file, t)))}
+            onRimanda={i => rimanda([sorgenti[i]])}
             onRuota={su((b, p) => modifica(b, () => ruotaPagina(b, p.file)))}
             onRitaglia={su((b, p) => setDaRitagliare({ lotto: b.id, file: p.file }))}
             onRifai={su(rifai)}
@@ -1128,7 +1164,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
             separabile={i => !!paginePerSeparare(sorgenti, i)}
             onElimina={su((b, p) => elimina(b, p, sorgenti.length === 1))}
           />
-          {testo !== null && sorgenti[testo] && !sorgenti[testo].stato && (() => {
+          {testo !== null && sorgenti[testo] && sorgenti[testo].stato !== 'invio' && (() => {
             const { b, pg } = sorgenti[testo];
             return (
               <TestoPagina
@@ -1159,6 +1195,8 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
           dopoInvio={impostazioni.dopoInvio}
           onApri={setVisore}
           onTogliInviate={() => togliInviati(inviati)}
+          onRimandaInviate={() => rimanda(inviati.filter(b => !inViaggioIds.has(b.id)).flatMap(b => b.pagine.map(pg => ({ b, pg }))))}
+          onRimandaPagine={indici => rimanda(indici.map(i => sorgenti[i]).filter(Boolean))}
           inInvio={invio?.id}
           percorso={percorso}
           primoInvio={primoInvio}

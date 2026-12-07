@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LATO_MINIMO, eIntera, giorniRimasti, inviatiScaduti, misureJpeg, quantiGiorni, ritaglioValido, spostaPunto } from '../src/pagine.ts';
+import { LATO_MINIMO, eIntera, giorniRimasti, inviatiScaduti, misureJpeg, modificateDopo, pagineCambiate, quantiGiorni, ritaglioValido, spostaPunto } from '../src/pagine.ts';
 import { INTERI } from '../src/scanner/bordi.ts';
 
 function jpeg(w, h, o, le = true) {
@@ -70,6 +70,20 @@ test('giorniRimasti', () => {
   assert.equal(giorniRimasti('2026-10-10T12:00:00+02:00', 7, ora), 6);
   assert.equal(giorniRimasti('2026-10-01T12:00:00+02:00', 7, ora), 0);
   assert.equal(giorniRimasti(undefined, 7, ora), 0);
+});
+
+test('pagineCambiate e modificateDopo', () => {
+  const pg = (file, sha256, extra = {}) => ({ file, sha256, ...extra });
+  const prima = { pagine: [pg('p0001.jpg', 'a'), pg('p0002.jpg', 'b', { etichetta: '1r' })], filtri: {} };
+  assert.deepEqual(pagineCambiate(prima, prima), []);
+  assert.deepEqual(pagineCambiate(prima, { ...prima, pagine: [pg('p0001.jpg', 'x'), prima.pagine[1]] }), ['p0001.jpg']);
+  assert.deepEqual(pagineCambiate(prima, { ...prima, pagine: [prima.pagine[0], pg('p0002.jpg', 'b', { etichetta: '1v' })] }), ['p0002.jpg']);
+  assert.deepEqual(pagineCambiate(prima, { ...prima, pagine: [prima.pagine[0], pg('p0002.jpg', 'b', { etichetta: '1r', nota: 'n' })] }), ['p0002.jpg']);
+  assert.deepEqual(pagineCambiate(prima, { ...prima, pagine: [pg('p0001.jpg', 'a', { doppia: { lato: 'sx' } }), prima.pagine[1]] }), ['p0001.jpg']);
+  assert.deepEqual(pagineCambiate(prima, { ...prima, filtri: { 'p0002.jpg': 'bn' } }), ['p0002.jpg']);
+  assert.deepEqual(pagineCambiate(prima, { ...prima, pagine: [...prima.pagine, pg('p0003.jpg', 'c')] }), ['p0003.jpg']);
+  const dopo = { pagine: [pg('p0002.jpg', 'b', { etichetta: '1r' }), pg('p0003.jpg', 'c')], filtri: {} };
+  assert.deepEqual(modificateDopo({ ...prima, modificate: ['p0001.jpg', 'p0002.jpg'] }, dopo), ['p0002.jpg', 'p0003.jpg']);
 });
 
 test('quantiGiorni', () => {

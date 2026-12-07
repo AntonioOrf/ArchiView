@@ -32,6 +32,7 @@ export type Bozza = {
   destinazione: Destinazione;
   pagine: Pagina[];
   sfocate?: string[];
+  modificate?: string[];
   angoli?: Record<string, Angoli>;
   filtri?: Record<string, Filtro>;
   ocr?: Record<string, OcrLotto>;

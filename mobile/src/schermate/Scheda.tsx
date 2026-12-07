@@ -81,6 +81,8 @@ type Props = {
   onIndietro: () => void;
   onApri: (indice: number) => void;
   onTogliInviate: () => void;
+  onRimandaInviate: () => void;
+  onRimandaPagine: (indici: number[]) => void;
   onCambiaCartella?: () => void;
   rinominabile?: boolean;
   notaScheda?: { testo: string; partita: boolean };
@@ -197,11 +199,16 @@ export function Scheda(p: Props) {
     const ferma = bloccata(x);
     const sfocata = !inviata && !!b.sfocate?.includes(pg.file);
     return (
-      <View style={{ width: lato, height: lato * 4 / 3, backgroundColor: c.bgHover, borderWidth: evidenza ? 3 : sfocata ? 2 : 1, borderColor: evidenza ? c.primary : sfocata ? c.warning : c.divisore, borderRadius: 10, overflow: 'hidden', opacity: inviata || (sel.scelte && ferma) ? 0.7 : 1 }}>
+      <View style={{ width: lato, height: lato * 4 / 3, backgroundColor: c.bgHover, borderWidth: evidenza ? 3 : sfocata ? 2 : 1, borderColor: evidenza ? c.primary : sfocata ? c.warning : c.divisore, borderRadius: 10, overflow: 'hidden', opacity: sel.scelte && ferma ? 0.7 : 1 }}>
         <Miniatura uri={uriAnteprima(b, pg)} style={{ flex: 1 }} resizeMode="cover" />
         {ferma && <Testo variante="aiuto" numberOfLines={1} maxFontSizeMultiplier={1.5} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: c.primary, color: c.onPrimary, fontWeight: '600' }}>{t('In invio')}</Testo>}
         {inviata && p.suDrive.includes(b.id) && <Testo variante="aiuto" numberOfLines={1} maxFontSizeMultiplier={1.5} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: c.success, color: c.onPrimary, fontWeight: '600' }}>{t('Su Drive')}</Testo>}
         {!!pg.doppia && <Testo variante="aiuto" style={{ position: 'absolute', top: 0, right: 0, paddingHorizontal: 6, backgroundColor: c.bgPanel }}>{pg.doppia.lato === 'sx' ? t('sx') : t('dx')}</Testo>}
+        {inviata && !sel.scelte && !p.suDrive.includes(b.id) && (
+          <View pointerEvents="none" style={{ position: 'absolute', top: 6, left: 6, width: 22, height: 22, borderRadius: raggio.tondo, backgroundColor: c.success, alignItems: 'center', justifyContent: 'center' }}>
+            <Check size={14} color={c.onPrimary} strokeWidth={3} />
+          </View>
+        )}
         {!!sel.scelte && !ferma && <SegnoScelta scelta={sel.scelta(indice)} />}
       </View>
     );
@@ -210,9 +217,8 @@ export function Scheda(p: Props) {
     const sfocata = !inviata && !!b.sfocate?.includes(pg.file);
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spazio.xs }}>
-        {inviata && <Check size={14} color={c.primary} />}
-        <Testo variante="mono" numberOfLines={1} maxFontSizeMultiplier={1.5} tono={inviata || !pg.etichetta ? 'muted' : 'main'} style={{ flex: 1, fontSize: 13, ...(sfocata ? { color: c.warning } : null) }}>
-          {inviata ? `${pg.etichetta || '—'} · ${t('inviata')}` : `${pg.etichetta || '—'}${sfocata ? ` · ${t('forse sfocata')}` : ''}`}
+        <Testo variante="mono" numberOfLines={1} maxFontSizeMultiplier={1.5} tono={!inviata && !pg.etichetta ? 'muted' : 'main'} style={{ flex: 1, fontSize: 13, ...(sfocata ? { color: c.warning } : null) }}>
+          {`${pg.etichetta || '—'}${sfocata ? ` · ${t('forse sfocata')}` : ''}`}
         </Testo>
       </View>
     );
@@ -237,6 +243,7 @@ export function Scheda(p: Props) {
       {sel.scelte ? (
         <TestataSelezione n={sel.scelte.length} totale={celle.filter(selezionabile).length}
           onTutte={() => sel.tutte(celle.filter(selezionabile).map(x => x.indice))} onEsci={sel.esci}
+          onRimanda={sel.scelte.some(i => celle[i]?.inviata && !inViaggio(celle[i].b)) ? () => { p.onRimandaPagine(sel.scelte!.filter(i => celle[i]?.inviata && !inViaggio(celle[i].b))); sel.esci(); } : undefined}
           onElimina={() => { p.onEliminaPagine(sel.scelte!.filter(i => celle[i] && selezionabile(celle[i]))); sel.esci(); }} />
       ) : (
         <Intestazione titolo={titolo} mono={p.scheda.tipo !== 'smistare'} sotto={sotto} onIndietro={p.onIndietro} altre={p.onModifica && p.scheda.tipo === 'nuova' ? [
@@ -256,7 +263,10 @@ export function Scheda(p: Props) {
           {!!nViaggio && griglia(celle.slice(daInviare.length, daInviare.length + nViaggio), daInviare.length)}
           {inviate.length > nViaggio && titoloSezione(t('Sul PC'), inviate.length - nViaggio,
             p.dopoInvio.modo === 'giorni' ? t('Restano {giorni} dopo l\'invio', { giorni: quantiGiorni(p.dopoInvio.giorni) }) : undefined,
-            <Pulsante variante="ghost" titolo={t('Rimuovi tutte')} onPress={p.onTogliInviate} />)}
+            <View style={{ flexDirection: 'row', gap: spazio.xs }}>
+              <Pulsante variante="ghost" titolo={t('Rimanda tutte')} onPress={p.onRimandaInviate} />
+              <Pulsante variante="ghost" titolo={t('Rimuovi tutte')} onPress={p.onTogliInviate} />
+            </View>)}
           {inviate.length > nViaggio && griglia(celle.slice(daInviare.length + nViaggio), daInviare.length + nViaggio)}
         </ScrollView>
         <ContaSpostate n={finestra.spostando} />
