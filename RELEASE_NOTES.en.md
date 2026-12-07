@@ -1,3 +1,14 @@
+## ArchiView 4.1.1 — Pages sent again from the phone
+
+### New
+
+- **Pages sent again from ArchiScanner 0.5.1**: a page already sent can still be corrected on the phone (label, note, filter, crop) and sent to the computer again, on its own, in groups or all together.
+
+### Fixes
+
+- **Pages for an archive not on this PC**: under "For other archives", "Create archive…" now also appears for pages received over Wi-Fi for an archive that is not yet on the computer.
+- **Security**: updated the DOMPurify and minimatch libraries for two reported vulnerabilities.
+
 ## ArchiView 4.1.0 — Wi-Fi from the phone and page text
 
 ### New

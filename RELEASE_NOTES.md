@@ -1,3 +1,14 @@
+## ArchiView 4.1.1 — Pagine rimandate dal telefono
+
+### Novità
+
+- **Pagine rimandate da ArchiScanner 0.5.1**: una pagina già inviata si può ancora correggere sul telefono (etichetta, nota, filtro, ritaglio) e rimandare al computer, da sola, a gruppi o tutte insieme.
+
+### Correzioni
+
+- **Pagine per un archivio che non c'è su questo PC**: in «Per altri archivi» compare «Crea archivio…» anche per le pagine arrivate via Wi-Fi per un archivio non ancora presente sul computer.
+- **Sicurezza**: aggiornate le librerie DOMPurify e minimatch per due vulnerabilità segnalate.
+
 ## ArchiView 4.1.0 — Wi-Fi dal telefono e testo delle pagine
 
 ### Novità
