@@ -64,6 +64,32 @@ async function sincronizzaAllegati(ws, indici, caricati) {
   return syncAttachmentsBidirectional();
 }
 
+function caricaConCartella(ws, flags, dbRemoti) {
+  pulisciCache();
+  const idElectron = require.resolve('electron');
+  require.cache[idElectron] = { id: idElectron, filename: idElectron, loaded: true, exports: { shell: {} } };
+  const impostazioni = { ...flags };
+  const salvati = [];
+  const caricati = [];
+  stub('workspaceManager.js', { state: { workspacePath: ws }, initWorkspace: () => {}, getAllSettings: () => ({}),
+    saveAllSettings: (s) => { salvati.push({ ...s }); Object.assign(impostazioni, s); },
+    getActiveVaultFlags: () => ({ ...impostazioni }) });
+  const files = {
+    list: async ({ q, orderBy }) => {
+      if (!q.startsWith("name='database_manoscritti.json'")) throw new Error('query inattesa: ' + q);
+      const verso = orderBy === 'modifiedTime desc' ? -1 : 1;
+      return { data: { files: [...dbRemoti].sort((a, b) => verso * a.modifiedTime.localeCompare(b.modifiedTime)) } };
+    }
+  };
+  stub('ipc/drive/auth.js', { driveState: { drive: { files } }, loadSavedTokens: () => true,
+    authenticateDrive: async () => {}, classifyDriveFolderError: () => null });
+  stub('ipc/drive/fileOps.js', { getOrCreateFolder: async (nome) => nome === 'ArchiView' ? 'radice' : 'omonima',
+    withDriveRetry: (fn) => fn(), uploadFile: async (...a) => { caricati.push(a); return 1; } });
+  stub('ipc/loopbackServer.js', { avviaServerLoopback: async () => {} });
+  const carica = (nome) => require(path.join(OUT, 'ipc', 'drive', nome));
+  return { ...carica('vaultOps.js'), ...carica('sharing.js'), salvati, caricati };
+}
+
 (async () => {
   console.log('Running driveSyncErrori tests...');
   const origErr = console.error;
@@ -105,7 +131,39 @@ async function sincronizzaAllegati(ws, indici, caricati) {
     assert.ok(!up4.some(u => u.nome === 'index.json'));
     console.log('✅ Test 4: chunk assente su Drive → file in mancanti.');
 
-    for (const w of [ws, senzaDb, ws3, ws4]) fs.rmSync(w, { recursive: true, force: true });
+    const ws5 = nuovoWorkspace({ manoscritti: [] });
+    const vecchio = { id: 'vecchio', modifiedTime: '2026-10-01T00:00:00.000Z' };
+    const recente = { id: 'recente', modifiedTime: '2026-10-05T00:00:00.000Z' };
+    const nonCollegato = { isPersonalCloud: true, sharedVaultId: null };
+    for (const [nome, azione] of [['syncToDrive', (v) => v.syncToDrive()], ['generateInviteCode', (v) => v.generateInviteCode()]]) {
+      const v = caricaConCartella(ws5, nonCollegato, [recente]);
+      await assert.rejects(() => azione(v), /CARTELLA_OMONIMA/, nome);
+      assert.strictEqual(v.caricati.length, 0, nome);
+      assert.ok(v.salvati.every(s => !s.sharedVaultId), nome + ': sharedVaultId non va salvato');
+    }
+    console.log('✅ Test 5: cartella omonima con DB → CARTELLA_OMONIMA, nulla caricato né salvato.');
+
+    const riuso = caricaConCartella(ws5, nonCollegato, []);
+    await riuso.syncToDrive();
+    assert.strictEqual(riuso.caricati.length, 1);
+    assert.strictEqual(riuso.caricati[0][2], 'omonima');
+    assert.strictEqual(riuso.salvati.at(-1).sharedVaultId, 'omonima');
+    console.log('✅ Test 6: cartella omonima senza DB → riusata.');
+
+    const collegato = { isSharedVault: true, sharedVaultId: 'vault' };
+    for (const [dbRemoti, parent] of [[[vecchio, recente], Date.parse(vecchio.modifiedTime)], [[recente], null]]) {
+      const v = caricaConCartella(ws5, collegato, dbRemoti);
+      await assert.rejects(() => v.syncToDrive(parent), /409_CONFLICT/, 'parent ' + parent);
+      assert.strictEqual(v.caricati.length, 0);
+    }
+    console.log('✅ Test 7: 409 sul DB più recente, e senza parent con un DB già presente.');
+
+    const primo = caricaConCartella(ws5, collegato, []);
+    await primo.syncToDrive();
+    assert.strictEqual(primo.caricati.length, 1);
+    console.log('✅ Test 8: collegato, senza parent e senza DB → caricato.');
+
+    for (const w of [ws, senzaDb, ws3, ws4, ws5]) fs.rmSync(w, { recursive: true, force: true });
     console.log('Tutti i test driveSyncErrori passati con successo!');
   } finally {
     console.error = origErr;

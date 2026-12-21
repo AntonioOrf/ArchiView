@@ -4,6 +4,7 @@ window.testoErroreDrive = function(e) {
     if (testo.includes('DRIVE_PIENO')) return window.t('err_drive_pieno', "Spazio Google Drive esaurito: libera spazio sul Drive e sincronizza di nuovo.");
     if (testo.includes('BACKUP_ALTRO_ACCOUNT')) return window.t('err_backup_altro_account', "La cartella di questo backup non è sul Drive dell'account Google collegato. Torna all'account di prima, oppure collega o crea un backup su questo account.");
     if (testo.includes('DB_DRIVE_ILLEGGIBILE')) return window.t('err_drive_db_illeggibile', "Il database su Google Drive è illeggibile o danneggiato: sincronizzazione interrotta, sul Cloud non è stato caricato nulla. Puoi ripristinare una versione precedente dalla cronologia del menu Cloud.");
+    if (testo.includes('CARTELLA_OMONIMA')) return window.t('err_cartella_omonima', "Sul tuo Drive c'è già una cartella col nome di questo archivio, e contiene un database: non è stato caricato nulla. Se è lo stesso archivio, usa «Collega a un archivio esistente su Drive» nel menu Cloud; altrimenti rinomina questo archivio e riprova.");
     return testo;
 };
 
@@ -370,10 +371,11 @@ window.creaNuovoBackupDrive = function() {
             mostraProgressoCloud(window.t("prog_conf_title", "Configurazione in corso"), window.t("prog_conf_backup", "Impostazione Backup Personale…"));
         }
         try {
+            const prima = await window.apiBrowser.getVaultConfig();
             await window.apiBrowser.setVaultType({ vaultType: 'backup', sharedVaultId: null, driveAutofetch: true });
             if (window.aggiornaVisibilitaCloud) await window.aggiornaVisibilitaCloud();
             window.chiudiCollegaArchivioDrive();
-            await window.sincronizzaGoogleDrive(true);
+            await sincronizzaORipristina(prima);
             if (!window.statoCloud?.errore && typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_sincronizzazione_completa", 'Sincronizzazione completata.'), "success");
         } catch (e) {
             if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_errore", "Errore: ") + window.testoErroreDrive(e), "error");
@@ -409,7 +411,6 @@ async function scaricaUnisciCarica(apiCloud, silent) {
     const driveData = await apiCloud.pull();
     if (driveData && driveData.database) {
         if (await window.sincronizzaEUnisciDati(driveData.database) === false) return false;
-        window.lastDriveModifiedTime = driveData.driveModifiedTime;
     } else if (!silent && typeof mostraMessaggio === 'function') {
         mostraMessaggio(window.t("msg_nessun_db_sul_cloud", "Nessun database trovato sul Cloud: viene caricata la copia locale. Se questo archivio esiste già su un altro PC, verifica dal menu Cloud di essere collegato alla stessa cartella Drive."), "warning");
     }
@@ -427,7 +428,7 @@ async function caricaDopoMerge(apiCloud, driveData, silent) {
     if (typeof window.flushSalvataggio === 'function') await window.flushSalvataggio();
     const inviate = structuredClone(appData.manoscritti);
     const strutturaInviata = window.strutturaPerBase(appData);
-    const newSyncTime = await apiCloud.sync(window.lastDriveModifiedTime);
+    const newSyncTime = await apiCloud.sync(driveData ? driveData.driveModifiedTime : null);
     await window.registraBaseInviata(inviate, strutturaInviata);
 
     let erroreAllegati: string | null = null;
@@ -519,6 +520,7 @@ async function sincronizzaDrive(silent, modo) {
         } else {
             window.impostaErroreCloud(window.testoErroreDrive(e));
             if (!silent && typeof mostraMessaggio === 'function') mostraMessaggio(window.t(testi.errore[0], testi.errore[1]) + window.testoErroreDrive(e), "error");
+            if (e.message && e.message.includes('CARTELLA_OMONIMA')) return e;
         }
     } finally {
         if (btn) btn.disabled = false;
@@ -529,7 +531,7 @@ async function sincronizzaDrive(silent, modo) {
 
 window.sincronizzaGoogleDrive = async function(silent = false) {
     if (window.hubConfig) { if (window.sincronizzaConHub) await window.sincronizzaConHub(); return; }
-    await sincronizzaDrive(silent, 'sync');
+    return sincronizzaDrive(silent, 'sync');
 };
 
 window.scaricaDalCloud = async function(silent = false) {
@@ -555,7 +557,6 @@ async function eseguiScaricamentoDalCloud(silent = false) {
             const driveData = await apiCloud.pull();
             if (driveData && driveData.database) {
                 if (await window.sincronizzaEUnisciDati(driveData.database) === false) return avvisaSyncDriveAnnullata(silent);
-                window.lastDriveModifiedTime = driveData.driveModifiedTime;
                 await registraSyncAvvenuta(driveData.driveModifiedTime || Date.now());
 
                 let testoErrAllegati: string | null = null;
@@ -592,6 +593,19 @@ window.caricaSulCloud = async function(silent = false) {
     await sincronizzaDrive(silent, 'upload');
 };
 
+async function sincronizzaORipristina(prima) {
+    const errore = await window.sincronizzaGoogleDrive(true);
+    if (!errore) return;
+    await window.apiBrowser.setVaultType({
+        vaultType: prima.sync.sharedVaultId ? prima.vaultType : 'local',
+        sharedVaultId: prima.sync.sharedVaultId,
+        driveAutofetch: prima.sync.driveAutofetch
+    });
+    if (window.aggiornaVisibilitaCloud) await window.aggiornaVisibilitaCloud();
+    window.azzeraErroreCloud();
+    throw errore;
+}
+
 window.trasformaInCondiviso = () => trasformaArchivio('shared', 'btn-trasforma-condiviso',
     window.t("prog_conf_shared", "Impostazione Archivio come condiviso…"));
 window.trasformaInPersonale = () => trasformaArchivio('backup', 'btn-trasforma-personale',
@@ -617,6 +631,7 @@ async function trasformaArchivio(vaultType, idBottone, testoConfigurazione) {
             mostraProgressoCloud(window.t("prog_conf_title", "Configurazione in corso"), testoConfigurazione);
         }
 
+        const prima = await window.apiBrowser.getVaultConfig();
         if (window.apiBrowser && window.apiBrowser.setVaultType) {
             await window.apiBrowser.setVaultType({ vaultType, driveAutofetch: true });
             if (window.aggiornaVisibilitaCloud) await window.aggiornaVisibilitaCloud();
@@ -625,7 +640,7 @@ async function trasformaArchivio(vaultType, idBottone, testoConfigurazione) {
         if (typeof mostraProgressoCloud === 'function') {
             mostraProgressoCloud(window.t("prog_sync_title", "Sincronizzazione in corso"), window.t("prog_sync_merge", "Caricamento e unione dei dati sul Cloud (potrebbe volerci un po\')…"));
         }
-        await window.sincronizzaGoogleDrive(true);
+        await sincronizzaORipristina(prima);
 
         if (typeof apriCloudModal === 'function') {
             await apriCloudModal();
@@ -774,7 +789,6 @@ window.ripristinaRevisioneCloud = async function(fileId, revisionId) {
             avvisaSyncDriveAnnullata(false);
             return false;
         }
-        window.lastDriveModifiedTime = driveData.driveModifiedTime;
     }
     await window.ripristinaDatabase(revisione);
     return caricaDopoMerge(apiCloud, driveData, true);

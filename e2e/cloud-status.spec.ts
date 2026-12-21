@@ -119,6 +119,43 @@ test.describe('Controllo cloud unico', () => {
     await expect(azione).toBeHidden();
   });
 
+  test('cartella omonima su Drive: il tipo di archivio torna locale e l\'errore è tradotto', async ({ page }) => {
+    await page.evaluate(async () => {
+      const w = window as any;
+      w.hubConfig = null;
+      w.driveStatus = { isAuthenticated: true, user: 'a@example.org' };
+      w.getApiCloud = async () => ({
+        pull: async () => null,
+        sync: async () => { throw new Error('CARTELLA_OMONIMA: x'); },
+        syncAttachments: async () => {}
+      });
+      await w.trasformaInPersonale();
+    });
+
+    expect(await page.evaluate(async () => (await (window as any).apiBrowser.getVaultConfig()).vaultType)).toBe('local');
+    await expect(page.locator('#toast-container')).toContainText('c\'è già una cartella col nome di questo archivio');
+  });
+
+  test('pull senza DB: la sync non usa il parent di una sync precedente', async ({ page }) => {
+    const parent = await page.evaluate(async () => {
+      const w = window as any;
+      w.hubConfig = null;
+      const ricevuti: any[] = [];
+      let remoto: any = { database: { manoscritti: [], cartelle: [] }, driveModifiedTime: 5000 };
+      w.getApiCloud = async () => ({
+        pull: async () => remoto,
+        sync: async (p: number | null) => { ricevuti.push(p); return 6000; },
+        syncAttachments: async () => {}
+      });
+      await w.sincronizzaGoogleDrive(true);
+      remoto = null;
+      await w.sincronizzaGoogleDrive(true);
+      return ricevuti;
+    });
+
+    expect(parent).toEqual([5000, null]);
+  });
+
   test('il bottone di stato dichiara di essere apribile', async ({ page }) => {
     await impostaStato(page, { vaultCloud: true, autenticato: true });
     const btn = page.locator('#cloud-status-btn');

@@ -6,7 +6,7 @@ import { shell } from 'electron';
 import { state, initWorkspace, getActiveVaultFlags, saveAllSettings } from '../../workspaceManager';
 import { driveState, authenticateDrive, ERR_ACCESSO_SCADUTO, SCADENZA_BROWSER_MS } from './auth';
 const { getOrCreateFolder } = require('./fileOps');
-import { pullFromDrive } from './vaultOps';
+import { pullFromDrive, cartellaPerArchivioNuovo } from './vaultOps';
 import { pickerGetSecretOk, idDriveValido } from './pickerSecurity';
 import { safeChildDir, nomeCartellaSicuro } from '../pathSafety';
 
@@ -26,8 +26,7 @@ async function generateInviteCode(): Promise<string> {
     const projectName = path.basename(state.workspacePath) + '_ArchiView';
 
     if (!vaultFolderId) {
-      const rootFolderId = await getOrCreateFolder('ArchiView');
-      vaultFolderId = await getOrCreateFolder(projectName, rootFolderId);
+      vaultFolderId = await cartellaPerArchivioNuovo();
       settings.sharedVaultId = vaultFolderId;
       saveAllSettings(settings);
     }

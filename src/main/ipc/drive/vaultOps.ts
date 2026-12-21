@@ -50,6 +50,13 @@ async function trovaDbDrive(cartella: string | null): Promise<any | null> {
   return (await cerca(nome)) || cerca(`${nome} and sharedWithMe=true`);
 }
 
+async function cartellaPerArchivioNuovo(): Promise<string> {
+  const radice = await getOrCreateFolder('ArchiView');
+  const cartella = await getOrCreateFolder(path.basename(state.workspacePath) + '_ArchiView', radice);
+  if (await trovaDbDrive(cartella)) throw new Error("CARTELLA_OMONIMA: sul Drive c'è già una cartella col nome di questo archivio, e contiene un database: non è stato caricato nulla. Collega l'archivio esistente dal menu Cloud oppure rinomina questo archivio.");
+  return cartella;
+}
+
 async function checkUpdatesFromDrive(vaultFolderId: string | null = null): Promise<number | null> {
   if (!loadSavedTokens()) return null;
   const cartella = vaultFolderId || (state.workspacePath ? cartellaVaultAttivo() : null);
@@ -97,8 +104,7 @@ async function syncToDrive(parentModifiedTime: number | null = null): Promise<nu
   } catch (e) { console.error("Errore lettura settings:", e); }
 
   if (!projectFolderId) {
-    const rootFolderId = await getOrCreateFolder('ArchiView');
-    projectFolderId = await getOrCreateFolder(path.basename(state.workspacePath) + '_ArchiView', rootFolderId);
+    projectFolderId = await cartellaPerArchivioNuovo();
     try {
       const s = getActiveVaultFlags();
       s.sharedVaultId = projectFolderId;
@@ -110,19 +116,9 @@ async function syncToDrive(parentModifiedTime: number | null = null): Promise<nu
   const dbPath = path.join(state.workspacePath, 'database_manoscritti.json');
   if (!fs.existsSync(dbPath)) throw new Error("Database locale non trovato: sul Cloud non è stato caricato nulla.");
 
-  if (parentModifiedTime) {
-    const res = await driveState.drive.files.list({
-      q: `name='database_manoscritti.json' and '${idDrive(projectFolderId)}' in parents and trashed=false`,
-      fields: 'files(id, modifiedTime)',
-      includeItemsFromAllDrives: true,
-      supportsAllDrives: true
-    });
-    if (res.data.files.length > 0) {
-      const currentModifiedTime = new Date(res.data.files[0].modifiedTime).getTime();
-      if (currentModifiedTime > parentModifiedTime + 1000) {
-        throw new Error("409_CONFLICT: Un altro utente ha salvato modifiche più recenti sul Cloud. E' necessario prima ricevere gli aggiornamenti.");
-      }
-    }
+  const remoto = await trovaDbDrive(projectFolderId);
+  if (remoto && (!parentModifiedTime || new Date(remoto.modifiedTime).getTime() > parentModifiedTime + 1000)) {
+    throw new Error("409_CONFLICT: Un altro utente ha salvato modifiche più recenti sul Cloud. E' necessario prima ricevere gli aggiornamenti.");
   }
 
   const newDbTime = await uploadFile(dbPath, 'database_manoscritti.json', projectFolderId);
@@ -141,10 +137,7 @@ async function cleanOrphanedAttachments(): Promise<{ deletedLocal: number; delet
     if ((s.isSharedVault || s.isPersonalCloud) && s.sharedVaultId) projectFolderId = s.sharedVaultId;
   } catch (e) { console.error("Errore lettura settings:", e); }
 
-  if (!projectFolderId) {
-    const rootFolderId = await getOrCreateFolder('ArchiView');
-    projectFolderId = (await getOrCreateFolder(path.basename(state.workspacePath) + '_ArchiView', rootFolderId)) as string;
-  }
+  if (!projectFolderId) throw new Error("Archivio non collegato al Cloud: sincronizzalo almeno una volta prima di pulire gli allegati orfani.");
 
   const dbPath = path.join(state.workspacePath, 'database_manoscritti.json');
   if (!fs.existsSync(dbPath)) return { deletedLocal: 0, deletedDrive: 0 };
@@ -249,4 +242,4 @@ async function cestinaChunkInutili(projectFolderId: string, usedHashes: Set<stri
   return cestinati;
 }
 
-export { listVaultsFromDrive, checkUpdatesFromDrive, pullFromDrive, syncToDrive, cleanOrphanedAttachments };
+export { listVaultsFromDrive, checkUpdatesFromDrive, pullFromDrive, syncToDrive, cleanOrphanedAttachments, cartellaPerArchivioNuovo, trovaDbDrive };

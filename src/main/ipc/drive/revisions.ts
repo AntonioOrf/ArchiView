@@ -1,6 +1,6 @@
 import { getActiveVaultFlags } from '../../workspaceManager';
 import { driveState, loadSavedTokens, initGoogle } from './auth';
-import { idDrive } from './pickerSecurity';
+import { trovaDbDrive } from './vaultOps';
 
 async function getDbFileId(): Promise<string> {
   let projectFolderId: string | null = null;
@@ -13,13 +13,9 @@ async function getDbFileId(): Promise<string> {
     throw new Error("Vault non collegato al Cloud. Sincronizza almeno una volta prima di vedere lo storico.");
   }
 
-  let res;
+  let file;
   try {
-    res = await driveState.drive.files.list({
-      q: `name='database_manoscritti.json' and '${idDrive(projectFolderId)}' in parents and trashed=false`,
-      spaces: 'drive',
-      fields: 'files(id)'
-    });
+    file = await trovaDbDrive(projectFolderId);
   } catch (e: any) {
     const status = e.code || e.status || (e.response && e.response.status);
     const msg = (e.message || '').toLowerCase();
@@ -31,10 +27,10 @@ async function getDbFileId(): Promise<string> {
     }
     throw new Error("Impossibile recuperare lo storico: " + e.message);
   }
-  if (!res.data.files || res.data.files.length === 0) {
+  if (!file) {
     throw new Error("File database non trovato su Google Drive. Carica almeno una volta.");
   }
-  return res.data.files[0].id;
+  return file.id;
 }
 
 async function listDriveRevisions(fileId: string): Promise<any[]> {

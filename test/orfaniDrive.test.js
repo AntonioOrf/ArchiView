@@ -81,6 +81,29 @@ async function pulisci(remoto, dopoAvvio = (ws) => {}) {
   return { esito, cestinati: finto.cestinati.sort(), locali };
 }
 
+async function puliziaNonCollegata() {
+  for (const k of Object.keys(require.cache)) if (k.startsWith(OUT)) delete require.cache[k];
+  const ws = preparaWorkspace();
+  let cartelleChieste = 0;
+  stub('workspaceManager.js', {
+    state: { workspacePath: ws },
+    getAllSettings: () => ({}), saveAllSettings: () => {},
+    getActiveVaultFlags: () => ({ isPersonalCloud: true, sharedVaultId: null })
+  });
+  stub('ipc/drive/auth.js', { driveState: { drive: driveFinto({ manoscritti: [] }).drive }, loadSavedTokens: () => true,
+    authenticateDrive: async () => {}, classifyDriveFolderError: () => null });
+  stub('ipc/drive/fileOps.js', { getOrCreateFolder: async () => { cartelleChieste++; return 'vault'; },
+    withDriveRetry: (fn) => fn(), uploadFile: async () => Date.now() });
+  const { cleanOrphanedAttachments } = require(path.join(OUT, 'ipc', 'drive', 'vaultOps.js'));
+  await new Promise(r => setTimeout(r, 20));
+  nelCestinoDiSistema.length = 0;
+  let errore = '';
+  try { await cleanOrphanedAttachments(); } catch (e) { errore = e.message; }
+  const locali = fs.readdirSync(path.join(ws, 'allegati_manoscritti')).sort();
+  fs.rmSync(ws, { recursive: true, force: true });
+  return { errore, locali, cartelleChieste };
+}
+
 async function syncAllegatiParte(impostazioni) {
   for (const k of Object.keys(require.cache)) if (k.startsWith(OUT)) delete require.cache[k];
   const ws = preparaWorkspace();
@@ -123,6 +146,13 @@ async function syncAllegatiParte(impostazioni) {
     assert.ok(r5.locali.includes('appena_allegato.jpg'), 'un file creato dopo l\'avvio non è ancora un orfano');
     assert.strictEqual(r5.esito.deletedLocal, 1);
     console.log('✅ Test 5: orfani locali recuperabili, file nuovi e .part saltati.');
+
+    const r6 = await puliziaNonCollegata();
+    assert.match(r6.errore, /Archivio non collegato al Cloud/);
+    assert.deepStrictEqual(nelCestinoDiSistema, []);
+    assert.deepStrictEqual(r6.locali, ['cestinato.jpg', 'mio.jpg', 'vecchio.jpg']);
+    assert.strictEqual(r6.cartelleChieste, 0, 'nessuna ricerca della cartella per nome');
+    console.log('✅ Test 6: archivio non collegato → pulizia rifiutata, nulla toccato.');
 
     assert.strictEqual(await syncAllegatiParte({}), true, 'impostazione assente → la sync parte');
     assert.strictEqual(await syncAllegatiParte({ syncAttachments: false }), false, 'spenta → non parte');
