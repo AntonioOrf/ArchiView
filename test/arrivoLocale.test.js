@@ -131,6 +131,45 @@ function preparaArrivo(id, etichette, testi, note) {
   }
 
   {
+    const { c, allegati } = preparaArrivo(id, ['1r', '1v', '2r']);
+    const { PDFDocument } = require('pdf-lib');
+    const v = await arrivo.unisciInPdf(c, id, 'sch-6', allegati);
+    const dest = path.join(allegati, v.nome);
+    assert.deepStrictEqual(fs.readdirSync(allegati), [v.nome]);
+    const verificaRiscritto = async () => {
+      const voce = await arrivo.unisciInPdf(c, id, 'sch-6', allegati);
+      const byte = fs.readFileSync(dest);
+      assert.strictEqual((await PDFDocument.load(byte, { throwOnInvalidObject: true })).getPageCount(), 3);
+      assert.strictEqual(voce.hash, sha(byte));
+      assert.deepStrictEqual(fs.readdirSync(allegati), [v.nome]);
+    };
+
+    const intero = fs.readFileSync(dest);
+    fs.writeFileSync(dest, intero.subarray(0, Math.floor(intero.length / 2)));
+    await verificaRiscritto();
+
+    const corto = await PDFDocument.create();
+    corto.addPage([1, 1]);
+    fs.writeFileSync(dest, await corto.save());
+    await verificaRiscritto();
+
+    const prima = fs.readFileSync(dest);
+    const ieri = new Date(Date.now() - 86400000);
+    fs.utimesSync(dest, ieri, ieri);
+    const mtime = fs.statSync(dest).mtimeMs;
+    await arrivo.unisciInPdf(c, id, 'sch-6', allegati);
+    assert.strictEqual(fs.statSync(dest).mtimeMs, mtime);
+    assert.ok(fs.readFileSync(dest).equals(prima));
+  }
+
+  {
+    const { c, allegati } = preparaArrivo(id, ['', '']);
+    fs.rmSync(path.join(c.arrivo, id, 'p0002.png'));
+    await assert.rejects(arrivo.unisciInPdf(c, id, 'sch-7', allegati));
+    assert.deepStrictEqual(fs.readdirSync(allegati), []);
+  }
+
+  {
     const { c } = preparaArrivo(id, ['']);
     await arrivo.togliDaArrivo(c, id);
     assert.ok(!fs.existsSync(path.join(c.arrivo, id)));

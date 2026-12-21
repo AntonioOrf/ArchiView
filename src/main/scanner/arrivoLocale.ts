@@ -1,7 +1,7 @@
-import * as fs from 'fs';
 import * as fsp from 'fs/promises';
 import * as path from 'path';
 import { hashFile } from '../chunkingLogic';
+import { scriviAtomico } from '../scritturaAtomica';
 import { testoPianoInHtml } from '../ocr/ocrText';
 const ScannerLotto = require('../../shared/scannerLotto');
 
@@ -79,6 +79,22 @@ async function hashEsistente(p: string): Promise<string | null> {
   }
 }
 
+async function pdfIntegro(p: string, pagine: number): Promise<boolean> {
+  let byte: Buffer;
+  try {
+    byte = await fsp.readFile(p);
+  } catch (e: any) {
+    if (e && e.code === 'ENOENT') return false;
+    throw e;
+  }
+  const { PDFDocument } = require('pdf-lib');
+  try {
+    return (await PDFDocument.load(byte, { throwOnInvalidObject: true })).getPageCount() === pagine;
+  } catch {
+    return false;
+  }
+}
+
 async function copiaInAllegati(c: CartelleScanner, id: unknown, schedaId: unknown, cartellaAllegati: string): Promise<VoceAllegato[]> {
   const lotto = await leggiLotto(c, id);
   const prefisso = prefissoScheda(schedaId) + '_' + lotto.id + '_';
@@ -89,11 +105,13 @@ async function copiaInAllegati(c: CartelleScanner, id: unknown, schedaId: unknow
       const nome = prefisso + pg.file;
       const dest = path.join(cartellaAllegati, nome);
       const voce = conTesto(voceImmagine(nome, pg), testoPianoInHtml(pg.testo));
-      if (await hashEsistente(dest) === pg.sha256) {
+      const presente = await hashEsistente(dest);
+      if (presente === pg.sha256) {
         voci.push(voce);
         continue;
       }
-      await fsp.copyFile(path.join(cartellaLotto(c, id), pg.file), dest, fs.constants.COPYFILE_EXCL);
+      if (presente !== null) throw Object.assign(new Error('file_esistente'), { code: 'EEXIST' });
+      await scriviAtomico(dest, await fsp.readFile(path.join(cartellaLotto(c, id), pg.file)));
       copiati.push(dest);
       voci.push(voce);
     }
@@ -108,7 +126,7 @@ async function unisciInPdf(c: CartelleScanner, id: unknown, schedaId: unknown, c
   const lotto = await leggiLotto(c, id);
   const nome = prefissoScheda(schedaId) + '_' + lotto.id + '.pdf';
   const dest = path.join(cartellaAllegati, nome);
-  if (await hashEsistente(dest)) {
+  if (await pdfIntegro(dest, lotto.pagine.length)) {
     return conTesto({ nome, tipo: 'pdf', originalName: lotto.titolo || lotto.id, hash: await hashFile(dest) }, trascrizionePdf(lotto));
   }
   const { PDFDocument } = require('pdf-lib');
@@ -122,7 +140,7 @@ async function unisciInPdf(c: CartelleScanner, id: unknown, schedaId: unknown, c
     pagina.drawImage(img, { x: 0, y: 0, width: img.width, height: img.height });
   }
   if (lotto.titolo) doc.setTitle(lotto.titolo);
-  await fsp.writeFile(dest, await doc.save(), { flag: 'wx' });
+  await scriviAtomico(dest, Buffer.from(await doc.save()));
   try {
     return conTesto({ nome, tipo: 'pdf', originalName: lotto.titolo || lotto.id, hash: await hashFile(dest) }, trascrizionePdf(lotto));
   } catch (e) {
