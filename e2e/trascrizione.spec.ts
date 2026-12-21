@@ -1352,3 +1352,190 @@ test.describe('Scheda affiancata: prove M14', () => {
     await expect(page.locator('#doc-scheda-pagine')).toBeVisible();
   });
 });
+
+test.describe('Trascrizione: carte tolte, spostate o riordinate', () => {
+  test.use({ seedWorkspace: 'Trasc' });
+
+  const tabScheda = (page: Page) => page.getByRole('tab', { name: /^Scheda|^Record/ });
+  const tabTesto = (page: Page) => page.getByRole('tab', { name: /^Testo|^Text/ });
+  const editor = (page: Page) => page.locator('#trascrizione-editor');
+  const righe = (page: Page) => page.locator('#trasc-pannello-scheda #form-allegati-list .allegato-row');
+  const sparita = /non è più nella scheda|no longer in the record/;
+
+  const carteSuDisco = (page: Page, id: string) => page.evaluate(async (recId) => {
+    await (window as any).flushSalvataggio();
+    const db = await (window as any).leggiDatiArchivio();
+    const m = db.manoscritti.find((x: any) => x.id === recId);
+    return Object.fromEntries((m.allegati || []).map((a: any) => [a.originalName, { testo: a.trascrizione || '', stato: a.stato || '' }]));
+  }, id) as Promise<Record<string, { testo: string; stato: string }>>;
+
+  const ordine = (page: Page, id: string) => page.evaluate((recId) =>
+    (window as any).appData.manoscritti.find((m: any) => m.id === recId).allegati.map((a: any) => a.originalName), id);
+
+  async function apriTreCarteSuB(page: Page, userDataDir: string, segnatura: string): Promise<string> {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Trasc');
+    const file = ['a.png', 'b.png', 'c.png'].map((nome, i) => {
+      const dest = test.info().outputPath(nome);
+      fs.writeFileSync(dest, Buffer.concat([fs.readFileSync(FIXTURE_PNG), Buffer.alloc(i + 1)]));
+      return dest;
+    });
+    await page.locator('#btn-tab-add').click();
+    await page.locator('#form-segnatura').fill(segnatura);
+    await page.locator('#form-allegato').setInputFiles(file);
+    await page.locator('#btn-submit-form').click();
+    await expect(page.locator('#view-list')).toContainText(segnatura);
+    const id = (await getAppData(page)).manoscritti.find((m: any) => m.segnatura === segnatura).id;
+    await page.evaluate((recId) => (window as any).apriTrascrizione(recId), id);
+    await expect(page.locator('#trasc-carte-totale')).toHaveText('/ 3');
+    await page.locator('#btn-carta-succ').click();
+    await expect(page.locator('#trasc-carta-numero')).toHaveValue('2');
+    await expect(page.locator('#trasc-carta-nome')).toHaveText('b.png');
+    return id;
+  }
+
+  async function scrivi(page: Page, testo: string) {
+    await editor(page).click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type(testo);
+  }
+
+  async function togliA(page: Page) {
+    await tabScheda(page).click();
+    await expect(righe(page)).toHaveCount(3);
+    await righe(page).nth(0).getByRole('button', { name: /^Rimuovi$|^Remove$/ }).click();
+    await expect(righe(page)).toHaveCount(2);
+    await expect(page.locator('#trasc-scheda-stato')).toHaveText(/Salvata alle|Saved at/);
+    await tabTesto(page).click();
+    await expect(editor(page)).toBeVisible();
+  }
+
+  const svuotaAvvisi = (page: Page) => page.locator('#toast-container').evaluate((el) => el.replaceChildren());
+
+  async function ctrlS(page: Page) {
+    await editor(page).click();
+    const salvate = page.locator('#toast-container > *').filter({ hasText: /Trascrizione salvata|Transcription saved/ });
+    await svuotaAvvisi(page);
+    await page.keyboard.press('Control+s');
+    await expect(salvate).toHaveCount(1);
+  }
+
+  async function sincronizzaDalCollega(page: Page, id: string, carte: string[]) {
+    await page.evaluate(async ({ recId, carte }) => {
+      const w = window as any;
+      const m = w.appData.manoscritti.find((x: any) => x.id === recId);
+      const base = structuredClone(m);
+      w.appData.baseObjects = { [recId]: base };
+      w.appData.baseHashes = { [recId]: w.getRecordHash(base) };
+      const remoto = structuredClone(base);
+      remoto.allegati = carte.map((n) => remoto.allegati.find((a: any) => a.originalName === n));
+      remoto.allegato = remoto.allegati[0].nome;
+      remoto.lastModified = Date.now() + 1000;
+      await w.sincronizzaEUnisciDati({ manoscritti: [remoto], cartelle: [] });
+    }, { recId: id, carte });
+    await expect.poll(() => ordine(page, id)).toEqual(carte);
+  }
+
+  async function controllaTestoSuB(page: Page, id: string) {
+    await expect.poll(async () => (await carteSuDisco(page, id))['b.png'].testo).toContain('Testo di B');
+    expect((await carteSuDisco(page, id))['c.png'].testo).not.toContain('Testo di B');
+  }
+
+  async function controllaDopoAltraModifica(page: Page, id: string) {
+    await scrivi(page, ' ancora B');
+    await page.locator('#btn-carta-succ').click();
+    await expect(editor(page)).not.toContainText('Testo di B');
+    await ctrlS(page);
+    const carte = await carteSuDisco(page, id);
+    expect(carte['b.png'].testo).toContain('ancora B');
+    expect(carte['c.png'].testo).not.toContain('Testo di B');
+    expect(carte['c.png'].testo).not.toContain('ancora B');
+  }
+
+  test('A3 — tolta la carta A dal modulo, il testo di B resta su B e C è intatta', async ({ page, userDataDir }) => {
+    const id = await apriTreCarteSuB(page, userDataDir, 'MS-A3-TOGLI');
+    await scrivi(page, 'Testo di B');
+    await togliA(page);
+    await ctrlS(page);
+    await controllaTestoSuB(page, id);
+    await controllaDopoAltraModifica(page, id);
+  });
+
+  test('A3 — spostata A dopo B dal modulo, il testo di B resta su B', async ({ page, userDataDir }) => {
+    const id = await apriTreCarteSuB(page, userDataDir, 'MS-A3-SPOSTA');
+    await scrivi(page, 'Testo di B');
+    await tabScheda(page).click();
+    await expect(righe(page)).toHaveCount(3);
+    await righe(page).nth(0).getByRole('button', { name: /^Sposta giù$|^Move down$/ }).click();
+    await expect(page.locator('#trasc-scheda-stato')).toHaveText(/Salvata alle|Saved at/);
+    await expect.poll(() => ordine(page, id)).toEqual(['b.png', 'a.png', 'c.png']);
+    await tabTesto(page).click();
+    await ctrlS(page);
+    await controllaTestoSuB(page, id);
+    expect((await carteSuDisco(page, id))['a.png'].testo).not.toContain('Testo di B');
+  });
+
+  test('A3 — tolta A, lo stato scelto dalla tendina va sulla carta a schermo', async ({ page, userDataDir }) => {
+    const id = await apriTreCarteSuB(page, userDataDir, 'MS-A3-STATO');
+    await togliA(page);
+    await page.locator('#trasc-carta-stato').selectOption({ index: 1 });
+    await expect.poll(async () => Object.values(await carteSuDisco(page, id)).filter((c) => c.stato).length).toBe(1);
+    const carte = await carteSuDisco(page, id);
+    expect(carte['b.png'].stato).not.toBe('');
+    expect(carte['c.png'].stato).toBe('');
+  });
+
+  test('A3 — scheda senza carte: il testo scritto prima va sulla prima carta aggiunta dal modulo', async ({ page, userDataDir }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Trasc');
+    await page.locator('#btn-tab-add').click();
+    await page.locator('#form-segnatura').fill('MS-A3-VUOTA');
+    await page.locator('#btn-submit-form').click();
+    await expect(page.locator('#view-list')).toContainText('MS-A3-VUOTA');
+    const id = (await getAppData(page)).manoscritti.find((m: any) => m.segnatura === 'MS-A3-VUOTA').id;
+    await page.evaluate((recId) => (window as any).apriTrascrizione(recId), id);
+    await scrivi(page, 'Testo senza carta');
+
+    await tabScheda(page).click();
+    await page.locator('#trasc-pannello-scheda #form-allegato').setInputFiles(FIXTURE_PNG);
+    await expect(righe(page)).toHaveCount(1);
+    await expect(page.locator('#trasc-scheda-stato')).toHaveText(/Salvata alle|Saved at/);
+    await tabTesto(page).click();
+    await expect(editor(page)).toContainText('Testo senza carta');
+    await ctrlS(page);
+    await expect.poll(async () => (await carteSuDisco(page, id))['sample.png']?.testo).toContain('Testo senza carta');
+  });
+
+  test('A3 — una sync che riordina le carte non sposta il testo non salvato', async ({ page, userDataDir }) => {
+    const id = await apriTreCarteSuB(page, userDataDir, 'MS-A3-SYNC');
+    await scrivi(page, 'Testo di B');
+    await sincronizzaDalCollega(page, id, ['c.png', 'a.png', 'b.png']);
+    await expect(editor(page)).toContainText('Testo di B');
+    await ctrlS(page);
+    await controllaTestoSuB(page, id);
+    expect((await carteSuDisco(page, id))['a.png'].testo).not.toContain('Testo di B');
+  });
+
+  test('A3 — carta tolta dal collega: il testo resta a schermo, con avviso, e non finisce altrove', async ({ page, userDataDir }) => {
+    const id = await apriTreCarteSuB(page, userDataDir, 'MS-A3-SPARITA');
+    await scrivi(page, 'Testo di B');
+    await sincronizzaDalCollega(page, id, ['a.png', 'c.png']);
+    const avvisi = page.locator('#toast-container > *').filter({ hasText: sparita });
+    await expect(avvisi).toHaveCount(1);
+    await expect(editor(page)).toContainText('Testo di B');
+
+    await editor(page).click();
+    await svuotaAvvisi(page);
+    await page.keyboard.press('Control+s');
+    await expect(avvisi).toHaveCount(1);
+    const carte = await carteSuDisco(page, id);
+    expect(carte['a.png'].testo).not.toContain('Testo di B');
+    expect(carte['c.png'].testo).not.toContain('Testo di B');
+
+    await page.locator('#btn-carta-succ').click();
+    const conferma = page.locator('#bottom-confirm-banner');
+    await expect(conferma).toBeVisible();
+    await expect(conferma).toContainText(sparita);
+    await conferma.getByRole('button', { name: /^Annulla$|^Cancel$/ }).click();
+    await expect(conferma).toBeHidden();
+    await expect(editor(page)).toContainText('Testo di B');
+  });
+});

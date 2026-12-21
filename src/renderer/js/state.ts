@@ -397,6 +397,8 @@ window.sincronizzaEUnisciDati = async function(nuovoDati, { aggiornaBase = true 
                         mostraMessaggio(window.t("msg_il_documento_corrente_sta", "Il documento corrente è stato eliminato da un altro utente."), "warning");
                         switchTab('list');
                     }
+                } else if (isTrascrizioneOpen && window.trascrizioneNonSalvata) {
+                    window.riallineaCartaTrascrizione?.();
                 }
                 resolve(salvato);
             };

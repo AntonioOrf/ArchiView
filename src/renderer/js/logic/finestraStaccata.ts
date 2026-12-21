@@ -84,6 +84,7 @@
         if (!salvato) throw new Error('scheda non trovata');
         if (window.ricomponiTrascrizioneFusa) window.ricomponiTrascrizioneFusa(salvato);
         await window.Store.commit();
+        if (String((document.getElementById('trascrizione-id') as HTMLInputElement)?.value) === String(id)) window.riallineaCartaTrascrizione?.();
         if (window.renderBarraCarte) window.renderBarraCarte(salvato.id);
         return clona(salvato);
     }
