@@ -49,7 +49,7 @@
 
         conflitti.forEach(c => {
             resolutions[c.id] = { ...(c.fusa || c.localCard) };
-            resolvedFields[c.id] = new Set();
+            resolvedFields[c.id] = new Map();
         });
 
         document.getElementById('merge-conflict-modal').classList.remove('hidden-tab');
@@ -122,10 +122,8 @@
             const externalVal = external[campo];
 
             const isResolved = resolvedFields[c.id].has(campo);
-            const chosenVal = isResolved ? resolutions[c.id][campo] : null;
-
-            const localChosen = isResolved && JSON.stringify(chosenVal) === JSON.stringify(localVal);
-            const externalChosen = isResolved && JSON.stringify(chosenVal) === JSON.stringify(externalVal);
+            const localChosen = resolvedFields[c.id].get(campo) === 'local';
+            const externalChosen = resolvedFields[c.id].get(campo) === 'external';
 
             const fieldDiv = document.createElement('div');
             fieldDiv.className = 'conflitto-campo';
@@ -198,10 +196,13 @@
         if (!c) return;
 
         const srcCard = scelta === 'local' ? c.localCard : c.externalCard;
-        const valScelto = srcCard[campo];
-        resolutions[id][campo] = valScelto;
+        const lato = scelta === 'local' ? 'locale' : 'esterno';
+        const tre = [c.baseCard?.[campo], c.localCard[campo], c.externalCard[campo], lato] as const;
+        resolutions[id][campo] = campo === 'allegati' ? window.Model.fondiAllegati(...tre).allegati
+            : campo === 'campiPropri' ? window.Model.fondiCampiPropri(...tre).definizioni
+            : srcCard[campo];
         if (campo === 'allegati') resolutions[id].allegatoTipo = srcCard.allegatoTipo ?? null;
-        resolvedFields[id].add(campo);
+        resolvedFields[id].set(campo, scelta);
 
         renderConflictList();
         renderConflictDetail();

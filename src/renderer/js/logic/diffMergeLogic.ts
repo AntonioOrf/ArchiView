@@ -8,13 +8,13 @@ window.rilevaConflitti = function(locali, esterni, loadedAt, baseHashes = {}, ba
     
     const conflitti: any[] = [];
     const chiaviIgnorate = ['lastModified', 'modificatoDa', 'creatoDa', 'allegatoTipo'];
-    const conflitto = (id, local, external, campiConflitto, fusa?) => conflitti.push({
+    const conflitto = (id, local, external, campiConflitto, conBase?) => conflitti.push({
         id: id,
         segnatura: local.segnatura || window.t('print_untitled', 'Senza segnatura'),
         localCard: local,
         externalCard: external,
         campiConflitto: campiConflitto,
-        ...(fusa ? { fusa } : {})
+        ...conBase
     });
 
     for (const [id, local] of localMap) {
@@ -29,7 +29,7 @@ window.rilevaConflitti = function(locali, esterni, loadedAt, baseHashes = {}, ba
             const base = baseObjects && baseObjects[id];
             if (base && window.Model && typeof window.Model.fondiRecord === 'function') {
                 const esito = window.Model.fondiRecord(base, local, external);
-                if (esito.conflitti.length > 0) conflitto(id, local, external, esito.conflitti, esito.fuso);
+                if (esito.conflitti.length > 0) conflitto(id, local, external, esito.conflitti, { fusa: esito.fuso, baseCard: base });
                 continue;
             }
 

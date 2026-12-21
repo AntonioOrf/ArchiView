@@ -1186,13 +1186,13 @@ function avUgualiJson(a: any, b: any): boolean {
   return JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
 }
 
-function avFondiCampiPropri(base: any, locale: any, esterno: any): { definizioni: AVCampoDef[]; conflitto: boolean } {
+function avFondiCampiPropri(base: any, locale: any, esterno: any, scelta?: 'locale' | 'esterno'): { definizioni: AVCampoDef[]; conflitto: boolean } {
   const lista = (x: any) => avCampiPropri({ campiPropri: x });
-  const { elenco, conflitto } = avFondiPerId(lista(base), lista(locale), lista(esterno));
+  const { elenco, conflitto } = avFondiPerId(lista(base), lista(locale), lista(esterno), scelta);
   return { definizioni: elenco, conflitto };
 }
 
-function avFondiPerId<T extends { id: string }>(base: T[], locale: T[], esterno: T[]): { elenco: T[]; conflitto: boolean } {
+function avFondiPerId<T extends { id: string }>(base: T[], locale: T[], esterno: T[], scelta?: 'locale' | 'esterno'): { elenco: T[]; conflitto: boolean } {
   const perId = (x: T[]) => {
     const m = new Map<string, T>();
     for (const d of x) m.set(d.id, d);
@@ -1209,8 +1209,9 @@ function avFondiPerId<T extends { id: string }>(base: T[], locale: T[], esterno:
     const inB = b.has(id), inL = l.has(id), inE = e.has(id);
     if (inB && (!inL || !inE)) continue;
     const soloEsterno = inL && inE && inB && avUgualiJson(l.get(id), b.get(id));
-    if (inL && inE && !soloEsterno && !avUgualiJson(l.get(id), e.get(id)) && !(inB && avUgualiJson(e.get(id), b.get(id)))) conflitto = true;
-    elenco.push((inL && !soloEsterno ? l.get(id) : e.get(id)) as T);
+    const contesa = inL && inE && !soloEsterno && !avUgualiJson(l.get(id), e.get(id)) && !(inB && avUgualiJson(e.get(id), b.get(id)));
+    if (contesa) conflitto = true;
+    elenco.push((inL && !soloEsterno && !(contesa && scelta === 'esterno') ? l.get(id) : e.get(id)) as T);
   }
   return { elenco, conflitto };
 }
@@ -1238,21 +1239,22 @@ function avTestoAnnotazioni(m: any): string {
   return out;
 }
 
-function avFondiChiavi(b: any, l: any, e: any): { fuso: any; conflitti: string[] } {
+function avFondiChiavi(b: any, l: any, e: any, scelta?: 'locale' | 'esterno'): { fuso: any; conflitti: string[] } {
   const fuso: any = { ...l };
   const conflitti: string[] = [];
   for (const k of new Set([...Object.keys(b), ...Object.keys(l), ...Object.keys(e)])) {
     if (avUgualiJson(e[k], b[k])) continue;
-    if (avUgualiJson(l[k], b[k])) {
+    const soloEsterno = avUgualiJson(l[k], b[k]);
+    const contesa = !soloEsterno && !avUgualiJson(l[k], e[k]);
+    if (contesa) conflitti.push(k);
+    if (soloEsterno || (contesa && scelta === 'esterno')) {
       if (Object.prototype.hasOwnProperty.call(e, k)) fuso[k] = e[k]; else delete fuso[k];
-    } else if (!avUgualiJson(l[k], e[k])) {
-      conflitti.push(k);
     }
   }
   return { fuso, conflitti };
 }
 
-function avFondiAllegati(base: any, locale: any, esterno: any): { allegati: any[]; conflitto: boolean } {
+function avFondiAllegati(base: any, locale: any, esterno: any, scelta?: 'locale' | 'esterno'): { allegati: any[]; conflitto: boolean } {
   const perNome = (x: any) => {
     const m = new Map<string, any>();
     for (const a of Array.isArray(x) ? x : []) if (a && typeof a.nome === 'string') m.set(a.nome, a);
@@ -1272,15 +1274,15 @@ function avFondiAllegati(base: any, locale: any, esterno: any): { allegati: any[
       const rimasta = inL ? l.get(nome) : (inE ? e.get(nome) : null);
       if (rimasta && !avUgualiJson(rimasta, b.get(nome))) {
         conflitto = true;
-        if (inL) allegati.push(rimasta);
+        if (scelta === 'esterno' ? inE : inL) allegati.push(rimasta);
       }
       continue;
     }
     if (inL && inE) {
-      const esito = avFondiChiavi(b.get(nome) || {}, l.get(nome), e.get(nome));
+      const esito = avFondiChiavi(b.get(nome) || {}, l.get(nome), e.get(nome), scelta);
       const k = esito.conflitti.indexOf('annotazioni');
       if (k !== -1) {
-        const r = avFondiPerId(avAnnotazioni(b.get(nome)), avAnnotazioni(l.get(nome)), avAnnotazioni(e.get(nome)));
+        const r = avFondiPerId(avAnnotazioni(b.get(nome)), avAnnotazioni(l.get(nome)), avAnnotazioni(e.get(nome)), scelta);
         esito.conflitti.splice(k, 1);
         if (r.conflitto) esito.conflitti.push('annotazioni');
         if (r.elenco.length) esito.fuso.annotazioni = r.elenco; else delete esito.fuso.annotazioni;

@@ -171,4 +171,62 @@ const ids = (lista) => lista.map(m => m.id).sort();
   console.log('✅ Test 10: impronta stabile.');
 }
 
+{
+  const carta = (nome, nota) => ({ nome, nota });
+  const base = [carta('p1', 'base')];
+  const locale = [carta('p1', 'mia'), carta('p3', 'tre')];
+  const esterno = [carta('p1', 'sua'), carta('p4', 'quattro')];
+  assert.deepStrictEqual(Model.fondiAllegati(base, locale, esterno, 'locale').allegati,
+    [carta('p1', 'mia'), carta('p3', 'tre'), carta('p4', 'quattro')]);
+  assert.deepStrictEqual(Model.fondiAllegati(base, locale, esterno, 'esterno').allegati,
+    [carta('p1', 'sua'), carta('p3', 'tre'), carta('p4', 'quattro')]);
+  const oggi = Model.fondiAllegati(base, locale, esterno);
+  assert.deepStrictEqual(oggi.allegati, [carta('p1', 'mia'), carta('p3', 'tre'), carta('p4', 'quattro')]);
+  assert.strictEqual(oggi.conflitto, true);
+
+  const conStato = [{ nome: 'p1', stato: 'bozza' }];
+  const toltoDaEsterno = Model.fondiAllegati(conStato, [{ nome: 'p1', stato: 'rivista' }], [{ nome: 'p1' }], 'esterno');
+  assert.deepStrictEqual(toltoDaEsterno.allegati, [{ nome: 'p1' }]);
+  console.log('✅ Test 11: la scelta sugli allegati tiene le carte aggiunte da un lato solo.');
+}
+
+{
+  const base = [{ nome: 'p1', nota: 'base' }, { nome: 'p2' }];
+  const tolta = [{ nome: 'p2' }];
+  const cambiata = [{ nome: 'p1', nota: 'nuova' }, { nome: 'p2' }];
+  const nomi = (l, e, scelta) => Model.fondiAllegati(base, l, e, scelta).allegati.map(a => a.nome).sort();
+  assert.deepStrictEqual(nomi(tolta, cambiata), ['p2']);
+  assert.deepStrictEqual(nomi(tolta, cambiata, 'locale'), ['p2']);
+  assert.deepStrictEqual(nomi(tolta, cambiata, 'esterno'), ['p1', 'p2']);
+  assert.deepStrictEqual(nomi(cambiata, tolta), ['p1', 'p2']);
+  assert.deepStrictEqual(nomi(cambiata, tolta, 'locale'), ['p1', 'p2']);
+  assert.deepStrictEqual(nomi(cambiata, tolta, 'esterno'), ['p2']);
+  console.log('✅ Test 11b: carta tolta da un lato e modificata dall\'altro.');
+}
+
+{
+  const nota = (id, testo) => ({ id, xywh: [0, 0, 0.5, 0.5], testo });
+  const carta = (...annotazioni) => [{ nome: 'p1', annotazioni }];
+  const base = carta(nota('n1', 'base'));
+  const locale = carta(nota('n1', 'mia'), nota('n2', 'due'));
+  const esterno = carta(nota('n1', 'sua'), nota('n3', 'tre'));
+  const testi = (scelta) => Model.fondiAllegati(base, locale, esterno, scelta).allegati[0].annotazioni.map(a => a.testo);
+  assert.deepStrictEqual(testi('locale'), ['mia', 'due', 'tre']);
+  assert.deepStrictEqual(testi('esterno'), ['sua', 'due', 'tre']);
+  assert.deepStrictEqual(testi(), ['mia', 'due', 'tre']);
+  console.log('✅ Test 11c: la scelta vale anche sulle annotazioni.');
+}
+
+{
+  const campo = (id, label) => ({ id, label, tipo: 'text' });
+  const base = [campo('c1', 'base')];
+  const locale = [campo('c1', 'mia'), campo('c3', 'tre')];
+  const esterno = [campo('c1', 'sua'), campo('c4', 'quattro')];
+  const etichette = (scelta) => Model.fondiCampiPropri(base, locale, esterno, scelta).definizioni.map(d => d.label);
+  assert.deepStrictEqual(etichette('locale'), ['mia', 'tre', 'quattro']);
+  assert.deepStrictEqual(etichette('esterno'), ['sua', 'tre', 'quattro']);
+  assert.deepStrictEqual(etichette(), ['mia', 'tre', 'quattro']);
+  console.log('✅ Test 11d: la scelta sui campi propri tiene quelli aggiunti da un lato solo.');
+}
+
 console.log('Tutti i test fondiDatabase passati con successo!');

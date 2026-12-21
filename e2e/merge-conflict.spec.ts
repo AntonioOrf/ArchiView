@@ -574,6 +574,52 @@ test.describe('Conflitti di merge (dati iniettati)', () => {
     expect(esito.baseSuDisco).toEqual(['segnatura', 'data', 'notaio']);
   });
 
+  for (const scelta of ['local', 'external']) {
+    test(`A2: scegliere «${scelta}» su allegati e campi propri tiene ciò che un lato solo ha aggiunto`, async ({ page, userDataDir }) => {
+      await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Merge');
+
+      await page.evaluate(() => {
+        const w = window as any;
+        const carta = (nome: string, nota: string) => ({ nome, nota });
+        const campo = (id: string, label: string) => ({ id, label, tipo: 'text' });
+        const scheda = (allegati: any[], campiPropri: any[]) =>
+          ({ id: 'a2', segnatura: 'A2', cartella: '', lastModified: 1000, allegati, campiPropri });
+        const base = scheda([carta('p1.jpg', 'base')], [campo('c1', 'base')]);
+        w.appData.manoscritti = [scheda([carta('p1.jpg', 'mia'), carta('p3.jpg', 'tre')], [campo('c1', 'mia'), campo('c3', 'tre')])];
+        w.appData.baseObjects = { a2: base };
+        w.appData.baseHashes = { a2: w.getRecordHash(base) };
+        w.__e2eFine = w.sincronizzaEUnisciDati({
+          manoscritti: [scheda([carta('p1.jpg', 'sua'), carta('p4.jpg', 'quattro')], [campo('c1', 'sua'), campo('c4', 'quattro')])],
+          cartelle: []
+        });
+      });
+
+      await expect(page.locator('#merge-conflict-modal')).toBeVisible();
+      const altra = scelta === 'local' ? 'external' : 'local';
+      for (const campo of ['allegati', 'campiPropri']) {
+        const scelto = page.locator(`button[data-resolve-campo="${campo}"][data-resolve-scelta="${scelta}"]`);
+        await scelto.click();
+        await expect(scelto).toHaveAttribute('aria-pressed', 'true');
+        await expect(page.locator(`button[data-resolve-campo="${campo}"][data-resolve-scelta="${altra}"]`)).toHaveAttribute('aria-pressed', 'false');
+      }
+      await page.locator('#btn-resolve-all').click();
+      await expect(page.locator('#merge-conflict-modal')).toBeHidden();
+
+      const esito = await page.evaluate(async () => {
+        const w = window as any;
+        await w.__e2eFine;
+        const m = w.appData.manoscritti.find((x: any) => x.id === 'a2');
+        return {
+          carte: m.allegati.map((a: any) => [a.nome, a.nota]).sort(),
+          campi: m.campiPropri.map((d: any) => [d.id, d.label]).sort()
+        };
+      });
+      const p1 = scelta === 'local' ? 'mia' : 'sua';
+      expect(esito.carte).toEqual([['p1.jpg', p1], ['p3.jpg', 'tre'], ['p4.jpg', 'quattro']]);
+      expect(esito.campi).toEqual([['c1', p1], ['c3', 'tre'], ['c4', 'quattro']]);
+    });
+  }
+
   test('F23 — nel modale dei conflitti un sì/no falso si legge «No» e uno zero «0», non «Vuoto»', async ({ page, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Merge');
     await page.evaluate(() => {
