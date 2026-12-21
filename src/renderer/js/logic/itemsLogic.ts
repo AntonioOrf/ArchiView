@@ -242,6 +242,16 @@ async function salvaSchedaDalForm(automatico) {
 
 
 async function editItem(id) {
+    if (window.moduloInTrascrizione && window.moduloInTrascrizione()) {
+        if (!(await window.lasciaSchedaTrascrizione())) return;
+    }
+    if (window.isFormDirty && !(document.getElementById('view-add') as HTMLElement).classList.contains('hidden-tab')) {
+        window.mostraBottomConfirm(window.t('unsaved_prompt', 'Ci sono modifiche non salvate alla scheda. Sei sicuro di voler uscire perdendo le modifiche?'), () => {
+            window.isFormDirty = false;
+            editItem(id);
+        });
+        return;
+    }
     switchTab('add');
     window.caricaSchedaNelForm(id);
     window.aggiornaDocumentoScheda();

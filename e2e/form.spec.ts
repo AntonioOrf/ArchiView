@@ -114,6 +114,57 @@ test.describe('Vista Form (add/edit)', () => {
     await expect(page.locator('#view-list')).toBeVisible();
   });
 
+  const seminaCollegate = (page: any) => page.evaluate(() => {
+    const w = window as any;
+    w.appData.manoscritti.push(
+      { id: 'a4-x', segnatura: 'SCHEDA-X', cartella: '', lastModified: 1000, relazioni: [{ id: 'a4-y', tipo: 'copia di' }] },
+      { id: 'a4-y', segnatura: 'SCHEDA-Y', cartella: '', lastModified: 1000 });
+  });
+  const schedaPerId = (page: any, id: string) => page.evaluate((i: string) =>
+    JSON.parse(JSON.stringify((window as any).appData.manoscritti.find((m: any) => m.id === i))), id);
+
+  test('A4: un rimando cliccato con il modulo modificato chiede conferma prima di caricare l\'altra scheda', async ({ page, userDataDir }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Form');
+    await seminaCollegate(page);
+    await page.evaluate(() => (window as any).editItem('a4-y'));
+    await page.locator('#form-segnatura').fill('SCHEDA-Y modificata');
+    await expect.poll(() => page.evaluate(() => (window as any).isFormDirty)).toBe(true);
+    const prima = await schedaPerId(page, 'a4-y');
+    const rimando = page.locator('#form-backlink-list button', { hasText: 'SCHEDA-X' });
+
+    await rimando.click();
+    await expect(page.locator('#bottom-confirm-banner')).toBeVisible();
+    await page.locator('#bottom-confirm-banner button', { hasText: /Annulla|Cancel/i }).click();
+    await expect(page.locator('#bottom-confirm-banner')).toBeHidden();
+    await expect(page.locator('#form-id')).toHaveValue('a4-y');
+    await expect(page.locator('#form-segnatura')).toHaveValue('SCHEDA-Y modificata');
+
+    await rimando.click();
+    await page.locator('#btn-bottom-confirm-yes').click();
+    await expect(page.locator('#form-id')).toHaveValue('a4-x');
+    await expect(page.locator('#form-segnatura')).toHaveValue('SCHEDA-X');
+    expect(await schedaPerId(page, 'a4-y')).toEqual(prima);
+  });
+
+  test('A4: aprire un\'altra scheda dal modulo in trascrizione salva prima quella aperta', async ({ page, userDataDir }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Form');
+    await seminaCollegate(page);
+    await page.evaluate(() => (window as any).apriTrascrizione('a4-y'));
+    await page.locator('#tab-trasc-scheda').click();
+    await expect(page.locator('#form-segnatura')).toHaveValue('SCHEDA-Y');
+    const x = await schedaPerId(page, 'a4-x');
+
+    await page.locator('#form-segnatura').fill('SCHEDA-Y nuova');
+    await page.evaluate(() => (window as any).editItem('a4-x'));
+
+    await expect.poll(async () => (await schedaPerId(page, 'a4-y')).segnatura).toBe('SCHEDA-Y nuova');
+    await expect(page.locator('#view-add')).toBeVisible();
+    await expect(page.locator('#form-id')).toHaveValue('a4-x');
+    await expect(page.locator('#form-segnatura')).toHaveValue('SCHEDA-X');
+    expect(await page.evaluate(() => (window as any).isFormDirty)).toBe(false);
+    expect(await schedaPerId(page, 'a4-x')).toEqual(x);
+  });
+
   test('Ctrl+N apre la vista add e mette il focus sulla segnatura', async ({ page, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Form');
 
