@@ -1,6 +1,6 @@
 # ArchiScanner — informativa sulla privacy
 
-Ultimo aggiornamento: 4 dicembre 2026. In inglese: [PRIVACY_POLICY.en.md](PRIVACY_POLICY.en.md).
+Ultimo aggiornamento: 22 dicembre 2026. In inglese: [PRIVACY_POLICY.en.md](PRIVACY_POLICY.en.md).
 
 ArchiScanner è l'app Android companion di ArchiView: fotografa documenti d'archivio e li
 consegna all'ArchiView desktop dello stesso utente. Ha anche una sezione **Documenti**, uno
@@ -54,7 +54,7 @@ Quando è acceso, per ogni pagina scansionata partono solo numeri: gli angoli de
 dall'app e quelli dopo la tua correzione; proporzioni del foglio, luminosità media della foto,
 distanza del foglio dai bordi della foto, se è una pagina doppia; se lo scatto automatico è partito
 e dopo quanto tempo, se la pagina è stata segnata come sfocata o rifatta; inoltre modello del
-telefono, versione di Android e versione dell'app. **Nessuna immagine**, nessun testo, titolo,
+telefono e versione dell'app. **Nessuna immagine**, nessun testo, titolo,
 segnatura o nome di archivio, nessun dato dell'account Google.
 
 I dati sono legati a un codice casuale generato all'installazione, che non identifica né te né il

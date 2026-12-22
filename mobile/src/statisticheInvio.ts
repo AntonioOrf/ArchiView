@@ -46,7 +46,6 @@ async function posta(url: string, imp: Impostazioni, pagine: PaginaStat[]): Prom
       body: JSON.stringify({
         id: imp.idAnonimo,
         app: etichetta(versioneApp() || '?'),
-        android: etichetta(String(Platform.Version)),
         telefono: etichetta(`${k.Brand ?? ''} ${k.Model ?? ''}`.trim()),
         pagine
       }),

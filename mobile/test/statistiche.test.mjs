@@ -1,6 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { etichetta, recordDelLotto } from '../src/statistiche.ts';
+import { disco, fingi } from './fintoFs.mjs';
+
+fingi({
+  'react-native': 'export const Platform = { Version: 34, constants: { Brand: "B", Model: "M" } };',
+  './aggiornaApp': 'export const versioneApp = () => "1.0";'
+});
+
+test('il payload non porta la versione di Android (MB6)', async () => {
+  const corpi = [];
+  globalThis.fetch = async (_url, o) => { corpi.push(JSON.parse(o.body)); return new Response('{}'); };
+  process.env.EXPO_PUBLIC_HUB_URL = 'https://hub.invalid';
+  disco.set('file:///files/statistiche.json', { testo: '[{"luce":0.5}]', ora: 1 });
+  const { inviaStatistiche } = await import('../src/statisticheInvio.ts');
+  await inviaStatistiche({ aiutaScanner: true, idAnonimo: 'id' });
+  assert.deepEqual(Object.keys(corpi[0]).sort(), ['app', 'id', 'pagine', 'telefono']);
+});
 
 const RETTANGOLO = [0.1, 0.1, 0.9, 0.1, 0.9, 0.9, 0.1, 0.9];
 const CHIAVI = ['auto', 'autoMs', 'corretti', 'doppia', 'luce', 'margine', 'previsti', 'proporzioni', 'rifatta', 'sfocata'];

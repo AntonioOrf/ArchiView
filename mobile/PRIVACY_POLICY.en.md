@@ -1,6 +1,6 @@
 # ArchiScanner — privacy policy
 
-Last updated: 4 December 2026. Translation of [PRIVACY_POLICY.md](PRIVACY_POLICY.md); if the two
+Last updated: 22 December 2026. Translation of [PRIVACY_POLICY.md](PRIVACY_POLICY.md); if the two
 differ, the Italian text prevails.
 
 ArchiScanner is the Android companion app of ArchiView: it photographs archival documents and
@@ -55,8 +55,8 @@ turn it off from there at any time: from then on nothing more leaves.
 When it is on, for every scanned page only numbers leave: the sheet corners proposed by the app
 and those after your correction; the sheet's proportions, the photo's average brightness, the
 distance of the sheet from the photo's edges, whether it is a double page; whether the automatic
-shot fired and after how long, whether the page was marked as blurry or retaken; also phone model,
-Android version and app version. **No images**, no text, title, shelfmark or archive name, no
+shot fired and after how long, whether the page was marked as blurry or retaken; also phone model
+and app version. **No images**, no text, title, shelfmark or archive name, no
 Google account data.
 
 The data is tied to a random code generated at installation, which identifies neither you nor the
