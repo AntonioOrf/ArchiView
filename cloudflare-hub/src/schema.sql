@@ -8,13 +8,15 @@ CREATE TABLE IF NOT EXISTS repos (
 );
 
 CREATE TABLE IF NOT EXISTS members (
-  member_id  TEXT PRIMARY KEY,
-  repo_id    TEXT NOT NULL,
-  label      TEXT,
-  key_hash   TEXT NOT NULL UNIQUE,
-  role       TEXT NOT NULL DEFAULT 'member',
-  revoked_at INTEGER,
-  created_at INTEGER NOT NULL
+  member_id   TEXT PRIMARY KEY,
+  repo_id     TEXT NOT NULL,
+  label       TEXT,
+  key_hash    TEXT NOT NULL UNIQUE,
+  role        TEXT NOT NULL DEFAULT 'member',
+  revoked_at  INTEGER,
+  created_at  INTEGER NOT NULL,
+  expires_at  INTEGER,
+  redeemed_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_members_repo ON members(repo_id);
 

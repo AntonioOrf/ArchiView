@@ -13,13 +13,14 @@ su Drive personale). Il client sta nel main di ArchiView: `src/main/ipc/hubIpc.t
 | `POST /api/repos/:id/push` | `Bearer` membro/owner | `{parentVersion, database}` → `{version}` (409 su conflitto) |
 | `DELETE /api/repos/:id` | owner | cancella repo, versioni, membri e indice allegati (i file su Drive restano) |
 | `GET /api/repos/:id/members` | owner | → `{members:[…]}` |
-| `POST /api/repos/:id/members` | owner | `{label?}` → `201 {memberId, memberKey}` |
+| `POST /api/repos/:id/members` | owner | `{label?}` → `201 {memberId, memberKey}`: chiave d'invito, vale 7 giorni e apre solo `redeem` |
+| `POST /api/repos/:id/members/redeem` | chiave d'invito | → `{memberKey}` definitiva (la vecchia smette di valere) oppure `{giaDefinitiva:true}` per i membri senza scadenza |
 | `DELETE /api/repos/:id/members/:mid` | owner | → revoca soft |
-| `GET /api/repos/:id/attachments/index` | membro | → `{files, chunks}` |
-| `POST /api/repos/:id/attachments/index` | membro | `{files?, chunks?}` upsert last-writer-wins |
+| `GET /api/repos/:id/attachments/index` | membro | → `{files, chunks, selfMemberId}`; `uploaderRevocato` sui chunk di un membro revocato |
+| `POST /api/repos/:id/attachments/index` | membro | `{files?, chunks?}` → `{applied, ignorati}`: i file altrui non si modificano |
 | `DELETE /api/repos/:id/attachments/chunks/:hash` | uploader/owner | pulizia post-revoca |
 | `POST /api/repos/:id/realtime-auth` | membro/owner | `{socketId, channel}` → `{auth}`: firma per iscriversi a `private-repo-:id` |
-| `POST /api/scanner/statistiche` | nessuna, limiti per IP (5/min, 50/giorno, 500/giorno in tutto) | `{id, app, android, telefono, pagine[1..100]}` → `{ricevute}`; corpo ≤64 KB |
+| `POST /api/scanner/statistiche` | nessuna, limiti per IP (5/min, 50/giorno, 500/giorno in tutto) | `{id, app, android?, telefono, pagine[1..100]}` → `{ricevute}`; corpo ≤64 KB |
 
 Le statistiche dello scanner (ArchiScanner, opzione «Aiuta a migliorare lo scanner») vanno in
 `scanner_pagine`, una riga per pagina con i soli campi ammessi da `routes/scanner.ts`: niente
@@ -37,7 +38,12 @@ relay aperto `/api/ping` è stato rimosso.
 
 Le chiavi (owner/membro) sono 32 byte random base64url, mostrate **una sola volta**;
 sul server resta solo lo SHA-256 hex. Il DB è gzippato e spezzato in righe ≤900KB;
-retention delle ultime `MAX_VERSIONS` versioni (default 20).
+retention delle ultime `MAX_VERSIONS` versioni (default 20), meno se insieme superano
+`MAX_REPO_MB` (default 50 MB compressi): si tolgono le più vecchie, mai la corrente.
+
+Limiti per repository: 30 richieste al minuto e 1.000 al giorno per `push` e per
+`attachments/index` (`429`), 50.000 righe e 40 MB di indice allegati (`413`). I limiti per IP
+valgono sul prefisso /64 per IPv6.
 
 ## Setup
 
@@ -51,6 +57,10 @@ npx wrangler d1 create archiview-hub
 # 2. Applica lo schema (locale per wrangler dev, remoto per la produzione)
 npm run migrate:local
 npm run migrate
+
+# 2b. Solo per un database creato prima degli inviti monouso (12/2026), PRIMA del deploy
+npx wrangler d1 execute archiview-hub --remote --command "ALTER TABLE members ADD COLUMN expires_at INTEGER"
+npx wrangler d1 execute archiview-hub --remote --command "ALTER TABLE members ADD COLUMN redeemed_at INTEGER"
 
 # 3. Secret (NON committare). CREATE_SECRET va poi bakeato nel client.
 npx wrangler secret put CREATE_SECRET
@@ -85,8 +95,11 @@ Con `npm run dev` attivo su un'altra shell:
 node test/smoke.mjs http://localhost:8787 dev-secret
 ```
 
-Copre: create → push v1 → pull → push concorrente (409) → add/revoke membro
-(chiave revocata → 401) → indice allegati → ping.
+Copre: create → push v1 → pull → push concorrente (409) → invito, riscatto e revoca di un membro
+(chiave revocata → 403) → indice allegati → limite di creazione.
+
+`node test/e2e.mjs <url> dev-secret [cartella di --persist-to]`: con la cartella prova anche inviti
+scaduti, membri di prima e versioni senza dati, modificando il D1 locale.
 
 Statistiche dello scanner (validazione, 413, 429, nessuna lettura pubblica):
 

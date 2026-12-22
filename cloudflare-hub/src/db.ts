@@ -52,7 +52,7 @@ export async function readVersion(
   ).bind(repoId, version).all<{ data: unknown }>();
 
   const parts = (rows.results ?? []).map((r) => toU8(r.data));
-  if (parts.length === 0) return { version, database: EMPTY_DB };
+  if (parts.length === 0) throw new Error('VERSIONE_SENZA_DATI');
 
   const jsonBytes = await gunzip(concat(parts));
   return { version, database: JSON.parse(new TextDecoder().decode(jsonBytes)) };
@@ -148,13 +148,16 @@ export async function writeVersion(
   return false;
 }
 
-export async function pruneVersions(env: Env, repoId: string, keep: number): Promise<void> {
-  const threshold = await env.DB.prepare(
-    'SELECT MAX(version) AS maxv FROM versions WHERE repo_id = ?'
-  ).bind(repoId).first<{ maxv: number | null }>();
-  const maxv = threshold?.maxv ?? 0;
-  const cutoff = maxv - keep;
-  if (cutoff <= 0) return;
+export async function pruneVersions(env: Env, repoId: string, keep: number, maxBytes: number): Promise<void> {
+  const righe = await env.DB.prepare(
+    'SELECT version, SUM(LENGTH(data)) AS byte FROM version_blobs WHERE repo_id = ? GROUP BY version ORDER BY version DESC'
+  ).bind(repoId).all<{ version: number; byte: number }>();
+  let byte = 0;
+  const cutoff = (righe.results ?? []).find((r, i) => {
+    byte += r.byte;
+    return i > 0 && (i >= keep || byte > maxBytes);
+  })?.version;
+  if (!cutoff) return;
 
   await env.DB.batch([
     env.DB.prepare('DELETE FROM version_blobs WHERE repo_id = ? AND version <= ?').bind(repoId, cutoff),

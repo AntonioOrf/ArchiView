@@ -2,6 +2,9 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createHmac, createHash } from 'node:crypto';
 import http from 'node:http';
 import net from 'node:net';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const SEGRETO = 'segreto-di-prova';
 const CHIAVE_PUSHER = 'chiave-pubblica-di-prova';
@@ -38,7 +41,9 @@ async function main() {
   const BASE = `http://127.0.0.1:${porta}`;
 
   const env = { ...process.env, WRANGLER_SEND_METRICS: 'false' };
-  const schema = spawnSync('npx', ['wrangler', 'd1', 'execute', 'archiview-hub', '--local', '--file=./src/schema.sql'],
+  const stato = mkdtempSync(join(tmpdir(), 'av-realtime-'));
+  const persistenza = ['--persist-to', `"${stato}"`];
+  const schema = spawnSync('npx', ['wrangler', 'd1', 'execute', 'archiview-hub', '--local', ...persistenza, '--file=./src/schema.sql'],
     { env, shell: true, encoding: 'utf8' });
   if (schema.status !== 0) throw new Error('schema locale non applicato:\n' + schema.stderr);
 
@@ -46,7 +51,7 @@ async function main() {
     CREATE_SECRET, PUSHER_APP_ID: APP_ID, PUSHER_KEY: CHIAVE_PUSHER, PUSHER_SECRET: SEGRETO,
     PUSHER_CLUSTER: 'eu', PUSHER_HOST: `http://127.0.0.1:${portaPusher}`,
   };
-  const args = ['wrangler', 'dev', '--local', '--ip', '127.0.0.1', '--port', String(porta),
+  const args = ['wrangler', 'dev', '--local', '--ip', '127.0.0.1', '--port', String(porta), ...persistenza,
     ...Object.entries(vars).flatMap(([k, v]) => ['--var', `${k}:${v}`])];
   const worker = spawn('npx', args, { env, shell: true, stdio: ['ignore', 'pipe', 'pipe'] });
   let logWorker = '';
@@ -75,9 +80,13 @@ async function main() {
     const { repoId, ownerKey } = await r.json();
     ok(r.status === 201 && repoId && ownerKey, 'repo creato');
     r = await post(`/api/repos/${repoId}/members`, ownerKey, { label: 'B' });
-    const { memberKey, memberId } = await r.json();
-    ok(!!memberKey, 'membro B creato');
+    const { memberKey: invito, memberId } = await r.json();
     const canale = `private-repo-${repoId}`;
+    r = await post(`/api/repos/${repoId}/realtime-auth`, invito, { socketId: '1.2', channel: canale });
+    ok(r.status === 403, 'invito non riscattato → 403');
+    r = await post(`/api/repos/${repoId}/members/redeem`, invito, {});
+    const { memberKey } = await r.json();
+    ok(!!memberKey, 'membro B creato');
 
     console.log('\n── Autorizzazione dei canali privati');
     const socketId = '123456.7890123';
@@ -127,6 +136,7 @@ async function main() {
     worker.kill();
     if (process.platform === 'win32' && worker.pid) spawnSync('taskkill', ['/pid', String(worker.pid), '/T', '/F']);
     pusher.close();
+    try { rmSync(stato, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch {}
   }
 
   console.log(`\n══ Risultato: ${passed} passati, ${failed} falliti`);

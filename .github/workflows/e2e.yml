@@ -94,7 +94,7 @@ jobs:
             curl -s -m 5 -o /dev/null "http://127.0.0.1:$porta/" || { cat "$RUNNER_TEMP"/hub-*.log; exit 1; }
           done
           node test/smoke.mjs http://127.0.0.1:8788 dev-secret
-          node test/e2e.mjs http://127.0.0.1:8789 dev-secret
+          node test/e2e.mjs http://127.0.0.1:8789 dev-secret "$RUNNER_TEMP/hub-e2e"
           node test/produzione.mjs http://127.0.0.1:8790 dev-secret
           cd ..
           ARCHIVIEW_HUB_LOCALE=http://127.0.0.1:8790 ARCHIVIEW_HUB_SECRET=dev-secret npx playwright test --project=manuali hub-locale

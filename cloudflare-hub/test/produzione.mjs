@@ -32,8 +32,11 @@ async function main() {
     r = await fetch(`${BASE}/api/repos/${repoId}/members`, {
       method: 'POST', headers: auth(ownerKey), body: JSON.stringify({ label: 'ci' }),
     });
+    const invito = (await j(r))?.memberKey;
+    ok(r.status === 201 && !!invito, 'invito membro → 201');
+    r = await fetch(`${BASE}/api/repos/${repoId}/members/redeem`, { method: 'POST', headers: auth(invito) });
     const memberKey = (await j(r))?.memberKey;
-    ok(r.status === 201 && !!memberKey, 'invito membro → 201');
+    ok(r.status === 200 && !!memberKey, 'riscatto dell\'invito → 200');
 
     r = await fetch(`${BASE}/api/repos/${repoId}/push`, {
       method: 'POST', headers: auth(ownerKey),

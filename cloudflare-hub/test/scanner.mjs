@@ -30,6 +30,10 @@ async function main() {
   let d = await r.json().catch(() => null);
   assert(r.status === 200 && d?.ricevute === 2, 'lotto valido con 2 pagine → 200 {ricevute: 2}');
 
+  r = await invia(lotto({ android: undefined }), ip);
+  assert(r.status === 200, 'versione di Android assente → 200');
+  r = await invia(lotto({ android: '<script>' }), ip);
+  assert(r.status === 400, 'versione di Android non ammessa → 400');
   r = await invia('{non json', ip);
   assert(r.status === 400, 'JSON rotto → 400');
   r = await invia(lotto({ id: 'pasquale@example.com' }), ip);

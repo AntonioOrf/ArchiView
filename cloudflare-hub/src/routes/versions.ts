@@ -30,7 +30,13 @@ export async function handleGetVersion(
   }
   const n = Number(nRaw);
 
-  const result = await readVersion(env, repoId, n);
+  let result;
+  try {
+    result = await readVersion(env, repoId, n);
+  } catch (e: any) {
+    if (e?.message === 'VERSIONE_SENZA_DATI') return err(503, 'Versione non disponibile al momento, riprova.');
+    throw e;
+  }
   if (!result) return err(404, 'Versione non disponibile (eliminata dalla retention o inesistente).');
 
   return json({ version: result.version, database: result.database });

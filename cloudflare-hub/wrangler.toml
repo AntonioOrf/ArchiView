@@ -11,6 +11,7 @@ database_id = "44cd0b73-818b-4f3f-8437-47f5a79966f1"
 [vars]
 MAX_VERSIONS = "20"
 MAX_PUSH_MB = "20"
+MAX_REPO_MB = "50"
 CREATE_MAX_PER_IP_MIN = "5"    # burst per-IP al minuto
 CREATE_MAX_PER_IP_DAY = "20"   # quota per-IP al giorno
 CREATE_MAX_GLOBAL_DAY = "500"  # tetto globale al giorno

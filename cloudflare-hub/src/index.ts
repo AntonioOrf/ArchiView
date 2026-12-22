@@ -3,7 +3,7 @@ import { err, json, preflight } from './http';
 import { handleCreateRepo, handleDeleteRepo } from './routes/repos';
 import { handlePull } from './routes/pull';
 import { handlePush } from './routes/push';
-import { handleAddMember, handleListMembers, handleRevokeMember } from './routes/members';
+import { handleAddMember, handleListMembers, handleRedeemInvite, handleRevokeMember } from './routes/members';
 import { handleGetVersion, handleListVersions } from './routes/versions';
 import { handleDeleteChunk, handleGetIndex, handlePutIndex } from './routes/attachments';
 import { handleRealtimeAuth } from './routes/realtime';
@@ -52,6 +52,9 @@ export default {
         if (seg.length === 4 && seg[3] === 'members') {
           if (M === 'GET') return handleListMembers(req, env, repoId);
           if (M === 'POST') return handleAddMember(req, env, repoId);
+        }
+        if (seg.length === 5 && seg[3] === 'members' && seg[4] === 'redeem' && M === 'POST') {
+          return handleRedeemInvite(req, env, repoId);
         }
         if (seg.length === 5 && seg[3] === 'members' && M === 'DELETE') {
           return handleRevokeMember(req, env, repoId, seg[4]);

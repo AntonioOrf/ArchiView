@@ -1,5 +1,15 @@
+import { spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+
 const BASE = (process.argv[2] || 'http://localhost:8787').replace(/\/$/, '');
 const CREATE_SECRET = process.argv[3] || 'dev-secret';
+const PERSISTENZA = process.argv[4] || '';
+
+function sql(comando) {
+  const r = spawnSync('npx', ['wrangler', 'd1', 'execute', 'archiview-hub', '--local', '--persist-to', `"${PERSISTENZA}"`, '--command', `"${comando}"`],
+    { shell: true, encoding: 'utf8', env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
+  if (r.status !== 0) throw new Error('SQL locale fallito:\n' + r.stdout + r.stderr);
+}
 
 let passed = 0, failed = 0;
 function ok(cond, msg) {
@@ -10,6 +20,22 @@ async function j(res) { try { return await res.json(); } catch { return null; } 
 const auth = (key) => ({ Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' });
 
 function section(title) { console.log(`\n── ${title}`); }
+
+const ipCasuale = () => `198.51.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250) + 1}`;
+const creaRepo = (ip) => fetch(`${BASE}/api/repos`, {
+  method: 'POST',
+  headers: { 'X-Create-Secret': CREATE_SECRET, 'Content-Type': 'application/json', 'CF-Connecting-IP': ip },
+  body: '{}',
+});
+const riscatta = (repoId, chiave) => fetch(`${BASE}/api/repos/${repoId}/members/redeem`, { method: 'POST', headers: auth(chiave) });
+async function invita(repoId, ownerKey, label) {
+  const r = await fetch(`${BASE}/api/repos/${repoId}/members`, { method: 'POST', headers: auth(ownerKey), body: JSON.stringify({ label }) });
+  return { stato: r.status, ...(await j(r)) };
+}
+async function nuovoMembro(repoId, ownerKey, label) {
+  const { memberId, memberKey } = await invita(repoId, ownerKey, label);
+  return { memberId, memberKey: (await j(await riscatta(repoId, memberKey)))?.memberKey };
+}
 
 async function main() {
   console.log('BASE =', BASE);
@@ -71,12 +97,21 @@ async function main() {
   ok(r.status === 200 && d.chunks?.length === 1 && d.files?.[0]?.fileName === 'scan-01.pdf', 'get indice → chunk+file');
 
   section('Scenario 4 — Invita membro B, pull con chiave membro');
-  r = await fetch(`${BASE}/api/repos/${repoId}/members`, {
-    method: 'POST', headers: auth(ownerKey), body: JSON.stringify({ label: 'Utente B' }),
-  });
+  d = await invita(repoId, ownerKey, 'Utente B');
+  ok(d.stato === 201 && d.memberKey && d.memberId, 'A invita B → 201 {memberId, memberKey}');
+  const memberId = d.memberId, invitoB = d.memberKey;
+  r = await fetch(`${BASE}/api/repos/${repoId}/pull`, { headers: auth(invitoB) });
   d = await j(r);
-  ok(r.status === 201 && d?.memberKey && d?.memberId, 'A invita B → 201 {memberId, memberKey}');
-  const memberId = d.memberId, memberKey = d.memberKey;
+  ok(r.status === 403 && /aggiorna ArchiView/i.test(d?.error), 'invito non riscattato: pull → 403 con l\'invito ad aggiornare');
+  const doppio = await Promise.all([riscatta(repoId, invitoB), riscatta(repoId, invitoB)]);
+  ok(doppio.map((x) => x.status).sort().join() === '200,401', `due riscatti insieme → uno solo riesce (${doppio.map((x) => x.status)})`);
+  const memberKey = (await j(doppio.find((x) => x.status === 200) || doppio[0]))?.memberKey;
+  ok(typeof memberKey === 'string' && memberKey !== invitoB, 'il riscatto dà una chiave nuova');
+  ok((await riscatta(repoId, invitoB)).status === 401, 'secondo riscatto → 401');
+  r = await fetch(`${BASE}/api/repos/${repoId}/pull`, { headers: auth(invitoB) });
+  ok(r.status === 401, 'il codice dopo il riscatto non apre niente → 401');
+  r = await riscatta(repoId, memberKey);
+  ok(r.status === 200 && (await j(r))?.giaDefinitiva === true, 'riscatto con una chiave già definitiva → 200, chiave invariata');
 
   r = await fetch(`${BASE}/api/repos/${repoId}/pull`, { headers: auth(memberKey) });
   d = await j(r);
@@ -111,6 +146,34 @@ async function main() {
   r = await fetch(`${BASE}/api/repos/${repoId}/attachments/index`, { headers: auth(memberKey) });
   d = await j(r);
   ok(d.chunks?.find((c) => c.hash === hashB)?.driveFileId === 'SECONDO', 'B aggiorna il proprio chunk');
+
+  const inviaFile = async (key, file) => j(await fetch(`${BASE}/api/repos/${repoId}/attachments/index`, {
+    method: 'POST', headers: auth(key), body: JSON.stringify({ files: [file] }),
+  }));
+  const voce = async (nome) => (await j(await fetch(`${BASE}/api/repos/${repoId}/attachments/index`, { headers: auth(ownerKey) })))
+    .files.find((f) => f.fileName === nome);
+  for (const hashes of [[hashB], []]) {
+    d = await inviaFile(memberKey, { fileName: 'scan-01.pdf', hashes, lastModified: 300 });
+    ok(d?.ignorati?.[0] === 'scan-01.pdf', `B riscrive gli hash di un file di A (${hashes.length}) → ignorato e segnalato`);
+    await inviaFile(memberKey, { fileName: 'scan-01.pdf', hashes, lastModified: 310, deleted: true });
+    const v = await voce('scan-01.pdf');
+    ok(v?.deleted === false && v.hashes.join() === hash, 'in due passi il file di A resta com\'era');
+  }
+  d = await inviaFile(memberKey, { fileName: 'scan-01.pdf', hashes: [hash], lastModified: 320 });
+  ok(d?.ignorati?.length === 0, 'la stessa lista di hash è ammessa');
+  const assente = 'd'.repeat(64);
+  await inviaFile(ownerKey, { fileName: 'senza-chunk.pdf', hashes: [assente], lastModified: 200 });
+  await inviaFile(memberKey, { fileName: 'senza-chunk.pdf', hashes: [assente], lastModified: 300, deleted: true });
+  ok((await voce('senza-chunk.pdf'))?.deleted === false, 'un chunk assente dalla tabella non passa come proprio');
+  await inviaFile(memberKey, { fileName: 'di-b.pdf', hashes: [hashB], lastModified: 200 });
+  await inviaFile(memberKey, { fileName: 'di-b.pdf', hashes: [hashB, hashB], lastModified: 300 });
+  ok((await voce('di-b.pdf'))?.hashes.length === 2, 'B modifica il proprio file');
+  await inviaFile(memberKey, { fileName: 'di-b.pdf', hashes: [hashB], lastModified: 400, deleted: true });
+  ok((await voce('di-b.pdf'))?.deleted === true, 'B elimina il proprio file');
+  await inviaFile(memberKey, { fileName: 'di-b.pdf', hashes: [hashB], lastModified: 500 });
+  ok((await voce('di-b.pdf'))?.deleted === false, 'B lo ripristina');
+  await inviaFile(memberKey, { fileName: 'mai-esistito.pdf', hashes: [hashB], lastModified: 200, deleted: true });
+  ok((await voce('mai-esistito.pdf')) === undefined, 'eliminare un file mai registrato non aggiunge righe');
 
   section('Scenario 5 — Conflitto concorrente');
   r = await fetch(`${BASE}/api/repos/${repoId}/push`, {
@@ -153,11 +216,42 @@ async function main() {
   r = await fetch(`${BASE}/api/repos/${repoId}/pull`, { headers: auth('chiave-mai-esistita') });
   ok(r.status === 401, 'chiave inventata → 401');
 
-  section('Scenario 7 — Cancellazione del repository');
-  r = await fetch(`${BASE}/api/repos/${repoId}/members`, {
-    method: 'POST', headers: auth(ownerKey), body: JSON.stringify({ label: 'Utente C' }),
+  section('Scenario 6b — I chunk di un membro revocato');
+  const { memberKey: memberKeyC } = await nuovoMembro(repoId, ownerKey, 'Utente C');
+  const chunkDi = async (h) => (await j(await fetch(`${BASE}/api/repos/${repoId}/attachments/index`, { headers: auth(memberKeyC) })))
+    .chunks.find((c) => c.hash === h);
+  let c = await chunkDi(hashB);
+  ok(c?.driveFileId === 'SECONDO' && c.uploaderRevocato === true, 'il chunk di B resta nell\'indice, segnato');
+  ok((await chunkDi(hash))?.uploaderRevocato === undefined, 'il chunk di A non è segnato');
+  await inviaFile(memberKeyC, { fileName: 'di-b.pdf', hashes: [hashB], lastModified: 600, deleted: true });
+  ok((await voce('di-b.pdf'))?.deleted === false, 'il file di un revocato resta altrui');
+  await fetch(`${BASE}/api/repos/${repoId}/attachments/index`, {
+    method: 'POST', headers: auth(memberKeyC),
+    body: JSON.stringify({ chunks: [hash, hashB].map((h) => ({ hash: h, url: 'https://drive.google.com/uc?export=download&id=DAC', driveFileId: 'DAC' })) }),
   });
-  const memberKeyC = (await j(r))?.memberKey;
+  c = await chunkDi(hashB);
+  ok(c?.driveFileId === 'DAC' && c.uploaderRevocato === undefined, 'C riprende il chunk del revocato');
+  ok((await chunkDi(hash))?.driveFileId === 'FILEID', 'C non riprende il chunk di un membro attivo');
+  const revocato = await invita(repoId, ownerKey, 'Utente D');
+  await fetch(`${BASE}/api/repos/${repoId}/members/${revocato.memberId}`, { method: 'DELETE', headers: auth(ownerKey) });
+  ok((await riscatta(repoId, revocato.memberKey)).status === 403, 'invito revocato prima del riscatto → 403');
+
+  if (PERSISTENZA) {
+    section('Scenario 6c — Inviti scaduti e di prima, versione senza dati');
+    const scaduto = await invita(repoId, ownerKey, 'Scaduto');
+    const diPrima = await invita(repoId, ownerKey, 'Di prima');
+    sql(`UPDATE members SET expires_at = 1 WHERE member_id = '${scaduto.memberId}'; UPDATE members SET expires_at = NULL WHERE member_id = '${diPrima.memberId}'; DELETE FROM version_blobs WHERE repo_id = '${repoId}' AND version = 1`);
+    r = await riscatta(repoId, scaduto.memberKey);
+    ok(r.status === 403 && /scaduto/i.test((await j(r))?.error), 'invito scaduto → 403');
+    r = await fetch(`${BASE}/api/repos/${repoId}/pull`, { headers: auth(diPrima.memberKey) });
+    ok(r.status === 200, 'membro di prima (expires_at NULL) → continua a sincronizzare');
+    r = await riscatta(repoId, diPrima.memberKey);
+    ok(r.status === 200 && (await j(r))?.giaDefinitiva === true, 'il suo invito resta valido com\'era');
+    r = await fetch(`${BASE}/api/repos/${repoId}/versions/1`, { headers: auth(ownerKey) });
+    ok(r.status === 503, 'versione senza dati → 503, mai {}');
+  }
+
+  section('Scenario 7 — Cancellazione del repository');
   r = await fetch(`${BASE}/api/repos/${repoId}`, { method: 'DELETE', headers: auth(memberKeyC) });
   ok(r.status === 403, 'membro C cancella il repo → 403');
   r = await fetch(`${BASE}/api/repos/${repoId}`, { method: 'DELETE', headers: auth('chiave-mai-esistita') });
@@ -172,17 +266,42 @@ async function main() {
   ok(r.status === 401, 'seconda cancellazione → 401');
 
   section('Extra — Rate-limit creazione (Fase 5)');
-  const rlIp = `198.51.100.${Math.floor(Math.random() * 250) + 1}`;
-  const createAs = () => fetch(`${BASE}/api/repos`, {
-    method: 'POST',
-    headers: { 'X-Create-Secret': CREATE_SECRET, 'Content-Type': 'application/json', 'CF-Connecting-IP': rlIp },
-    body: '{}',
-  });
+  const rlIp = ipCasuale();
   let rl = { status: 0 };
-  for (let i = 0; i < 5; i++) rl = await createAs();
+  for (let i = 0; i < 5; i++) rl = await creaRepo(rlIp);
   ok(rl.status === 201, '5 create/min stesso IP → tutte 201');
-  rl = await createAs();
+  rl = await creaRepo(rlIp);
   ok(rl.status === 429 && rl.headers.get('Retry-After'), '6ª create/min stesso IP → 429 + Retry-After');
+  const rete = `2001:db8:${randomBytes(2).toString('hex')}:${randomBytes(2).toString('hex')}`;
+  for (let i = 1; i <= 5; i++) rl = await creaRepo(`${rete}::${i}`);
+  ok(rl.status === 201, '5 create/min dallo stesso /64 IPv6 → tutte 201');
+  rl = await creaRepo(`${rete}:a:b:c:d`);
+  ok(rl.status === 429, '6ª create/min da un altro indirizzo dello stesso /64 → 429');
+
+  section('Extra — Quote per repository');
+  const q = await j(await creaRepo(ipCasuale()));
+  const scrivi = (percorso, corpo) => fetch(`${BASE}/api/repos/${q.repoId}${percorso}`, { method: 'POST', headers: auth(q.ownerKey), body: JSON.stringify(corpo) });
+  for (let v = 0; v < 5; v++) {
+    r = await scrivi('/push', { parentVersion: v, database: { dati: randomBytes(14 * 1024 * 1024).toString('base64') } });
+    if (r.status !== 200) break;
+  }
+  ok(r.status === 200, 'cinque versioni da 14 MB → il push non si blocca mai');
+  d = await j(await fetch(`${BASE}/api/repos/${q.repoId}/versions`, { headers: auth(q.ownerKey) }));
+  ok(d.versions?.map((v) => v.version).join() === '5,4,3', `oltre 50 MB si tolgono le versioni più vecchie (${d.versions?.map((v) => v.version)})`);
+
+  const chunkN = (n) => ({ hash: n.toString(16).padStart(64, '0'), url: 'https://drive.google.com/uc?id=x' });
+  r = await scrivi('/attachments/index', { chunks: [chunkN(0)] });
+  ok(r.status === 200, 'primo chunk → 200');
+  r = await scrivi('/attachments/index', { chunks: Array.from({ length: 50000 }, (_, i) => chunkN(i + 1)) });
+  ok(r.status === 413, `oltre 50.000 righe di indice → 413 (${r.status})`);
+
+  for (const [percorso, corpo] of [['/push', { parentVersion: 0, database: {} }], ['/attachments/index', {}]]) {
+    let n = 0;
+    do { r = await scrivi(percorso, corpo); n++; } while (r.status !== 429 && n < 70);
+    ok(r.status === 429 && r.headers.get('Retry-After'), `${percorso} oltre 30 al minuto → 429 (dopo ${n})`);
+  }
+  r = await fetch(`${BASE}/api/repos/${q.repoId}/pull?ifVersionNot=5`, { headers: auth(q.ownerKey) });
+  ok(r.status === 200, 'la lettura resta libera');
 
   console.log(`\n══ Risultato: ${passed} passati, ${failed} falliti`);
   process.exit(failed ? 1 : 0);

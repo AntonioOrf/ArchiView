@@ -2,6 +2,7 @@ export interface Env {
   DB: D1Database;
   MAX_VERSIONS: string;
   MAX_PUSH_MB: string;
+  MAX_REPO_MB?: string;
   CREATE_MAX_PER_IP_MIN?: string;
   CREATE_MAX_PER_IP_DAY?: string;
   CREATE_MAX_GLOBAL_DAY?: string;

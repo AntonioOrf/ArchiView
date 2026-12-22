@@ -1,7 +1,8 @@
 import type { Env } from '../types';
 import { bearer, resolveAuth, rispostaNegata } from '../auth';
 import { pruneVersions, writeVersion } from '../db';
-import { err, json } from '../http';
+import { err, json, tooMany } from '../http';
+import { enforceRepoLimits } from '../ratelimit';
 import { EVENTO_AGGIORNATO, canaleRepo, pubblica } from '../pusher';
 
 export async function handlePush(req: Request, env: Env, repoId: string, ctx?: ExecutionContext): Promise<Response> {
@@ -13,6 +14,9 @@ export async function handlePush(req: Request, env: Env, repoId: string, ctx?: E
   if (clen && clen > maxMb * 1024 * 1024) {
     return err(413, `Payload troppo grande (max ${maxMb}MB).`);
   }
+
+  const limite = await enforceRepoLimits(env, 'push', repoId);
+  if (!limite.ok) return tooMany(limite.reason, limite.retryAfterSec);
 
   let body: { parentVersion?: unknown; database?: unknown };
   try {
@@ -46,8 +50,10 @@ export async function handlePush(req: Request, env: Env, repoId: string, ctx?: E
   const newVersion = parentVersion + 1;
 
   try {
-    await pruneVersions(env, repoId, Number(env.MAX_VERSIONS || '20'));
-  } catch {}
+    await pruneVersions(env, repoId, Number(env.MAX_VERSIONS || '20'), Number(env.MAX_REPO_MB || '50') * 1024 * 1024);
+  } catch (e: any) {
+    console.error('[push] pulizia delle versioni fallita:', e?.message || e);
+  }
 
   const notifica = pubblica(env, canaleRepo(repoId), EVENTO_AGGIORNATO, { version: newVersion });
   if (ctx) ctx.waitUntil(notifica);

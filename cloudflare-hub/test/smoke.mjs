@@ -60,7 +60,10 @@ async function main() {
   });
   d = await j(r);
   assert(r.status === 201 && d?.memberKey && d?.memberId, 'add member → 201 {memberId, memberKey}');
-  const { memberId, memberKey } = d;
+  const { memberId } = d;
+  r = await fetch(`${BASE}/api/repos/${repoId}/members/redeem`, { method: 'POST', headers: H(d.memberKey) });
+  const memberKey = (await j(r))?.memberKey;
+  assert(r.status === 200 && memberKey, 'riscatto dell\'invito → 200 {memberKey}');
 
   r = await fetch(`${BASE}/api/repos/${repoId}/pull`, { headers: H(memberKey) });
   assert(r.status === 200, 'pull con chiave membro → 200');

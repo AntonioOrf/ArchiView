@@ -1,6 +1,6 @@
 import type { Env } from '../types';
 import { err, json, tooMany } from '../http';
-import { clientIp, enforceLimits } from '../ratelimit';
+import { clientIp, enforceLimits, prefissoIp } from '../ratelimit';
 
 const MAX_CORPO = 64 * 1024;
 const MAX_PAGINE = 100;
@@ -49,11 +49,12 @@ function pagina(p: any): PaginaScanner | null {
 export function validaLotto(v: any): LottoScanner | null {
   if (!v || typeof v !== 'object') return null;
   if (typeof v.id !== 'string' || !ID.test(v.id)) return null;
-  for (const k of ['app', 'android', 'telefono']) if (typeof v[k] !== 'string' || !ETICHETTA.test(v[k])) return null;
+  const android = v.android ?? '';
+  for (const e of [v.app, android || 'x', v.telefono]) if (typeof e !== 'string' || !ETICHETTA.test(e)) return null;
   if (!Array.isArray(v.pagine) || v.pagine.length < 1 || v.pagine.length > MAX_PAGINE) return null;
   const pagine = v.pagine.map(pagina);
   if (pagine.some((p: PaginaScanner | null) => !p)) return null;
-  return { id: v.id, app: v.app, android: v.android, telefono: v.telefono, pagine };
+  return { id: v.id, app: v.app, android, telefono: v.telefono, pagine };
 }
 
 export async function handleStatisticheScanner(req: Request, env: Env): Promise<Response> {
@@ -65,7 +66,7 @@ export async function handleStatisticheScanner(req: Request, env: Env): Promise<
   const lotto = validaLotto(corpo);
   if (!lotto) return err(400, 'Statistiche non valide.');
 
-  const limite = await enforceLimits(env, 'stat', clientIp(req), { perMinuto: 5, perGiorno: 50, globaleGiorno: 500 });
+  const limite = await enforceLimits(env, 'stat', prefissoIp(clientIp(req)), { perMinuto: 5, perGiorno: 50, globaleGiorno: 500 });
   if (!limite.ok) return tooMany(limite.reason, limite.retryAfterSec);
 
   const ora = Date.now();

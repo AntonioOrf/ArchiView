@@ -18,6 +18,17 @@ export function clientIp(req: Request): string {
   return req.headers.get('CF-Connecting-IP') || req.headers.get('X-Forwarded-For') || 'unknown';
 }
 
+export function prefissoIp(ip: string): string {
+  if (!ip.includes(':')) return ip;
+  const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+  if (v4) return v4[1];
+  const [testa, coda] = ip.toLowerCase().split('::');
+  const a = testa ? testa.split(':') : [];
+  const b = coda ? coda.split(':') : [];
+  const gruppi = coda === undefined ? a : [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b];
+  return gruppi.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':') + '::/64';
+}
+
 async function bump(env: Env, bucket: string, windowStart: number): Promise<number> {
   const row = await env.DB.prepare(
     `INSERT INTO rate_counters(bucket, window_start, count) VALUES(?, ?, 1)
@@ -30,7 +41,7 @@ async function bump(env: Env, bucket: string, windowStart: number): Promise<numb
 export interface Limiti {
   perMinuto: number;
   perGiorno: number;
-  globaleGiorno: number;
+  globaleGiorno?: number;
 }
 
 const MESSAGGI_STANDARD: [string, string, string] = [
@@ -52,7 +63,7 @@ export async function enforceLimits(env: Env, prefisso: string, ip: string, l: L
   if ((await bump(env, `${prefisso}ipday:${ip}`, day)) > l.perGiorno) {
     return { ok: false, retryAfterSec: dayReset, reason: messaggi[1] };
   }
-  if ((await bump(env, `${prefisso}global`, day)) > l.globaleGiorno) {
+  if (l.globaleGiorno && (await bump(env, `${prefisso}global`, day)) > l.globaleGiorno) {
     return { ok: false, retryAfterSec: dayReset, reason: messaggi[2] };
   }
 
@@ -61,8 +72,16 @@ export async function enforceLimits(env: Env, prefisso: string, ip: string, l: L
   return { ok: true, retryAfterSec: 0, reason: '' };
 }
 
+export function enforceRepoLimits(env: Env, prefisso: string, repoId: string): Promise<LimitResult> {
+  return enforceLimits(env, prefisso, repoId, { perMinuto: 30, perGiorno: 1000 }, [
+    'Troppi invii su questo archivio, riprova tra poco.',
+    'Limite giornaliero di invii raggiunto per questo archivio.',
+    '',
+  ]);
+}
+
 export function enforceCreateLimits(env: Env, ip: string): Promise<LimitResult> {
-  return enforceLimits(env, '', ip, {
+  return enforceLimits(env, '', prefissoIp(ip), {
     perMinuto: intVar(env.CREATE_MAX_PER_IP_MIN, 5),
     perGiorno: intVar(env.CREATE_MAX_PER_IP_DAY, 20),
     globaleGiorno: intVar(env.CREATE_MAX_GLOBAL_DAY, 500),
