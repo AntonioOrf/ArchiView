@@ -43,7 +43,7 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
-          npx eas-cli@latest build -p android --profile apk --non-interactive --wait --json > build.json
+          npx eas-cli@28.5.0 build -p android --profile apk --non-interactive --wait --json > build.json
           URL=$(node -p "require('./build.json')[0].artifacts.buildUrl")
           curl -fsSL "$URL" -o "ArchiView-Scanner-${GITHUB_REF_NAME#scanner-v}.apk"
 
