@@ -30,4 +30,4 @@ If you choose to submit an issue report through the application, the information
 We may update this Privacy Policy from time to time. Since the application is distributed as open-source software, any changes to data handling will be reflected in the source code and accompanied by an update to this document.
 
 ## 6. Contact Us
-If you have any questions or concerns about this Privacy Policy or how ArchiView handles your data, please contact us by opening an issue on our GitHub repository: [https://github.com/AntonioOrf/Schedatore](https://github.com/AntonioOrf/Schedatore)
+If you have any questions or concerns about this Privacy Policy or how ArchiView handles your data, please contact us by opening an issue on our GitHub repository: [https://github.com/AntonioOrf/ArchiView](https://github.com/AntonioOrf/ArchiView)

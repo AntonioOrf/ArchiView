@@ -87,7 +87,7 @@ Print a record, a folder or the whole archive, or save it as a PDF, in one of th
 
 ArchiView currently runs on Windows only.
 
-1. Go to the [Releases](https://github.com/AntonioOrf/Schedatore/releases) page of the project on GitHub.
+1. Go to the [Releases](https://github.com/AntonioOrf/ArchiView/releases) page of the project on GitHub.
 2. Download the `.exe` file of the latest release.
 3. Run the downloaded file.
 

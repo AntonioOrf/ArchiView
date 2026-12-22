@@ -5,7 +5,7 @@ import { avviso } from './ui/Avviso';
 import { lingua, t } from './lingua';
 import { avvisoSpazio } from './spazio';
 
-export const informativa = () => `https://github.com/AntonioOrf/Schedatore/blob/main/mobile/PRIVACY_POLICY${lingua() === 'en' ? '.en' : ''}.md`;
+export const informativa = () => `https://github.com/AntonioOrf/ArchiView/blob/main/mobile/PRIVACY_POLICY${lingua() === 'en' ? '.en' : ''}.md`;
 
 export function fotocameraConsentita(): boolean {
   try { return VisionCamera.cameraPermissionStatus === 'authorized'; }
