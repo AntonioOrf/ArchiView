@@ -165,6 +165,106 @@ test.describe('Vista Form (add/edit)', () => {
     expect(await schedaPerId(page, 'a4-x')).toEqual(x);
   });
 
+  const seminaScheda = (page: any) => page.evaluate(() => {
+    (window as any).appData.manoscritti.push(
+      { id: 'rn3', segnatura: 'SEG-PRIMA', cartella: '', tipoDocumento: 'imbreviature', lastModified: 1000 });
+  });
+  const sincronizzaDalCollega = (page: any, modifiche: Record<string, any>) => page.evaluate(async (m: Record<string, any>) => {
+    const w = window as any;
+    const base = structuredClone(w.appData.manoscritti.find((x: any) => x.id === 'rn3'));
+    w.appData.baseObjects = { rn3: base };
+    w.appData.baseHashes = { rn3: w.getRecordHash(base) };
+    const remoto = { ...structuredClone(base), ...m, lastModified: Date.now() + 1000 };
+    await w.sincronizzaEUnisciDati({ manoscritti: [remoto], cartelle: [] });
+  }, modifiche);
+  const avvisoContesi = (page: any) => page.locator('#toast-container > *')
+    .filter({ hasText: /Cambiati anche altrove|Also changed elsewhere/ });
+
+  test('RN3: salvare il modulo non riporta indietro i campi cambiati dal collega', async ({ page, userDataDir }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Form');
+    await seminaScheda(page);
+    await page.evaluate(() => (window as any).editItem('rn3'));
+    await page.locator('#dyn-Notaio').fill('Ser Utente');
+    await sincronizzaDalCollega(page, {
+      segnatura: 'SEG-COLLEGA',
+      campiPropri: [{ id: 'filigrana', tipo: 'text', label: 'Filigrana' }],
+      filigrana: 'giglio'
+    });
+    await expect.poll(async () => (await schedaPerId(page, 'rn3')).segnatura).toBe('SEG-COLLEGA');
+
+    await page.locator('#btn-submit-form').click();
+    await expect(page.locator('#view-list')).toBeVisible();
+
+    const dopo = await schedaPerId(page, 'rn3');
+    expect(dopo.Notaio).toBe('Ser Utente');
+    expect(dopo.segnatura).toBe('SEG-COLLEGA');
+    expect(dopo.filigrana).toBe('giglio');
+    expect((dopo.campiPropri || []).map((c: any) => c.id)).toEqual(['filigrana']);
+    await expect(avvisoContesi(page)).toHaveCount(0);
+  });
+
+  test('RN3: campo cambiato nel modulo e dal collega, resta il modulo e compare l\'avviso', async ({ page, userDataDir }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Form');
+    await seminaScheda(page);
+    await page.evaluate(() => (window as any).editItem('rn3'));
+    await page.locator('#form-segnatura').fill('SEG-MIA');
+    await sincronizzaDalCollega(page, { segnatura: 'SEG-COLLEGA' });
+    await expect.poll(async () => (await schedaPerId(page, 'rn3')).segnatura).toBe('SEG-COLLEGA');
+
+    await page.locator('#btn-submit-form').click();
+    await expect(page.locator('#view-list')).toBeVisible();
+
+    expect((await schedaPerId(page, 'rn3')).segnatura).toBe('SEG-MIA');
+    await expect(avvisoContesi(page)).toHaveCount(1);
+  });
+
+  test('RN3: nel tab Scheda della trascrizione i salvataggi automatici non riportano indietro la segnatura del collega', async ({ page, userDataDir }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Form');
+    await seminaScheda(page);
+    await page.evaluate(() => (window as any).apriTrascrizione('rn3'));
+    await page.locator('#trascrizione-editor').click();
+    await page.keyboard.type('testo');
+    await page.locator('#tab-trasc-scheda').click();
+    await expect(page.locator('#form-segnatura')).toHaveValue('SEG-PRIMA');
+    await sincronizzaDalCollega(page, { segnatura: 'SEG-COLLEGA' });
+    await expect.poll(async () => (await schedaPerId(page, 'rn3')).segnatura).toBe('SEG-COLLEGA');
+
+    await page.locator('#dyn-Notaio').fill('Ser Primo');
+    await expect.poll(async () => (await schedaPerId(page, 'rn3')).Notaio).toBe('Ser Primo');
+    await expect(page.locator('#trasc-scheda-stato')).toHaveText(/Salvata alle|Saved at/);
+    await page.locator('#dyn-Marginalia').fill('postilla');
+    await expect.poll(async () => (await schedaPerId(page, 'rn3')).Marginalia).toBe('postilla');
+
+    expect((await schedaPerId(page, 'rn3')).segnatura).toBe('SEG-COLLEGA');
+  });
+
+  test('RN12: annulla e ripeti di una modifica tengono note e carte arrivate dal collega', async ({ page, userDataDir }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Form');
+    await seminaScheda(page);
+    await page.evaluate(() => (window as any).editItem('rn3'));
+    await page.locator('#form-segnatura').fill('SEG-DOPO');
+    await page.locator('#btn-submit-form').click();
+    await expect(page.locator('#view-list')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => (window as any).gestoreAnnullamento.puoAnnullare())).toBe(true);
+
+    await page.evaluate(async () => {
+      const w = window as any;
+      const i = w.appData.manoscritti.findIndex((m: any) => m.id === 'rn3');
+      const vecchia = w.appData.manoscritti[i];
+      w.appData.manoscritti[i] = { ...vecchia, note: 'nota del collega', allegati: [...(vecchia.allegati || []), { nome: 'collega.jpg', tipo: 'image' }] };
+      await w.Store.commit();
+    });
+    const stato = async () => {
+      const s = await schedaPerId(page, 'rn3');
+      return { segnatura: s.segnatura, note: s.note, carte: (s.allegati || []).map((a: any) => a.nome) };
+    };
+
+    await page.evaluate(() => (window as any).gestoreAnnullamento.annullaUltimaAzione());
+    expect(await stato()).toEqual({ segnatura: 'SEG-PRIMA', note: 'nota del collega', carte: ['collega.jpg'] });
+    await page.evaluate(() => (window as any).gestoreAnnullamento.ripetiUltimaAzione());
+    expect(await stato()).toEqual({ segnatura: 'SEG-DOPO', note: 'nota del collega', carte: ['collega.jpg'] });
+  });
+
   test('Ctrl+N apre la vista add e mette il focus sulla segnatura', async ({ page, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Form');
 

@@ -1419,8 +1419,8 @@ test.describe('Trascrizione: carte tolte, spostate o riordinate', () => {
     await expect(salvate).toHaveCount(1);
   }
 
-  async function sincronizzaDalCollega(page: Page, id: string, carte: string[]) {
-    await page.evaluate(async ({ recId, carte }) => {
+  async function sincronizzaDalCollega(page: Page, id: string, carte: string[], scritte: Record<string, string> = {}) {
+    await page.evaluate(async ({ recId, carte, scritte }) => {
       const w = window as any;
       const m = w.appData.manoscritti.find((x: any) => x.id === recId);
       const base = structuredClone(m);
@@ -1429,9 +1429,10 @@ test.describe('Trascrizione: carte tolte, spostate o riordinate', () => {
       const remoto = structuredClone(base);
       remoto.allegati = carte.map((n) => remoto.allegati.find((a: any) => a.originalName === n));
       remoto.allegato = remoto.allegati[0].nome;
+      for (const a of remoto.allegati) if (scritte[a.originalName]) a.trascrizione = scritte[a.originalName];
       remoto.lastModified = Date.now() + 1000;
       await w.sincronizzaEUnisciDati({ manoscritti: [remoto], cartelle: [] });
-    }, { recId: id, carte });
+    }, { recId: id, carte, scritte });
     await expect.poll(() => ordine(page, id)).toEqual(carte);
   }
 
@@ -1537,5 +1538,69 @@ test.describe('Trascrizione: carte tolte, spostate o riordinate', () => {
     await conferma.getByRole('button', { name: /^Annulla$|^Cancel$/ }).click();
     await expect(conferma).toBeHidden();
     await expect(editor(page)).toContainText('Testo di B');
+  });
+
+  const sostituisciScheda = (page: Page, id: string) => page.evaluate((recId) => {
+    const lista = (window as any).appData.manoscritti;
+    const i = lista.findIndex((x: any) => x.id === recId);
+    lista[i] = structuredClone(lista[i]);
+  }, id);
+
+  async function passaDaBaC(page: Page) {
+    await page.locator('#btn-carta-succ').click();
+    await expect(page.locator('#trasc-carta-nome')).toHaveText('c.png');
+  }
+
+  test('RN5 — «Esci senza salvare» non annulla il testo arrivato dal collega su un\'altra carta', async ({ page, userDataDir }) => {
+    const id = await apriTreCarteSuB(page, userDataDir, 'MS-RN5-USCITA');
+    await scrivi(page, 'Bozza di B');
+    await passaDaBaC(page);
+    await sincronizzaDalCollega(page, id, ['a.png', 'b.png', 'c.png'], { 'a.png': '<p>Testo del collega</p>' });
+    await page.locator('#btn-back-to-list-trasc').click();
+    await page.locator('#unsaved-modal').getByRole('button', { name: /Esci senza salvare|Exit without Saving/ }).click();
+    await expect(page.locator('#view-list')).toBeVisible();
+    await expect.poll(async () => (await carteSuDisco(page, id))['b.png'].testo).not.toContain('Bozza di B');
+    expect((await carteSuDisco(page, id))['a.png'].testo).toContain('Testo del collega');
+  });
+
+  test('RN5 — la sync sulla carta a schermo, non toccata, aggiorna l\'editor', async ({ page, userDataDir }) => {
+    const id = await apriTreCarteSuB(page, userDataDir, 'MS-RN5-EDITOR');
+    await scrivi(page, 'Testo di B');
+    await passaDaBaC(page);
+    await sincronizzaDalCollega(page, id, ['a.png', 'b.png', 'c.png'], { 'c.png': '<p>Testo del collega</p>' });
+    await expect(editor(page)).toContainText('Testo del collega');
+    await ctrlS(page);
+    const carte = await carteSuDisco(page, id);
+    expect(carte['c.png'].testo).toContain('Testo del collega');
+    expect(carte['b.png'].testo).toContain('Testo di B');
+  });
+
+  test('RN9 — rinomina di una carta mentre la sync sostituisce la scheda', async ({ page, userDataDir }) => {
+    const id = await apriTreCarteSuB(page, userDataDir, 'MS-RN9-NOME');
+    await page.locator('#btn-rinomina-carta').click();
+    await expect(page.locator('#rename-input')).toBeFocused();
+    await sostituisciScheda(page, id);
+    await page.locator('#rename-input').fill('nuovo.png');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => ordine(page, id)).toEqual(['a.png', 'nuovo.png', 'c.png']);
+    expect(Object.keys(await carteSuDisco(page, id))).toContain('nuovo.png');
+  });
+
+  test('RN9 — carta caricata mentre la sync sostituisce la scheda', async ({ page, userDataDir }) => {
+    const id = await apriTreCarteSuB(page, userDataDir, 'MS-RN9-CARICA');
+    const nuova = test.info().outputPath('d.png');
+    fs.writeFileSync(nuova, Buffer.concat([fs.readFileSync(FIXTURE_PNG), Buffer.alloc(4)]));
+    await page.evaluate((recId) => {
+      window.addEventListener('change', (e) => {
+        if ((e.target as HTMLElement).id !== 'trasc-file-input') return;
+        const lista = (window as any).appData.manoscritti;
+        const i = lista.findIndex((x: any) => x.id === recId);
+        lista[i] = structuredClone(lista[i]);
+      }, { once: true });
+    }, id);
+    await page.locator('#trasc-file-input').setInputFiles(nuova);
+    await expect(page.locator('#trasc-carte-totale')).toHaveText('/ 4');
+    expect(await ordine(page, id)).toEqual(['a.png', 'b.png', 'c.png', 'd.png']);
+    expect(Object.keys(await carteSuDisco(page, id))).toContain('d.png');
   });
 });

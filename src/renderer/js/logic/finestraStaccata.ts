@@ -67,7 +67,7 @@
         if (_staccata) await window.apiFinestre.messaggio('svuota');
     };
 
-    async function salvaDallaStaccata({ id, patch, allegatiPrima, notePrima }: any) {
+    async function salvaDallaStaccata({ id, patch, allegatiPrima, notePrima, prima }: any) {
         const vivo = trova(id);
         if (!vivo) throw new Error('scheda non trovata');
         if (String((document.getElementById('trascrizione-id') as HTMLInputElement)?.value) === String(id) && window.salvaEditorTrascrizioneInMemoria) {
@@ -79,11 +79,18 @@
         if (typeof patch.note === 'string' && typeof notePrima === 'string') {
             patch.note = window.Model.fondiNote(notePrima, patch.note, vivo.note);
         }
+        const contesi = prima ? window.campiContesi(prima, patch, vivo) : [];
+        if (prima && Object.prototype.hasOwnProperty.call(patch, 'campiPropri')) {
+            const propri = window.Model.fondiCampiPropri(prima.campiPropri, patch.campiPropri, vivo.campiPropri, 'locale');
+            patch.campiPropri = propri.definizioni.length ? propri.definizioni : undefined;
+            if (propri.conflitto) contesi.push('campiPropri');
+        }
         await window.Store.updateManoscritto(id, patch);
         const salvato = trova(id);
         if (!salvato) throw new Error('scheda non trovata');
         if (window.ricomponiTrascrizioneFusa) window.ricomponiTrascrizioneFusa(salvato);
         await window.Store.commit();
+        window.avvisaCampiContesi(contesi);
         if (String((document.getElementById('trascrizione-id') as HTMLInputElement)?.value) === String(id)) window.riallineaCartaTrascrizione?.();
         if (window.renderBarraCarte) window.renderBarraCarte(salvato.id);
         return clona(salvato);
@@ -209,7 +216,9 @@
             const i = appData.manoscritti.findIndex(x => String(x.id) === String(id));
             const prima = i >= 0 ? appData.manoscritti[i].allegati : null;
             const notePrima = i >= 0 ? (appData.manoscritti[i].note || '') : null;
-            const salvato = await api.richiesta('salva', { id, patch, allegatiPrima: clona(prima) || null, notePrima });
+            const record = i >= 0 ? appData.manoscritti[i] : null;
+            const schedaPrima = record ? clona({ ...(window.schedaBaseForm || record), campiPropri: record.campiPropri }) : null;
+            const salvato = await api.richiesta('salva', { id, patch, allegatiPrima: clona(prima) || null, notePrima, prima: schedaPrima });
             if (i >= 0 && salvato) appData.manoscritti[i] = salvato;
         };
         const inoltra = (op, args) => api.richiesta('archivio', { op, args })

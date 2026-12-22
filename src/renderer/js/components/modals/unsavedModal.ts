@@ -2,7 +2,7 @@
     document.addEventListener('DOMContentLoaded', () => {
         if (!document.getElementById('unsaved-modal')) {
             const html = `
-    <div id="unsaved-modal" class="modal-overlay hidden-tab">
+    <div id="unsaved-modal" class="modal-overlay hidden-tab z-modal-alert">
         <div class="modal-window max-w-md" role="alertdialog" aria-labelledby="unsaved-modal-titolo" aria-describedby="unsaved-modal-nota">
             <div class="modal-header">
                 <div class="min-w-0">

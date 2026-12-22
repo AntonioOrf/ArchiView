@@ -717,7 +717,8 @@ window.cambiaVistaLista = function(vista) {
     if (typeof window.salvaStatoPosizione === 'function') window.salvaStatoPosizione();
 };
 
-window.nuovaSchedaDelTipo = function(tipoId) {
+window.nuovaSchedaDelTipo = async function(tipoId) {
+    if (!(await window.lasciaTrascrizione())) return;
     switchTab('add');
     const select = document.getElementById('form-tipo-documento');
     if (select && tipoId) {
@@ -1181,6 +1182,10 @@ function renderMain(resetPage = true) {
 window.pendingTabSwitch = null;
 
 function switchTab(tab) {
+    if (tab !== 'trascrizione' && window.trascrizioneNonSalvata && document.getElementById('view-trascrizione')?.classList.contains('hidden-tab') === false) {
+        window.lasciaTrascrizione().then((ok) => { if (ok) switchTab(tab); });
+        return;
+    }
     if (tab !== 'trascrizione' && window.schedaStaccata && window.schedaStaccata()) window.chiudiFinestraStaccata('scheda');
     if (tab !== 'add' && window.documentoStaccato && window.documentoStaccato()) window.chiudiFinestraStaccata('documento');
     if (tab !== 'trascrizione' && window.moduloInTrascrizione && window.moduloInTrascrizione() && !window.riponiModuloSePulito()) {

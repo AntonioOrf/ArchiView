@@ -52,18 +52,82 @@ function avvisaDuplicati(definizioni, valori, idCorrente, segnatura) {
     }
 }
 
+let _salvataggioModuloInCorso = false;
+
 async function handleFormSubmit(e) {
     e.preventDefault();
     if (window.moduloInTrascrizione && window.moduloInTrascrizione()) {
         window.salvaSchedaTrascrizioneOra();
         return;
     }
-    const esito = await salvaSchedaDalForm(false);
-    if (!esito.ok) return;
-    window.isFormDirty = false;
-    resetForm();
-    switchTab('list');
+    if (_salvataggioModuloInCorso) return;
+    _salvataggioModuloInCorso = true;
+    const pulsante = document.getElementById('btn-submit-form') as HTMLButtonElement;
+    pulsante.disabled = true;
+    try {
+        const esito = await salvaSchedaDalForm(false);
+        if (!esito.ok) return;
+        window.isFormDirty = false;
+        resetForm();
+        switchTab('list');
+    } finally {
+        _salvataggioModuloInCorso = false;
+        pulsante.disabled = false;
+    }
 }
+
+function leggiModulo(definizioni, valori) {
+    const tipoId = (document.getElementById('form-tipo-documento') as HTMLInputElement).value;
+    const tipo = appData.tipiDocumento.find(t => t.id === tipoId) || appData.tipiDocumento[0];
+    const modulo: Record<string, any> = {
+        ...valori,
+        cartella: (document.getElementById('form-cartella') as HTMLInputElement).value,
+        tipoDocumento: tipoId,
+        segnatura: (document.getElementById('form-segnatura') as HTMLInputElement).value,
+        tags: window.Model.unisciTag((document.getElementById('form-tags') as HTMLInputElement).value)
+    };
+
+    let relazioniScheda: any[] = [];
+    try {
+        relazioniScheda = window.Model.relazioni({ relazioni: JSON.parse(document.getElementById('form-relazioni')?.value || '[]') });
+    } catch (err) {
+        console.error('Campo relazioni illeggibile, la scheda si salva senza collegamenti:', err);
+    }
+    window.Model.scriviRelazioni(modulo, relazioniScheda);
+    window.Model.scriviCampiPropri(modulo, window.campiPropriForm(), tipo);
+    window.Model.scriviOrdineCampi(modulo, window.ordineCampiForm(), window.ordineNaturaleCampiForm());
+    if (typeof window.rimandiEsterniForm === 'function') window.Model.scriviRimandiEsterni(modulo, window.rimandiEsterniForm());
+    for (const k of ['relazioni', 'campiPropri', 'ordineCampi', 'rimandiEsterni']) {
+        if (!Object.prototype.hasOwnProperty.call(modulo, k)) modulo[k] = undefined;
+    }
+    return modulo;
+}
+
+const CHIAVI_MAI_CONTESE = ['id', 'lastModified', 'modificatoDa', 'creatoDa', 'allegati', 'allegato', 'allegatoTipo', 'note', 'campiPropri'];
+
+window.campiContesi = function(prima, patch, viva) {
+    return Object.keys(patch).filter(k => !CHIAVI_MAI_CONTESE.includes(k)
+        && !window.Model.ugualiJson(viva[k], prima[k])
+        && !window.Model.ugualiJson(patch[k], viva[k]));
+};
+
+window.avvisaCampiContesi = function(chiavi) {
+    if (!chiavi.length) return;
+    const strutturali = {
+        cartella: 'label_folder',
+        tipoDocumento: 'label_doc_type',
+        tags: 'label_tags',
+        relazioni: 'label_links',
+        campiPropri: 'label_own_fields',
+        ordineCampi: 'reorder_title',
+        rimandiEsterni: 'cross_links_title'
+    };
+    const etichette = chiavi.map(k => strutturali[k] ? window.t(strutturali[k]) : window.etichettaCampo(k));
+    mostraMessaggio(
+        window.t('warn_campi_contesi', 'Cambiati anche altrove mentre la scheda era aperta: {var0}. È rimasto il valore del modulo.')
+            .replace('{var0}', etichette.join(', ')),
+        'warning');
+};
 
 async function caricaFileInAttesa(files, documentoId) {
     const UPLOAD_CONCURRENCY = 3;
@@ -106,13 +170,10 @@ async function salvaSchedaDalForm(automatico) {
     let allegatiCorrenti = JSON.parse((document.getElementById('form-allegati') as HTMLInputElement).value || '[]');
     const caricati = (window.pendingFilesToUpload || []).length > 0;
 
-    const cartellaScelta = (document.getElementById('form-cartella') as HTMLInputElement).value;
     const tipoId = (document.getElementById('form-tipo-documento') as HTMLInputElement).value;
     if (window.salvaUltimoTipoDocumento) window.salvaUltimoTipoDocumento(tipoId);
-    
-    const tipo = appData.tipiDocumento.find(t => t.id === tipoId) || appData.tipiDocumento[0];
+
     const definizioni = window.campiDefinitiDelForm();
-    const campiPropriScheda = window.campiPropriForm();
     const dynamicData: Record<string, any> = window.leggiCampiDinamici(definizioni);
 
     if (window.pulisciErroriCampi) window.pulisciErroriCampi();
@@ -130,7 +191,11 @@ async function salvaSchedaDalForm(automatico) {
 
     const mVecchio = idCorrente ? appData.manoscritti.find(x => x.id === idCorrente) : null;
 
+    let notaContesa = false;
     if (mVecchio && typeof window.noteBaseForm === 'string' && Object.prototype.hasOwnProperty.call(dynamicData, 'note')) {
+        const base = window.noteBaseForm;
+        const viva = String(mVecchio.note || '');
+        notaContesa = viva !== base && dynamicData.note !== base && dynamicData.note !== viva && !viva.startsWith(base);
         dynamicData.note = window.Model.fondiNote(window.noteBaseForm, dynamicData.note, mVecchio.note);
         const campoNote = document.getElementById(window.idControlloCampo('note')) as HTMLInputElement | null;
         if (campoNote) campoNote.value = dynamicData.note;
@@ -147,50 +212,39 @@ async function salvaSchedaDalForm(automatico) {
     const creatoDa = mVecchio && mVecchio.creatoDa ? mVecchio.creatoDa : username;
     const primaDellaModifica = mVecchio ? JSON.parse(JSON.stringify(mVecchio)) : null;
 
-    const tagsScheda = window.Model.unisciTag((document.getElementById('form-tags') as HTMLInputElement).value);
-    if (typeof window.registraTagUsati === 'function') window.registraTagUsati(tagsScheda);
-
-    let relazioniScheda: any[] = [];
-    try {
-        relazioniScheda = window.Model.relazioni({ relazioni: JSON.parse(document.getElementById('form-relazioni')?.value || '[]') });
-    } catch (err) {
-        console.error('Campo relazioni illeggibile, la scheda si salva senza collegamenti:', err);
-    }
+    const modulo = leggiModulo(definizioni, dynamicData);
+    if (typeof window.registraTagUsati === 'function') window.registraTagUsati(modulo.tags);
 
     const newData = window.Model.creaScheda({
+        ...modulo,
         id: documentoId,
-        cartella: cartellaScelta,
-        tipoDocumento: tipoId,
-        segnatura: (document.getElementById('form-segnatura') as HTMLInputElement).value,
-        tags: tagsScheda,
         allegato: nomeAllegato,
         allegatoTipo: tipoAllegato,
         allegati: allegatiCorrenti,
         lastModified: Date.now(),
         creatoDa: creatoDa,
-        modificatoDa: username,
-        ...dynamicData
+        modificatoDa: username
     });
-    window.Model.scriviRelazioni(newData, relazioniScheda);
 
-    window.Model.scriviCampiPropri(newData, campiPropriScheda, tipo);
-    if (!Object.prototype.hasOwnProperty.call(newData, 'campiPropri')) newData.campiPropri = undefined;
+    const base = mVecchio ? window.moduloBaseForm : null;
+    let contesi: string[] = [];
+    if (base) {
+        for (const k of Object.keys(modulo)) {
+            if (k !== 'note' && k !== 'campiPropri' && Object.prototype.hasOwnProperty.call(base, k)
+                && window.Model.ugualiJson(modulo[k], base[k])) delete newData[k];
+        }
+        const propri = window.Model.fondiCampiPropri(base.campiPropri, modulo.campiPropri, mVecchio!.campiPropri, 'locale');
+        newData.campiPropri = propri.definizioni.length ? propri.definizioni : undefined;
+        contesi = window.campiContesi(window.schedaBaseForm || mVecchio, newData, mVecchio);
+        if (propri.conflitto) contesi.push('campiPropri');
+        if (notaContesa) contesi.push('note');
+    }
 
-    window.Model.scriviOrdineCampi(newData, window.ordineCampiForm(), window.ordineNaturaleCampiForm());
-    if (!Object.prototype.hasOwnProperty.call(newData, 'ordineCampi')) newData.ordineCampi = undefined;
-
-    const vecchiPropri = mVecchio ? window.Model.campiPropri(mVecchio).map(d => d.id) : [];
+    const vecchiPropri = mVecchio ? window.Model.campiPropri(base || mVecchio).map(d => d.id) : [];
     const restano = new Set(definizioni.map(d => d.id));
     for (const id of vecchiPropri) {
         if (!restano.has(id)) newData[id] = undefined;
     }
-    if (!Object.prototype.hasOwnProperty.call(newData, 'relazioni')) newData.relazioni = undefined;
-    if (typeof window.rimandiEsterniForm === 'function') window.Model.scriviRimandiEsterni(newData, window.rimandiEsterniForm());
-    if (!Object.prototype.hasOwnProperty.call(newData, 'rimandiEsterni')) newData.rimandiEsterni = undefined;
-    
-    if(!newData.titolo && dynamicData.titolo) newData.titolo = dynamicData.titolo;
-    if(!newData.autore && dynamicData.autore) newData.autore = dynamicData.autore;
-    if(!newData.note && dynamicData.note) newData.note = dynamicData.note;
 
     if (idCorrente) {
         await window.Store.updateManoscritto(idCorrente, newData);
@@ -199,31 +253,36 @@ async function salvaSchedaDalForm(automatico) {
     }
     const salvato = appData.manoscritti.find(x => String(x.id) === String(documentoId));
     if (salvato && window.ricomponiTrascrizioneFusa) window.ricomponiTrascrizioneFusa(salvato);
-    window.cartellaAttuale = cartellaScelta;
+    window.cartellaAttuale = salvato ? salvato.cartella || '' : modulo.cartella;
     await window.Store.commit();
 
     if (idCorrente && primaDellaModifica && window.gestoreAnnullamento) {
         const dopo = JSON.parse(JSON.stringify(appData.manoscritti.find(x => String(x.id) === String(idCorrente)) || newData));
-        const applica = async (stato) => {
-            const vivo = appData.manoscritti.find(x => String(x.id) === String(idCorrente));
-            if (!vivo) return;
-            for (const k of Object.keys(vivo)) if (!(k in stato)) delete vivo[k];
-            Object.assign(vivo, JSON.parse(JSON.stringify(stato)));
+        const applica = async (da, a) => {
+            riportaScheda(da, a);
             await window.Store.commit();
         };
-        const etichetta = newData.segnatura || newData.titolo || window.t('record_untitled', 'scheda senza titolo');
+        const etichetta = (salvato || modulo).segnatura || (salvato || modulo).titolo || window.t('record_untitled', 'scheda senza titolo');
         window.gestoreAnnullamento.registraAzione(
             window.t('undo_edit_record', 'Modifica di "{var0}"').replace('{var0}', String(etichetta)),
-            () => applica(primaDellaModifica),
-            () => applica(dopo)
+            () => applica(dopo, primaDellaModifica),
+            () => applica(primaDellaModifica, dopo)
         );
     }
 
     // ponytail: nel salvataggio automatico l'avviso salterebbe a ogni pausa di scrittura; si
     // perde finché la scheda resta nel tab. Da rivedere se serve: avvisare una volta per valore.
-    if (!automatico) avvisaDuplicati(definizioni, dynamicData, documentoId, newData.segnatura);
+    if (!automatico) avvisaDuplicati(definizioni, dynamicData, documentoId, modulo.segnatura);
+    window.avvisaCampiContesi(contesi);
 
     if (idCorrente && salvato) window.noteBaseForm = salvato.note || '';
+
+    if (mVecchio && salvato) {
+        window.moduloBaseForm = modulo;
+        if (window.schedaBaseForm) {
+            for (const k of Object.keys(newData)) window.schedaBaseForm[k] = structuredClone(salvato[k]);
+        }
+    }
 
     if (automatico && salvato) {
         const allegatiSalvati = JSON.parse(JSON.stringify(salvato.allegati || []));
@@ -242,8 +301,8 @@ async function salvaSchedaDalForm(automatico) {
 
 
 async function editItem(id) {
-    if (window.moduloInTrascrizione && window.moduloInTrascrizione()) {
-        if (!(await window.lasciaSchedaTrascrizione())) return;
+    if ((window.moduloInTrascrizione && window.moduloInTrascrizione()) || window.trascrizioneNonSalvata) {
+        if (!(await window.lasciaTrascrizione())) return;
     }
     if (window.isFormDirty && !(document.getElementById('view-add') as HTMLElement).classList.contains('hidden-tab')) {
         window.mostraBottomConfirm(window.t('unsaved_prompt', 'Ci sono modifiche non salvate alla scheda. Sei sicuro di voler uscire perdendo le modifiche?'), () => {
@@ -291,7 +350,10 @@ window.caricaSchedaNelForm = function(id) {
     window.noteBaseForm = m.note || '';
     if(window.renderAllegatiForm) window.renderAllegatiForm(allegatiList);
 
-    window.popolaCampiDinamici(window.campiDefinitiDelForm(), m);
+    const definizioni = window.campiDefinitiDelForm();
+    window.popolaCampiDinamici(definizioni, m);
+    window.schedaBaseForm = structuredClone(m);
+    window.moduloBaseForm = { ...leggiModulo(definizioni, window.leggiCampiDinamici(definizioni)), campiPropri: window.Model.campiPropri(m) };
     window.isFormDirty = false;
 };
 
@@ -329,7 +391,8 @@ async function confermaEliminazione() {
     const ripristinaFn = async () => {
         window.Store.togliTombstone([recordSalvato.id]);
         window.Store.rimettiRimandi(rimandi);
-        await window.Store.addManoscritto(JSON.parse(JSON.stringify(recordSalvato)));
+        window.Store.rimettiSchede([recordSalvato]);
+        await window.Store.commit();
     };
     
     const rifaiFn = async () => {

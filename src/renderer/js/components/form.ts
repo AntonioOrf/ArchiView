@@ -158,7 +158,8 @@ function leggiCampiDinamici(definizioni) {
     (definizioni || []).forEach(def => {
         const campoId = def.id;
         if (def.tipo === 'dynamic_list') {
-            const rows = document.getElementById('container-' + campoId)?.querySelectorAll('.dynamic-list-row') || [];
+            const rows = document.getElementById('container-' + campoId)?.querySelectorAll('.dynamic-list-row');
+            if (!rows) return;
             const items = [];
             rows.forEach(row => {
                 const k = row.querySelector('.list-key').value.trim();
@@ -530,6 +531,8 @@ function resetForm() {
     if (allegatiInput) allegatiInput.value = '[]';
     window.allegatiBaseForm = null;
     window.noteBaseForm = null;
+    window.schedaBaseForm = null;
+    window.moduloBaseForm = null;
     if (window.aggiornaDocumentoScheda) window.aggiornaDocumentoScheda();
 
     if (typeof window.caricaRelazioniForm === 'function') window.caricaRelazioniForm(null);

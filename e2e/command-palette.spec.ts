@@ -210,4 +210,80 @@ test.describe('Command palette e scorciatoie', () => {
     await expect(page.locator('#command-palette')).toBeVisible();
     await page.keyboard.press('Escape');
   });
+
+  async function scriviBozza(page, userDataDir) {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Palette');
+    await seed(page, ['MS UNO', 'MS DUE']);
+    await page.evaluate(() => {
+      // @ts-ignore
+      (window as any).apriTrascrizione(appData.manoscritti[0].id);
+    });
+    await expect(page.locator('#view-trascrizione')).toBeVisible();
+    await page.locator('#trascrizione-editor').click();
+    await page.keyboard.type('Bozza non salvata');
+  }
+
+  async function esegui(page, ricerca: string, attesa: RegExp) {
+    await page.keyboard.press('Control+k');
+    await page.locator('#cp-input').fill(ricerca);
+    await expect(page.locator('#cp-lista .cp-voce').first()).toContainText(attesa);
+    await page.keyboard.press('Enter');
+  }
+
+  const continua = (page) => page.locator('#unsaved-modal').getByRole('button', { name: /Continua a scrivere|Continue writing/ });
+  const esci = (page) => page.locator('#unsaved-modal').getByRole('button', { name: /Esci senza salvare|Exit without Saving/ });
+
+  test('RN7 — «Nuova scheda» dalla palette chiede prima di lasciare la trascrizione non salvata', async ({ page, userDataDir }) => {
+    await scriviBozza(page, userDataDir);
+
+    await esegui(page, 'inserisci', /Nuova scheda|New record/i);
+    await expect(page.locator('#unsaved-modal')).toBeVisible();
+    await expect(page.locator('#view-trascrizione')).toBeVisible();
+    await continua(page).click();
+    await expect(page.locator('#unsaved-modal')).toBeHidden();
+    await expect(page.locator('#view-add')).toBeHidden();
+    await expect(page.locator('#trascrizione-editor')).toContainText('Bozza non salvata');
+
+    await esegui(page, 'inserisci', /Nuova scheda|New record/i);
+    await esci(page).click();
+    await expect(page.locator('#view-add')).toBeVisible();
+    await expect(page.locator('#view-trascrizione')).toBeHidden();
+    await expect(page.locator('#form-segnatura')).toHaveValue('');
+  });
+
+  test('RN7 — «Nuova scheda di tipo» dalla palette tiene il tipo scelto anche dopo la domanda', async ({ page, userDataDir }) => {
+    await scriviBozza(page, userDataDir);
+    const tipo = await page.evaluate(() => (window as any).appData.tipiDocumento.at(-1).id);
+    await page.evaluate((t) => void (window as any).nuovaSchedaDelTipo(t), tipo);
+    await expect(page.locator('#unsaved-modal')).toBeVisible();
+    await esci(page).click();
+    await expect(page.locator('#view-add')).toBeVisible();
+    await expect(page.locator('#form-tipo-documento')).toHaveValue(tipo);
+  });
+
+  test('RN7 — «Cerca nell\'archivio» dalla palette non butta la trascrizione non salvata', async ({ page, userDataDir }) => {
+    await scriviBozza(page, userDataDir);
+
+    await esegui(page, 'trova', /Cerca nell|Search the archive/i);
+    await expect(page.locator('#unsaved-modal')).toBeVisible();
+    await continua(page).click();
+    await expect(page.locator('#view-trascrizione')).toBeVisible();
+    await expect(page.locator('#trascrizione-subtitle')).toContainText('MS UNO');
+    await expect(page.locator('#trascrizione-editor')).toContainText('Bozza non salvata');
+  });
+
+  test('RN7 — aprire la trascrizione di un\'altra scheda chiede prima di lasciare il testo non salvato', async ({ page, userDataDir }) => {
+    await scriviBozza(page, userDataDir);
+
+    await page.evaluate(() => {
+      // @ts-ignore
+      void (window as any).apriTrascrizione(appData.manoscritti[1].id);
+    });
+    await expect(page.locator('#unsaved-modal')).toBeVisible();
+    await expect(page.locator('#trascrizione-subtitle')).toContainText('MS UNO');
+    await esci(page).click();
+    await expect(page.locator('#trascrizione-subtitle')).toContainText('MS DUE');
+    await expect(page.locator('#view-trascrizione')).toBeVisible();
+    await expect(page.locator('#trascrizione-editor')).not.toContainText('Bozza non salvata');
+  });
 });

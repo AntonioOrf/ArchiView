@@ -7,28 +7,32 @@ let _taPaginaCorrente = 0;
 let _taGenerazioneCarta = 0;
 
 let _taFoto: any = null;
+let _taCaricato = { testo: '', html: '' };
 
 function _taFotografaCarte(m) {
-    const copia = (v) => (Array.isArray(v) ? v.slice() : v);
-    _taFoto = m ? {
-        id: String(m.id),
-        trascrizione: m.trascrizione,
-        carte: (Array.isArray(m.allegati) ? m.allegati : []).filter(a => a && a.nome)
-            .map(a => ({ nome: a.nome, trascrizione: a.trascrizione, pagine: copia(a.pagine) }))
-    } : null;
+    _taFoto = m ? { id: String(m.id), trascrizione: m.trascrizione, scritte: [] } : null;
 }
 
 function _taRipristinaFoto() {
     if (!_taFoto) return false;
     const m = appData.manoscritti.find(x => String(x.id) === _taFoto.id);
     if (!m) return false;
-    const rimetti = (o, chiave, valore) => { if (valore === undefined) delete o[chiave]; else o[chiave] = valore; };
-    rimetti(m, 'trascrizione', _taFoto.trascrizione);
-    for (const f of _taFoto.carte) {
-        const a = (Array.isArray(m.allegati) ? m.allegati : []).find(x => x && x.nome === f.nome);
-        if (!a) continue;
-        rimetti(a, 'trascrizione', f.trascrizione);
-        rimetti(a, 'pagine', Array.isArray(f.pagine) ? f.pagine.slice() : f.pagine);
+    if (!_taFoto.scritte.length) return true;
+    const allegati = Array.isArray(m.allegati) ? m.allegati : [];
+    for (const s of _taFoto.scritte.slice().reverse()) {
+        const indice = s.nome ? allegati.findIndex(a => a && a.nome === s.nome) : 0;
+        if (indice < 0 || window.leggiTrascrizioneAllegato(m, indice, s.pagina) !== s.scritto) continue;
+        window.scriviTrascrizioneAllegato(m, indice, s.prima, s.pagina);
+        const o: any = allegati[indice] || m;
+        if (s.assente && !o.trascrizione) {
+            delete o.trascrizione;
+            delete o.pagine;
+        }
+    }
+    if (window.Model.trascrizioneDerivata(m)) window.ricomponiTrascrizioneFusa(m);
+    else if (allegati.length) {
+        if (_taFoto.trascrizione === undefined) delete m.trascrizione;
+        else m.trascrizione = _taFoto.trascrizione;
     }
     return true;
 }
@@ -65,7 +69,21 @@ function _taSalvaEditorInMemoria() {
     const indice = _taIndiceEditor(m);
     if (indice < 0) return false;
     _taIndiceCorrente = indice;
-    window.scriviTrascrizioneAllegato(m, indice, editor.innerHTML, _taPaginaCorrente);
+    const carta = m.allegati?.[indice];
+    const nome = carta?.nome || '';
+    const pagina = _taPaginaCorrente;
+    const assente = (carta || m).trascrizione === undefined;
+    const prima = window.leggiTrascrizioneAllegato(m, indice, pagina);
+    window.scriviTrascrizioneAllegato(m, indice, editor.innerHTML, pagina);
+    if (_taFoto && _taFoto.id === String(m.id)) {
+        const scritto = window.leggiTrascrizioneAllegato(m, indice, pagina);
+        const k = _taFoto.scritte.findIndex(s => s.nome === nome && s.pagina === pagina);
+        if (k >= 0 && _taFoto.scritte[k].scritto === prima) _taFoto.scritte[k].scritto = scritto;
+        else {
+            if (k >= 0) _taFoto.scritte.splice(k, 1);
+            _taFoto.scritte.push({ nome, pagina, prima, scritto, assente });
+        }
+    }
     return true;
 }
 
@@ -83,7 +101,12 @@ window.riallineaCartaTrascrizione = function() {
         _taIndiceCorrente = indice;
         _taNomeCorrente = m.allegati?.[indice]?.nome || '';
         const editor = document.getElementById('trascrizione-editor');
-        if (editor?.getAttribute('contenteditable') !== 'false') window.currentAllegatoIndex = indice;
+        if (editor?.getAttribute('contenteditable') !== 'false') {
+            window.currentAllegatoIndex = indice;
+            if (editor?.innerHTML === _taCaricato.html && window.leggiTrascrizioneAllegato(m, indice, _taPaginaCorrente) !== _taCaricato.testo) {
+                _taCaricaEditor(m, indice, _taPaginaCorrente);
+            }
+        }
         _taAggiornaNavigazione(m, window.currentAllegatoIndex);
         _taAggiornaBarraCarte(m, window.currentAllegatoIndex);
         _taAggiornaEtichetta(m, indice);
@@ -115,6 +138,7 @@ function _taCaricaEditor(m, indice, pagina = 0) {
     const bloccato = editor.getAttribute('contenteditable') === 'false';
     const avevaFuoco = bloccato ? _taFuocoPrimaDelBlocco : document.activeElement === editor;
     editor.innerHTML = window.sanitizeHTML(testo || '<p><br></p>');
+    _taCaricato = { testo, html: editor.innerHTML };
     _taRecordCorrente = m.id;
     _taIndiceCorrente = indice;
     _taNomeCorrente = m.allegati?.[indice]?.nome || '';
@@ -331,10 +355,25 @@ window.alternaSchedaTrascrizione = function() {
     window.mostraSchedaTrascrizione(window.moduloInTrascrizione() ? 'testo' : 'scheda');
 };
 
+window.chiediUscitaTrascrizione = function() {
+    window.rispostaUscita?.(false);
+    return new Promise((risolvi) => {
+        window.rispostaUscita = risolvi;
+        (document.getElementById('unsaved-modal') as HTMLInputElement).classList.remove('hidden-tab');
+    });
+};
+
+window.lasciaTrascrizione = async function() {
+    if (!(await window.lasciaSchedaTrascrizione())) return false;
+    if (!window.trascrizioneNonSalvata) return true;
+    return window.chiediUscitaTrascrizione();
+};
+
 async function apriTrascrizione(id) {
+    if (!appData.manoscritti.some(x => String(x.id) === String(id))) return false;
+    if (!(await window.lasciaTrascrizione())) return false;
     const m = appData.manoscritti.find(x => String(x.id) === String(id));
-    if (!m) return;
-    if (!(await window.lasciaSchedaTrascrizione())) return;
+    if (!m) return false;
 
     (document.getElementById('trascrizione-id') as HTMLInputElement).value = m.id;
     window.currentAllegatoIndex = 0;
@@ -392,15 +431,16 @@ async function apriTrascrizione(id) {
     if (window.prefLocale(_TA_CHIAVE_TAB) === 'scheda') await window.mostraSchedaTrascrizione('scheda');
     else _taMostraPannello(false);
     if (window.lucide) lucide.createIcons();
+    return true;
 }
 
 window.apriTrascrizioneSuCarta = async function(id, carta, pagina, parola) {
-    await apriTrascrizione(id);
+    if (!(await apriTrascrizione(id))) return false;
     const m = appData.manoscritti.find(x => String(x.id) === String(id));
     const a = m && m.allegati ? m.allegati[carta] : null;
     if (a) await window.cambiaAllegatoTrascrizione(a.nome, a.tipo, carta, pagina);
     const editor = document.getElementById('trascrizione-editor') as HTMLInputElement;
-    if (!editor || !parola) return;
+    if (!editor || !parola) return true;
     const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
     const nodi: any[] = [];
     let testo = '';
@@ -409,7 +449,7 @@ window.apriTrascrizioneSuCarta = async function(id, carta, pagina, parola) {
         testo += (walker.currentNode as Text).data;
     }
     const i = testo.indexOf(parola);
-    if (i === -1) return;
+    if (i === -1) return true;
     const punto = (k) => {
         const n = nodi.filter(x => x.da <= k).pop();
         return [n.nodo, k - n.da];
@@ -424,6 +464,7 @@ window.apriTrascrizioneSuCarta = async function(id, carta, pagina, parola) {
         sel.addRange(range);
     }
     (range.startContainer.parentElement || editor).scrollIntoView({ block: 'center', behavior: window.comportamentoScroll() });
+    return true;
 };
 
 function _taAggiornaBarraCarte(m, index) {
@@ -536,13 +577,17 @@ window.rinominaCartaCorrente = function() {
     const i = window.currentAllegatoIndex || 0;
     const al = m && m.allegati ? m.allegati[i] : null;
     if (!m || !al) return;
+    const nomeCarta = al.nome;
     window.apriRenameModal(al.originalName || '', async (nuovoNome) => {
-        al.originalName = nuovoNome;
-        m.lastModified = Date.now();
+        const viva = appData.manoscritti.find(x => x.id === id);
+        const indice = (viva?.allegati || []).findIndex(a => a && a.nome === nomeCarta);
+        if (!viva || indice < 0) return;
+        viva.allegati![indice].originalName = nuovoNome;
+        viva.lastModified = Date.now();
         await salvaTutto();
         if (typeof renderMain === 'function') renderMain();
-        _taAggiornaBarraCarte(m, i);
-        _taAggiornaEtichetta(m, i);
+        _taAggiornaBarraCarte(viva, indice);
+        _taAggiornaEtichetta(viva, indice);
     });
 };
 
@@ -642,7 +687,21 @@ window.cambiaAllegatoTrascrizione = async function(nome, tipo, index, pagina?) {
 
     window.currentAllegatoIndex = index;
     const id = (document.getElementById('trascrizione-id') as HTMLInputElement).value;
-    const m = appData.manoscritti.find(x => x.id === id);
+    let m = appData.manoscritti.find(x => x.id === id);
+    const nomeCarta = m?.allegati?.[index]?.nome;
+    const cartaSparita = () => {
+        const viva = appData.manoscritti.find(x => x.id === id);
+        if (!viva) return false;
+        const i = nomeCarta ? (viva.allegati || []).findIndex(a => a && a.nome === nomeCarta) : index;
+        if (i < 0) return true;
+        m = viva;
+        index = i;
+        return false;
+    };
+    const vaiAllaPrima = () => {
+        const prima = appData.manoscritti.find(x => x.id === id)?.allegati?.[0];
+        return window.cambiaAllegatoTrascrizione(prima?.nome || '', prima?.tipo || '', 0);
+    };
     const isPdf = tipo === 'pdf';
     if (m) {
         if (isPdf) _taBloccaEditor(true);
@@ -676,6 +735,7 @@ window.cambiaAllegatoTrascrizione = async function(nome, tipo, index, pagina?) {
     if (expectedHash && window.apiBrowser && window.apiBrowser.verificaHashAllegato) {
         const result = await window.apiBrowser.verificaHashAllegato(nome, expectedHash);
         if (superata()) return;
+        if (cartaSparita()) return vaiAllaPrima();
         if (result.status === 'missing' || result.status === 'corrupted') agganciaSenzaPagine();
         if (result.status === 'missing') {
             const hubBtn = window.hubConfig ? `
@@ -742,6 +802,7 @@ window.cambiaAllegatoTrascrizione = async function(nome, tipo, index, pagina?) {
     if (isPdf) {
         const r = await window.PdfViewer.apri(nome);
         if (superata()) return;
+        if (cartaSparita()) return vaiAllaPrima();
         if (!r.ok || !m) {
             agganciaSenzaPagine();
             _taMostraErrorePdf();
@@ -756,7 +817,7 @@ window.cambiaAllegatoTrascrizione = async function(nome, tipo, index, pagina?) {
         imgPreview.alt = altName;
         window.mostraAnteprimaImmagine();
         const viewer = (document.getElementById('trasc-img-viewport') as any)?._imageViewer;
-        if (viewer && m) viewer.impostaRegioni(window.Model.annotazioni(allegato), (lista) => _taSalvaRegioni(m.id, allegato.nome, lista));
+        if (viewer && m) viewer.impostaRegioni(window.Model.annotazioni(allegato), (lista) => _taSalvaRegioni(id, allegato.nome, lista));
 
         imgPreview.onerror = () => {
             imgPreview.onerror = null;
@@ -1077,7 +1138,10 @@ window.materializzaCarteIiif = async function(idScheda, indici) {
 
         const falliti = (esito.risultati || []).filter(r => !r.ok).length;
         if (falliti) {
-            mostraMessaggio(window.t('iiif_msg_partial', 'Alcune carte non sono state scaricate.') + ` (${falliti})`, 'error');
+            const occupati = (esito.risultati || []).some(r => r.codice === 'nome_occupato')
+                ? ' ' + window.t('iiif_err_name_taken', 'Nell\'archivio c\'è già un file diverso con lo stesso nome: non è stato sovrascritto.')
+                : '';
+            mostraMessaggio(window.t('iiif_msg_partial', 'Alcune carte non sono state scaricate.') + ` (${falliti})` + occupati, 'error');
         } else {
             mostraMessaggio(window.t('iiif_msg_downloaded', 'Carte scaricate nell\'archivio.') + ` (${fatte})`, 'success');
         }
@@ -1115,7 +1179,7 @@ async function _taSalvaRegioni(id, nome, lista) {
 }
 
 window.apriRegioneSuCarta = async function(id, carta, regione) {
-    await window.apriTrascrizioneSuCarta(id, carta);
+    if (!(await window.apriTrascrizioneSuCarta(id, carta))) return;
     const viewer = (document.getElementById('trasc-img-viewport') as any)?._imageViewer;
     if (viewer) viewer.scegliRegione(regione, true);
 };
@@ -1166,14 +1230,19 @@ window.toggleFullscreenAllegato = function() {
     if (container && container.dataset.vista !== 'senza-fonte') window.impostaVistaTrascrizione(container.dataset.vista === 'fonte' ? 'affiancate' : 'fonte');
 };
 
+window.rispostaUscita = null;
+
 window.chiudiUnsavedModal = function() {
     (document.getElementById('unsaved-modal') as HTMLInputElement).classList.add('hidden-tab');
-    window.isClosingApp = false;
+    const rispondi = window.rispostaUscita;
+    window.rispostaUscita = null;
+    if (rispondi) rispondi(false);
 }
 
 window.confermaUscitaTrascrizione = async function() {
-    const chiudendo = window.isClosingApp;
-    if (typeof chiudiUnsavedModal === 'function') chiudiUnsavedModal();
+    const rispondi = window.rispostaUscita;
+    window.rispostaUscita = null;
+    chiudiUnsavedModal();
     const scarta = window.trascrizioneNonSalvata;
     window.trascrizioneNonSalvata = false;
     if (scarta && _taRipristinaFoto()) {
@@ -1185,13 +1254,9 @@ window.confermaUscitaTrascrizione = async function() {
         }
     }
     _taFoto = null;
-    window.isClosingApp = chiudendo;
-    if (window.isClosingApp && window.apiBrowser && window.apiBrowser.confirmClose) {
-        window.apiBrowser.confirmClose();
-    } else {
-        switchTab('list');
-    }
-    
+    if (rispondi) rispondi(true);
+    else switchTab('list');
+
     _taGenerazioneCarta++;
     _taNascondiBarraPdf();
     window.PdfViewer.chiudi();
@@ -1238,10 +1303,7 @@ async function caricaAllegatoTrascrizione(e) {
     if (!file || !window.apiBrowser) return;
     
     const id = (document.getElementById('trascrizione-id') as HTMLInputElement).value;
-    const m = appData.manoscritti.find(x => x.id === id);
-    if (!m) return;
-
-    _taSalvaEditorInMemoria();
+    if (!appData.manoscritti.some(x => x.id === id)) return;
 
     try {
         const settings = await window.apiSettings.get();
@@ -1249,7 +1311,11 @@ async function caricaAllegatoTrascrizione(e) {
         
         const filePath = window.apiBrowser.getPathForFile ? window.apiBrowser.getPathForFile(file) : file.path;
         const risultato = await window.apiBrowser.salvaAllegato(filePath, id);
-        if (risultato) {
+        const m = appData.manoscritti.find(x => x.id === id);
+        if (risultato && !m) {
+            mostraMessaggio(window.t("msg_il_documento_corrente_sta", "Il documento corrente è stato eliminato da un altro utente."), "warning");
+        } else if (risultato && m) {
+            const inMemoria = _taSalvaEditorInMemoria();
             if (!m.allegati) m.allegati = [];
             if (m.allegato && m.allegati.length === 0) {
                 m.allegati.push({ nome: m.allegato, tipo: m.allegatoTipo || '', originalName: 'Allegato' });
@@ -1266,8 +1332,9 @@ async function caricaAllegatoTrascrizione(e) {
             m.modificatoDa = username;
 
             await salvaTutto();
-            
-            apriTrascrizione(id);
+            if (inMemoria) window.trascrizioneNonSalvata = false;
+
+            await apriTrascrizione(id);
         }
     } catch (error) {
         console.error("Errore caricamento da trascrizione:", error);
