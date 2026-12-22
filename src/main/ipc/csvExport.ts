@@ -100,7 +100,7 @@ function generaCsv(
   const colonne = costruisciColonne(records, tipiDocumento, opzioni.etichette);
   const nomiTipi = opzioni.nomiTipi || {};
 
-  const righe = [colonne.map(c => quota(c.etichetta, delimitatore)).join(delimitatore)];
+  const righe = [colonne.map(c => quota(neutralizzaFormula(c.etichetta), delimitatore)).join(delimitatore)];
   for (const m of records) {
     const cells = colonne.map(c => {
       let v = formattaValore(c.chiave, m[c.chiave], opzioni.testi || {});

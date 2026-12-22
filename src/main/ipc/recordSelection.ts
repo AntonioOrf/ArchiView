@@ -20,7 +20,7 @@ function recordsRichiesti(db: any, ids: any[]): any[] {
 }
 
 function nomeFileSicuro(base: any, fallback: string): string {
-  return String(base || '').replace(/[\/:*?"<>|]/g, '_').trim().slice(0, 80) || fallback;
+  return String(base || '').replace(/[\\\/:*?"<>|]/g, '_').trim().slice(0, 80) || fallback;
 }
 
 export { leggiDb, recordsRichiesti, nomeFileSicuro };

@@ -77,7 +77,8 @@ function attributiAmmessi(tag: string, grezzi: string): string {
 function sanificaHtml(html: any): string {
   let testo = String(html || '').replace(TAG_DA_SVUOTARE, '');
   testo = testo.replace(/<!--[\s\S]*?-->/g, '');
-  return testo.replace(/<\/?([A-Za-z][A-Za-z0-9]*)\b([^>]*)>/g, (intero, nome, resto) => {
+  return testo.replace(/<\/?([A-Za-z][A-Za-z0-9]*)\b([^>]*)>|</g, (intero, nome, resto) => {
+    if (!nome) return '&lt;';
     const tag = String(nome).toLowerCase();
     if (!TAG_AMMESSI.has(tag)) return '';
     if (intero[1] === '/') return `</${tag}>`;
@@ -364,7 +365,7 @@ function generaHtmlStampa(records: Record_[], tipiDocumento: Tipo[], opzioni: Op
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src print-host: data: iiif-img: https:; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src print-host: data: iiif-img:; style-src 'unsafe-inline'">
 <title>${escapeHtml(titoloDocumento)}</title>
 <style>${foglioDiStile(opzioni)}</style>
 </head>

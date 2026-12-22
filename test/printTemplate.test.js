@@ -194,5 +194,20 @@ function ok(cond, msg) { assert.ok(cond, msg); }
   ok(doc.includes('Notaio: Giovanni'), 'Test 12: attori presenti nel regesto');
 }
 
+{
+  test++;
+  const rotto = '<p>a < b</p><img src="https://spia.example/x.gif"';
+  const pulito = sanificaHtml(rotto);
+  ok(!/<img/i.test(pulito), 'Test 13: un tag non chiuso non sopravvive');
+  ok(pulito.includes('<p>a &lt; b</p>') && pulito.includes('&lt;img'), 'Test 13: resta come testo');
+  assert.strictEqual(sanificaHtml(pulito), pulito, 'Test 13: la seconda passata non cambia nulla');
+  ok(!/<img/i.test(sanificaHtml('<<b></b>img src=https://spia.example/y ')), 'Test 13: nessun tag ricomposto');
+
+  const doc = generaHtmlStampa([scheda({ trascrizione: rotto })], tipi, { layout: 'scheda', includiTrascrizione: true });
+  ok(!/<img/i.test(doc), 'Test 13: nessun img nel documento');
+  const csp = /content="(default-src[^"]*)"/.exec(doc)[1];
+  ok(!/https?:/.test(csp), 'Test 13: la CSP di stampa non ammette immagini dalla rete');
+}
+
 console.log(`printTemplate: ${test} test superati.`);
 

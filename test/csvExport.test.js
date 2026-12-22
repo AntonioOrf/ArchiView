@@ -123,4 +123,11 @@ assert.strictEqual(neutralizzaFormula('Perugia'), 'Perugia');
   assert.ok(!out[1].includes('undefined') && !out[1].includes('null'));
 }
 
+{
+  const out = righe(generaCsv([{ id: '1', tipoDocumento: 'manoscritto', '=1+1': 'x' }], tipi,
+    { etichette: { segnatura: '@SOMMA(A1)' } }));
+  assert.ok(out[0].startsWith("'@SOMMA(A1),"), 'anche le intestazioni passano da neutralizzaFormula');
+  assert.ok(out[0].includes(",'=1+1,"), 'il nome di un campo non diventa una formula');
+}
+
 console.log('csvExport.test.js OK');
