@@ -183,9 +183,7 @@ function saveHubConfig(config) {
   try {
     const { saveHubSecrets } = require('./cloudTokenStore');
     const { repoKey, encKey, ...publicCfg } = config || {};
-    if (publicCfg.repoId && (repoKey || encKey)) {
-      saveHubSecrets(publicCfg.repoId, { repoKey, encKey });
-    }
+    if (publicCfg.repoId && (repoKey || encKey) && !saveHubSecrets(publicCfg.repoId, { repoKey, encKey })) return false;
     scriviAtomicoSync(p, JSON.stringify(publicCfg, null, 2));
     syncUnifiedFromLegacy(state.workspacePath, getAllSettings());
     return true;
@@ -226,7 +224,9 @@ function loadHubConfig() {
     const { saveHubSecrets, loadHubSecrets } = require('./cloudTokenStore');
 
     if (cfg.repoKey || cfg.encKey) {
-      saveHubSecrets(cfg.repoId, { repoKey: cfg.repoKey, encKey: cfg.encKey });
+      if (!saveHubSecrets(cfg.repoId, { repoKey: cfg.repoKey, encKey: cfg.encKey })) {
+        return { ...cfg, repoKey: cfg.repoKey || null, encKey: cfg.encKey || null };
+      }
       const { repoKey, encKey, ...publicCfg } = cfg;
       try { scriviAtomicoSync(p, JSON.stringify(publicCfg, null, 2)); } catch (e) {}
     }

@@ -115,7 +115,7 @@
                             <input type="text" id="share-invite-link" readonly class="form-input flex-1 text-xs font-mono">
                             <button data-on-click="copiaInvitoShare" class="btn btn-secondary shrink-0"><span data-i18n="btn_copy">Copia</span></button>
                         </div>
-                        <p class="text-[11px] text-stone-400 mt-1.5"><span data-i18n="share_invite_hint">Chi riceve il link deve avere ArchiView installato: gli basterà cliccarlo.</span></p>
+                        <p class="text-[11px] text-stone-400 mt-1.5"><span data-i18n="share_invite_hint">Il link vale 7 giorni e si usa una volta sola. Chi lo riceve deve avere ArchiView aggiornato: gli basterà cliccarlo.</span></p>
                     </div>
 
                     <div>

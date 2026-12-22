@@ -27,7 +27,9 @@ async function creaRepo(): Promise<Repo> {
     method: 'POST', headers: { Authorization: `Bearer ${ownerKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ label: 'Collega B' }),
   });
-  const { memberId, memberKey } = await m.json() as any;
+  const { memberId, memberKey: invito } = await m.json() as any;
+  const k = await fetch(`${HUB}/api/repos/${repoId}/members/redeem`, { method: 'POST', headers: { Authorization: `Bearer ${invito}` } });
+  const { memberKey } = await k.json() as any;
   return { repoId, ownerKey, memberId, memberKey, encKey: crypto.randomBytes(32).toString('base64url') };
 }
 
@@ -173,6 +175,32 @@ test.describe('Hub locale, due istanze', () => {
     await B!.page.locator('#btn-resolve-deletions').click();
     await B!.page.evaluate(() => (window as any).__e2eFine);
     await expect.poll(() => segnature(B!.page)).toEqual(['STORICO-1']);
+  });
+
+  test('HB6 — un invito serve una volta sola e chi si unisce continua a sincronizzare', async ({ page, userDataDir }) => {
+    test.setTimeout(90_000);
+    const repo = await creaRepo();
+    const wsA = await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'HubA');
+    await collega(page, wsA, repo, repo.ownerKey);
+    await scheda(page, 'a1', { segnatura: 'INV-A1' });
+    await w(page, 'inviaModificheHub');
+    await toast(page, 'Modifiche inviate');
+    const invito = (await page.evaluate(() => (window as any).apiBrowser.hubInvite('Collega', 'Fondo'))).data.code as string;
+
+    B = await apriB();
+    await B.page.evaluate(([code, base]) => { (window as any).apiBrowser.hubJoin(code, base).catch(() => {}); }, [invito, B.dir]);
+    await B.page.waitForFunction(() => (window as any).__appPronta === true && (window as any).hubConfig?.role === 'member', null, { timeout: 20_000 });
+    expect(await segnature(B.page)).toEqual(['INV-A1']);
+    await scheda(B.page, 'b1', { segnatura: 'INV-B1' });
+    await w(B.page, 'inviaModificheHub');
+    await toast(B.page, 'Modifiche inviate');
+
+    const altra = path.join(B.dir, 'altra');
+    fs.mkdirSync(altra);
+    const secondo = await B.page.evaluate(([code, base]) => (window as any).apiBrowser.hubJoin(code, base), [invito, altra]);
+    expect(secondo).toMatchObject({ ok: false, status: 401 });
+    expect(secondo.error).toContain('già usato');
+    expect(fs.readdirSync(altra)).toEqual([]);
   });
 
   test('M3.5 — membro revocato: non riceve né invia', async ({ page, userDataDir }) => {

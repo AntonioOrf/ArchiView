@@ -2,9 +2,11 @@ import { ipcMain } from 'electron';
 import { syncHubAttachments } from './hubAttachments';
 const { HUB_URL, HUB_CREATE_SECRET, PUSHER_KEY, PUSHER_CLUSTER } = require('./cloudCredentials');
 import { loadHubConfig, loadHubConfigPubblica, saveHubConfig } from '../workspaceManager';
-import { chiamataHub, generaEncKey, codificaInvito, decodificaInvito, ID_HUB, cifraDatabase, decifraDatabase, eDatabaseCifrato } from './hubClient';
+import * as fs from 'fs';
+import { chiamataHub, creaRepoHub, generaEncKey, codificaInvito, decodificaInvito, ID_HUB, cifraDatabase, decifraDatabase, eDatabaseCifrato } from './hubClient';
 import { clonaWorkspace } from './workspaceIpc';
 import { nomeCartellaSicuro } from './pathSafety';
+import { baseApprovata } from './basiArchivio';
 
 const NON_COLLEGATO = { ok: false, status: 0, error: 'Questo archivio non è collegato ad un repository Hub.' };
 
@@ -31,6 +33,9 @@ function segnaDbCifrato() {
 async function conDatabaseInChiaro(r: any, cfg: any, corrente: boolean) {
   if (!r.ok || !r.data || r.data.unchanged === true || r.data.database === undefined) return r;
   const { version, database } = r.data;
+  if (version > 0 && (!database || Object.keys(database).length === 0)) {
+    return { ok: false, status: 0, error: "L'Hub ha restituito un archivio vuoto: dati rifiutati. Riprova tra poco." };
+  }
   try {
     if (!eDatabaseCifrato(database)) {
       if (corrente && cfg.dbCifrato && version > 0) {
@@ -47,18 +52,21 @@ async function conDatabaseInChiaro(r: any, cfg: any, corrente: boolean) {
   }
 }
 
+function cartellaScrivibile(p: unknown): boolean {
+  if (typeof p !== 'string' || !p) return false;
+  try {
+    fs.accessSync(p, fs.constants.W_OK);
+    return fs.statSync(p).isDirectory();
+  } catch { return false; }
+}
+
 function setupHubIpc() {
   ipcMain.handle('hub-create-repo', async (event: any, name: string, database: any) => {
     try {
-      const res = await fetch(`${HUB_URL}/api/repos`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Create-Secret': HUB_CREATE_SECRET },
-        body: JSON.stringify({ name: null }),
-        signal: AbortSignal.timeout(20000)
-      });
-      if (res.status === 403) return { ok: false, error: "Creazione repository non autorizzata (secret non valido)." };
-      if (!res.ok) return { ok: false, error: `Errore creazione repository (HTTP ${res.status}).` };
-      const data: any = await res.json();
+      const creato = await creaRepoHub(HUB_URL, HUB_CREATE_SECRET);
+      if (creato.status === 403) return { ok: false, error: "Creazione repository non autorizzata (secret non valido)." };
+      if (!creato.ok) return { ok: false, error: creato.error || `Errore creazione repository (HTTP ${creato.status}).` };
+      const data = creato.data;
       if (!data || !ID_HUB.test(String(data.repoId)) || typeof data.ownerKey !== 'string') {
         return { ok: false, error: "Risposta dell'Hub non valida." };
       }
@@ -77,8 +85,7 @@ function setupHubIpc() {
       return { ok: true, config: loadHubConfigPubblica(), pusherKey: PUSHER_KEY, pusherCluster: PUSHER_CLUSTER };
     } catch (e: any) {
       console.error("Errore creazione repo Hub:", e);
-      const timedOut = e.name === 'TimeoutError' || e.name === 'AbortError';
-      return { ok: false, error: timedOut ? "Hub non raggiungibile (timeout). Riprova più tardi." : e.message };
+      return { ok: false, error: e.message };
     }
   });
 
@@ -157,15 +164,27 @@ function setupHubIpc() {
   ipcMain.handle('hub-join', async (event: any, code: string, basePath: string) => {
     const inv = decodificaInvito(code);
     if (!inv) return { ok: false, status: 0, error: 'Invito non valido.' };
+    if (!baseApprovata(basePath) || !cartellaScrivibile(basePath)) return { ok: false, status: 0, error: 'La cartella scelta non esiste o non è scrivibile.' };
+
     const cfg = { hubUrl: inv.hubUrl, repoId: inv.repoId, repoKey: inv.memberKey, encKey: inv.encKey };
-    const grezzo = await chiamataHub(cfg, 'GET', '/pull', { timeoutMs: TIMEOUT_DB_MS });
-    if (!grezzo.ok) {
-      return { ok: false, status: grezzo.status, error: (grezzo.status === 401 || grezzo.status === 403)
-        ? "Invito non valido o accesso revocato." : "Impossibile connettersi al repository remoto." };
+    const riscatto = await chiamataHub(cfg, 'POST', '/members/redeem');
+    if (!riscatto.ok) {
+      return { ok: false, status: riscatto.status, error: riscatto.status === 401
+        ? "Invito non valido o già usato: chiedi al proprietario un nuovo invito."
+        : riscatto.error || "Impossibile connettersi al repository remoto." };
     }
+    const nuovaChiave = riscatto.data && riscatto.data.memberKey;
+    const riscattato = typeof nuovaChiave === 'string' && !!nuovaChiave;
+    if (riscattato) cfg.repoKey = nuovaChiave;
+    const fallito = (status: number, error: string) => ({
+      ok: false, status, error: riscattato ? `${error} L'invito è stato consumato: chiedi al proprietario un nuovo invito.` : error
+    });
+
+    const grezzo = await chiamataHub(cfg, 'GET', '/pull', { timeoutMs: TIMEOUT_DB_MS });
+    if (!grezzo.ok) return fallito(grezzo.status, "Impossibile scaricare l'archivio dall'Hub.");
     const dbCifrato = eDatabaseCifrato(grezzo.data && grezzo.data.database);
     const r = await conDatabaseInChiaro(grezzo, cfg, false);
-    if (!r.ok) return r;
+    if (!r.ok) return fallito(r.status, r.error);
     const database = (r.data && r.data.database) || {};
     const sharedName = (typeof database.nomeArchivio === 'string' && database.nomeArchivio) || inv.name || '';
     const nomeCartella = nomeCartellaSicuro(sharedName.slice(0, 80), `Vault_${inv.repoId}`);
@@ -174,7 +193,7 @@ function setupHubIpc() {
       attachmentsMode: 'drive-links', role: 'member', name: sharedName,
       pusherKey: inv.pusherKey, pusherCluster: inv.pusherCluster
     }, database);
-    return ok ? { ok: true, status: 200, data: { name: sharedName } } : { ok: false, status: 0, error: "Errore durante la creazione dei file locali." };
+    return ok ? { ok: true, status: 200, data: { name: sharedName } } : fallito(0, "Errore durante la creazione dei file locali.");
   });
 
   ipcMain.handle('hub-realtime-auth', async (event: any, socketId: string, channel: string) => {

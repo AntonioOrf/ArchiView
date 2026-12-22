@@ -43,13 +43,22 @@ async function chiamataHub(
   if (!base || !cfg.repoKey || !ID_HUB.test(String(cfg.repoId))) {
     return { ok: false, status: 0, error: 'Configurazione Hub assente o non valida.' };
   }
+  return richiestaHub(`${base}/api/repos/${cfg.repoId}${suffisso}`, method, { 'Authorization': `Bearer ${cfg.repoKey}` }, opzioni);
+}
+
+async function creaRepoHub(hubUrl: unknown, segreto: string): Promise<EsitoHub> {
+  const base = hubUrlValido(hubUrl);
+  if (!base) return { ok: false, status: 0, error: 'Configurazione Hub assente o non valida.' };
+  return richiestaHub(`${base}/api/repos`, 'POST', { 'X-Create-Secret': segreto }, { body: { name: null }, timeoutMs: 20000 });
+}
+
+async function richiestaHub(
+  url: string, method: string, headers: Record<string, string>, opzioni: { body?: any; timeoutMs?: number }
+): Promise<EsitoHub> {
   try {
-    const res = await fetch(`${base}/api/repos/${cfg.repoId}${suffisso}`, {
+    const res = await fetch(url, {
       method,
-      headers: {
-        'Authorization': `Bearer ${cfg.repoKey}`,
-        ...(opzioni.body !== undefined ? { 'Content-Type': 'application/json' } : {})
-      },
+      headers: { ...headers, ...(opzioni.body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
       body: opzioni.body !== undefined ? JSON.stringify(opzioni.body) : undefined,
       redirect: 'error',
       signal: AbortSignal.timeout(opzioni.timeoutMs || 30000)
@@ -147,4 +156,4 @@ async function decifraDatabase(db: any, encKey: unknown, repoId: string, version
   return JSON.parse(json.toString('utf8'));
 }
 
-export { chiamataHub, hubUrlValido, generaEncKey, codificaInvito, decodificaInvito, ID_HUB, cifraDatabase, decifraDatabase, eDatabaseCifrato };
+export { chiamataHub, creaRepoHub, hubUrlValido, generaEncKey, codificaInvito, decodificaInvito, ID_HUB, cifraDatabase, decifraDatabase, eDatabaseCifrato };

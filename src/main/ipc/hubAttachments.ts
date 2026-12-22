@@ -166,7 +166,7 @@ async function syncHubAttachmentsImpl(): Promise<SyncAttachmentsResult> {
           newFiles.push({ fileName, hashes: ctHashes, lastModified: mtime });
         }
 
-        const missing: string[] = ctHashes.filter((h: string) => !remoteChunks.has(h) && !newChunks.find(c => c.hash === h));
+        const missing: string[] = [...new Set(ctHashes)].filter((h: string) => !remoteChunks.has(h) || remoteChunks.get(h).uploaderRevocato);
         if (missing.length && !ricalcolato) await cifra();
         console.log(`[hub-att] upload file="${fileName}" chunks=${ctHashes.length} changed=${changed} missing=${missing.length}`);
         await asyncPool(5, missing, async (ctHash: string) => {
@@ -208,8 +208,12 @@ async function syncHubAttachmentsImpl(): Promise<SyncAttachmentsResult> {
 
       if (newChunks.length || newFiles.length) {
         try {
-          await hubApi(cfg, 'POST', '/attachments/index', { chunks: newChunks, files: newFiles });
-          newFiles.forEach(f => remoteFiles.set(f.fileName, f));
+          const esito = await hubApi(cfg, 'POST', '/attachments/index', { chunks: newChunks, files: newFiles });
+          const ignorati = new Set<string>(Array.isArray(esito?.ignorati) ? esito.ignorati : []);
+          for (const f of newFiles) {
+            if (!ignorati.has(f.fileName)) remoteFiles.set(f.fileName, f);
+            else if (!f.deleted) errors.push(`Allegato "${f.fileName}": la tua versione non è stata condivisa, perché il file è di un altro collaboratore. Può sostituirlo solo lui o il proprietario dell'archivio.`);
+          }
           console.log(`[hub-att] indice pubblicato: +${newChunks.length} chunk, +${newFiles.length} file`);
         } catch (e: any) {
           const msg = `Pubblicazione indice allegati fallita: ${e?.message || e}`;

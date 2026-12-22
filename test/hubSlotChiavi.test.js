@@ -78,6 +78,28 @@ try {
   assert.strictEqual(store.loadHubSecrets('repo5').repoKey, 'C');
   console.log('✅ Test 5: i segreti del clone si ritrovano aprendolo.');
 
+  delete require.cache[require.resolve(path.join(OUT, 'workspaceManager.js'))];
+  const wm = require(path.join(OUT, 'workspaceManager.js'));
+  const vecchio = nuovoArchivio('Vecchio');
+  const cfgVecchia = path.join(vecchio, '.archiview-hub.json');
+  fs.writeFileSync(cfgVecchia, JSON.stringify({ hubUrl: 'https://hub.example', repoId: 'repo6', repoKey: 'K6', encKey: 'E6', version: 1 }));
+  wm.state.workspacePath = vecchio;
+  const salva = store.saveHubSecrets;
+  store.saveHubSecrets = () => false;
+  try {
+    const cfg = wm.loadHubConfig();
+    assert.deepStrictEqual([cfg.repoKey, cfg.encKey], ['K6', 'E6'], 'le chiavi si usano dal file');
+    assert.strictEqual(JSON.parse(fs.readFileSync(cfgVecchia, 'utf8')).repoKey, 'K6', 'il file vecchio resta intatto');
+    assert.strictEqual(wm.saveHubConfig({ ...cfg, version: 2 }), false, 'nessun successo senza le chiavi al sicuro');
+    assert.strictEqual(JSON.parse(fs.readFileSync(cfgVecchia, 'utf8')).encKey, 'E6');
+    const { clonaWorkspace } = require(path.join(OUT, 'ipc', 'workspaceIpc.js'));
+    assert.strictEqual(clonaWorkspace(userData, 'Join', { hubUrl: 'https://hub.example', repoId: 'repo7', repoKey: 'K7' }, {}), false);
+    assert.ok(!fs.existsSync(path.join(userData, 'Join', 'database_manoscritti.json')), 'nessun archivio senza chiave');
+  } finally {
+    store.saveHubSecrets = salva;
+  }
+  console.log('✅ Test 6: se il salvataggio delle chiavi fallisce non si perde niente.');
+
   console.log('Tutti i test hubSlotChiavi passati con successo!');
 } finally {
   fs.rmSync(userData, { recursive: true, force: true });
