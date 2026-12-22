@@ -4,6 +4,7 @@ const { chromium } = require('playwright');
 
 const root = path.join(__dirname, '..');
 const desktop = fs.readFileSync(path.join(root, 'assets', 'logo.svg'), 'utf8');
+const desktopPiccolo = fs.readFileSync(path.join(root, 'assets', 'brand', 'logo-piccolo.svg'), 'utf8');
 const mobile = fs.readFileSync(path.join(root, 'mobile', 'assets', 'logo.svg'), 'utf8');
 
 const FONDO = /<rect [^>]*\/>/;
@@ -40,7 +41,7 @@ const LATI_ICO = [16, 24, 32, 48, 64, 128, 256];
     }
     const { default: pngToIco } = await import('png-to-ico');
     const png = [];
-    for (const l of LATI_ICO) png.push(await rasterizza(desktop, l));
+    for (const l of LATI_ICO) png.push(await rasterizza(l <= 32 ? desktopPiccolo : desktop, l));
     const ico = await pngToIco(png);
     fs.writeFileSync(path.join(root, 'assets', 'icon.ico'), ico);
     console.log(`Generato assets/icon.ico (${ico.length} byte)`);

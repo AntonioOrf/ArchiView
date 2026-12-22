@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -12 256 256">
+<title>ArchiView</title>
+<defs><clipPath id="av-base"><rect x="-28" y="-12" width="256" height="212"/></clipPath></defs>
+<path d="M112 165 H126 V218 L119 208 L112 218 Z" fill="#F08C28"/>
+<g clip-path="url(#av-base)" fill="none" stroke-miterlimit="10">
+<path d="M44 182 L100 160 L156 182" stroke="#A2391A" stroke-width="16"/>
+<path d="M26 216 L70 118 C82 94 94 78 100 68 C106 78 118 94 130 118 L174 216" stroke="#A2391A" stroke-width="50"/>
+<path d="M26 216 L70 118 C82 94 94 78 100 68 C106 78 118 94 130 118 L174 216" stroke="#FBF1DE" stroke-width="22"/>
+</g>
+</svg>

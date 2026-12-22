@@ -16,7 +16,7 @@
     "android": {
       "package": "com.antonioorf.archiview.scanner",
       "adaptiveIcon": {
-        "backgroundColor": "#FF6418",
+        "backgroundColor": "#A2391A",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
