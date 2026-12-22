@@ -8,8 +8,9 @@ import { safeAttachmentPath, safeAttachmentPathOrNull, dentroCartellaReale, copi
 import { hashFile } from '../chunkingLogic';
 import * as schemaApp from '../schemaApp';
 
-async function verificaSorgenteAllegato(sourcePath: unknown): Promise<void> {
+async function verificaSorgenteAllegato(sourcePath: unknown, daFile: boolean): Promise<void> {
   if (typeof sourcePath !== 'string' || !path.isAbsolute(sourcePath)) throw new Error('Percorso allegato non valido');
+  if (!daFile && /^[\\/]{2}/.test(sourcePath)) throw new Error('Percorso di rete non scelto dall\'utente');
   const reale = await fsp.realpath(sourcePath);
   const st = await fsp.stat(reale);
   if (!st.isFile()) throw new Error('L\'allegato non è un file');
@@ -22,10 +23,10 @@ async function verificaSorgenteAllegato(sourcePath: unknown): Promise<void> {
 }
 
 function setupAttachmentsIpc() {
-  ipcMain.handle('salva-allegato', async (event, sourcePath, documentoId) => {
+  ipcMain.handle('salva-allegato', async (event, sourcePath, documentoId, daFile) => {
     try {
       if (!state.attachmentsDirPath) throw new Error("Cartella allegati non definita");
-      await verificaSorgenteAllegato(sourcePath);
+      await verificaSorgenteAllegato(sourcePath, daFile === true);
       const idPulito = typeof documentoId === 'string' || typeof documentoId === 'number'
         ? String(documentoId).replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 64)
         : '';

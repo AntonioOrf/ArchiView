@@ -175,6 +175,25 @@ for (const nome of ['carta 12r.tif', 'Fondo (1500) – c. 3v.jpg', 'perché.pdf'
     assert.deepStrictEqual(mostrati, [], 'nessuna cartella mostrata per un nome ostile');
     assert.strictEqual(handlers['get-allegato-path']({}, 'buono.jpg'), path.join(dir, 'buono.jpg'));
     assert.strictEqual(await handlers['mostra-cartella-allegato']({}, 'buono.jpg'), true);
+    const fsp = fs.promises;
+    const { realpath } = fsp;
+    const { error } = console;
+    const cercati = [];
+    fsp.realpath = async (p) => { cercati.push(p); throw new Error('assente'); };
+    console.error = () => {};
+    try {
+      const unc = ['\\\\host\\s\\x.jpg', '//host/s/x.jpg', '\\\\?\\UNC\\host\\s\\x.jpg'];
+      for (const p of unc) assert.strictEqual(await handlers['salva-allegato']({}, p, 'd1'), null);
+      if (process.platform === 'win32') {
+        assert.deepStrictEqual(cercati, [], 'un percorso di rete inventato dal renderer non viene toccato');
+        await handlers['salva-allegato']({}, unc[0], 'd1', true);
+        assert.deepStrictEqual(cercati, [unc[0]], 'un file di rete scelto dall\'utente si copia ancora');
+      }
+    } finally {
+      fsp.realpath = realpath;
+      console.error = error;
+    }
+    console.log('✅ MN2: salva-allegato rifiuta i percorsi di rete che non vengono da un file scelto.');
     console.log('✅ N7: get-allegato-path e mostra-cartella-allegato passano da safeAttachmentPath.');
   } finally {
     fs.rmSync(radice, { recursive: true, force: true });

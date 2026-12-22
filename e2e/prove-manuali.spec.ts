@@ -49,9 +49,14 @@ test.describe('Prove manuali automatizzate', () => {
     const base = unc(path.join(userDataDir, 'nas'));
     fs.mkdirSync(base, { recursive: true });
 
+    await stubDialog(electronApp, { canceled: false, filePaths: [base] });
+    expect(await page.evaluate(() => (window as any).apiBrowser.selectBaseDirectory('Titolo'))).toBe(base);
     const ws = await createLocalWorkspace(page, base, 'Nas');
     expect(ws.startsWith('\\\\')).toBe(true);
-    await createItemWithAttachment(page, 'NAS-IMG', fixture('sample.png'));
+    const foto = path.join(base, 'foto.png');
+    fs.copyFileSync(fixture('sample.png'), foto);
+    expect(await page.evaluate((p) => (window as any).apiBrowser.salvaAllegato(p, 'id1'), foto)).toBeNull();
+    await createItemWithAttachment(page, 'NAS-IMG', foto);
     await createItemWithAttachment(page, 'NAS-PDF', fixture('multipage.pdf'));
     expect(fs.existsSync(path.join(ws, 'allegati_manoscritti'))).toBe(true);
 

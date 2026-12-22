@@ -2,8 +2,9 @@ import { ipcMain, dialog, app } from 'electron';
 import * as fs from 'fs';
 import * as path from 'path';
 import { state, initWorkspace, getAllSettings, saveAllSettings, aggiornaHubConfigDalRenderer, loadHubConfigPubblica, disconnectHub } from '../workspaceManager';
-import { readVaultConfig, syncUnifiedFromLegacy } from '../vaultConfig';
+import { readVaultConfig, syncUnifiedFromLegacy, cartellaRaggiungibile } from '../vaultConfig';
 import { safeChildDir } from './pathSafety';
+import { approvaBase, baseApprovata } from './basiArchivio';
 import { scriviAtomicoSync } from '../scritturaAtomica';
 
 function clonaWorkspace(basePath: string, folderName: string, hubConfig: any, database: any): boolean {
@@ -25,7 +26,7 @@ function clonaWorkspace(basePath: string, folderName: string, hubConfig: any, da
     if (hubConfig && hubConfig.hubUrl) {
         const { saveHubSecrets } = require('../cloudTokenStore');
         const { repoKey, encKey, ...publicCfg } = hubConfig;
-        if (publicCfg.repoId && (repoKey || encKey)) saveHubSecrets(publicCfg.repoId, { repoKey, encKey }, newPath);
+        if (publicCfg.repoId && (repoKey || encKey) && !saveHubSecrets(publicCfg.repoId, { repoKey, encKey }, newPath)) return false;
         const configPath = path.join(newPath, '.archiview-hub.json');
         scriviAtomicoSync(configPath, JSON.stringify(publicCfg, null, 2));
     }
@@ -86,11 +87,12 @@ function setupWorkspaceIpc() {
     return state.workspacePath;
   });
 
-  ipcMain.handle('get-recent-workspaces', () => {
+  ipcMain.handle('get-recent-workspaces', async () => {
     const settings = getAllSettings();
-    const recents = settings.recentWorkspaces || [];
-    return recents.map((folderPath: string) => {
-      const cfg = readVaultConfig(folderPath, settings);
+    const recents: string[] = settings.recentWorkspaces || [];
+    const raggiungibili = await Promise.all(recents.map(cartellaRaggiungibile));
+    return recents.map((folderPath, i) => {
+      const cfg = readVaultConfig(raggiungibili[i] ? folderPath : null, settings);
       return {
         path: folderPath,
         vaultType: cfg.vaultType,
@@ -175,12 +177,17 @@ function setupWorkspaceIpc() {
       properties: ['openDirectory']
     });
     if (!result.canceled && result.filePaths.length > 0) {
+      approvaBase(result.filePaths[0]);
       return result.filePaths[0];
     }
     return null;
   });
 
   ipcMain.handle('create-workspace-in-path', async (event, basePath, folderName, config) => {
+    if (!baseApprovata(basePath)) {
+      console.error("[SECURITY] create-workspace-in-path: posizione non scelta dal dialogo:", basePath);
+      return false;
+    }
     let newPath: string;
     try {
       newPath = safeChildDir(basePath, folderName);
@@ -237,6 +244,10 @@ function setupWorkspaceIpc() {
   });
 
   ipcMain.handle('clone-workspace-hub', async (event, basePath, folderName, driveConfig, database) => {
+    if (!baseApprovata(basePath)) {
+      console.error("[SECURITY] clone-workspace-hub: posizione non scelta dal dialogo:", basePath);
+      return false;
+    }
     if (driveConfig && (driveConfig.hubUrl || driveConfig.repoKey || driveConfig.encKey)) {
       console.error("[SECURITY] clone-workspace-hub: config Hub dal renderer rifiutata.");
       return false;

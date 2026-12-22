@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as crypto from 'crypto';
 import { ipcMain } from 'electron';
 import { state, getAllSettings } from '../workspaceManager';
-import { readVaultConfig, assicuraArchivioId, cartellaAllegatiArchivio } from '../vaultConfig';
+import { readVaultConfig, assicuraArchivioId, cartellaAllegatiArchivio, cartellaRaggiungibile } from '../vaultConfig';
 import { leggiPerfConfig } from '../perfConfig';
 import { IndiceWorker } from '../crossArchive/client';
 import { safeAttachmentPathOrNull, safeAttachmentPath, copiaConNomeLibero } from './pathSafety';
@@ -11,7 +11,7 @@ import { hashFile } from '../chunkingLogic';
 
 import type { IndiceArchivi } from '../crossArchive/indiceMemoria';
 
-type ArchivioConsultabile = { id: string; percorso: string; nome: string; tipo: string; escluso: boolean };
+type ArchivioConsultabile = { id: string; percorso: string; nome: string; tipo: string; escluso: boolean; raggiungibile: boolean };
 
 let indice: IndiceArchivi | null = null;
 
@@ -21,6 +21,7 @@ const MIME_IMMAGINI: { [ext: string]: string } = {
 };
 const MAX_IMMAGINE = 25 * 1024 * 1024;
 const idPerPercorso = new Map<string, string>();
+const tipoPerPercorso = new Map<string, string>();
 const ricercheInCorso = new Map<string, AbortController>();
 
 function ottieniIndice(): IndiceArchivi {
@@ -42,39 +43,52 @@ function idDaPercorso(p: string): string {
   return 'percorso:' + crypto.createHash('sha1').update(chiavePercorso(p)).digest('hex').slice(0, 16);
 }
 
-function archiviRecenti(): ArchivioConsultabile[] {
+async function archiviRecenti(): Promise<ArchivioConsultabile[]> {
   const settings = getAllSettings();
   const recenti = Array.isArray(settings.recentWorkspaces) ? settings.recentWorkspaces : [];
   const esclusi = new Set((Array.isArray(settings.crossArchiveEsclusi) ? settings.crossArchiveEsclusi : []).map(String));
-  const attivo = state.workspacePath ? chiavePercorso(state.workspacePath) : null;
+  const percorsoAttivo = state.workspacePath;
+  const attivo = percorsoAttivo ? chiavePercorso(percorsoAttivo) : null;
   const visti = new Set<string>();
   const percorsiVisti = new Set<string>();
-  if (state.workspacePath && attivo) {
-    const idAttivo = idPerPercorso.get(attivo) || assicuraArchivioId(state.workspacePath, settings);
-    if (idAttivo) { idPerPercorso.set(attivo, idAttivo); visti.add(idAttivo); }
-  }
 
-  const out: ArchivioConsultabile[] = [];
+  const scelti: { percorso: string; chiave: string }[] = [];
   for (const p of recenti) {
     if (typeof p !== 'string' || !p) continue;
     const chiave = chiavePercorso(p);
     if (chiave === attivo || percorsiVisti.has(chiave)) continue;
     percorsiVisti.add(chiave);
+    scelti.push({ percorso: p, chiave });
+  }
 
+  const [attivoRaggiungibile, ...esiti] = await Promise.all([
+    !!attivo && !idPerPercorso.has(attivo) && cartellaRaggiungibile(percorsoAttivo),
+    ...scelti.map(s => cartellaRaggiungibile(s.percorso))
+  ]);
+
+  if (attivo) {
+    const idAttivo = idPerPercorso.get(attivo) || (attivoRaggiungibile ? assicuraArchivioId(percorsoAttivo, settings) : null);
+    if (idAttivo) { idPerPercorso.set(attivo, idAttivo); visti.add(idAttivo); }
+  }
+
+  return scelti.map(({ percorso, chiave }, i) => {
+    const raggiungibile = esiti[i];
     let id: string = idPerPercorso.get(chiave) || '';
     if (!id) {
-      const generato = assicuraArchivioId(p, settings);
+      const generato = raggiungibile ? assicuraArchivioId(percorso, settings) : null;
       if (generato) { id = generato; idPerPercorso.set(chiave, id); }
-      else id = idDaPercorso(p);
+      else id = idDaPercorso(percorso);
     }
-    if (visti.has(id)) id = idDaPercorso(p);
+    if (visti.has(id)) id = idDaPercorso(percorso);
     visti.add(id);
 
-    let tipo = 'local';
-    try { tipo = readVaultConfig(p, settings).vaultType || 'local'; } catch (e) {}
-    out.push({ id, percorso: p, nome: path.basename(p), tipo, escluso: esclusi.has(id) });
-  }
-  return out;
+    let tipo = tipoPerPercorso.get(chiave) || 'local';
+    if (raggiungibile) {
+      try { tipo = readVaultConfig(percorso, settings).vaultType || 'local'; } catch (e) { tipo = 'local'; }
+      tipoPerPercorso.set(chiave, tipo);
+    }
+    return { id, percorso, nome: path.basename(percorso), tipo, escluso: esclusi.has(id), raggiungibile };
+  });
 }
 
 function pubblico(a: ArchivioConsultabile) {
@@ -82,9 +96,9 @@ function pubblico(a: ArchivioConsultabile) {
 }
 
 function setupCrossArchiveIpc() {
-  ipcMain.handle('cross-archive-archivi', () => {
+  ipcMain.handle('cross-archive-archivi', async () => {
     try {
-      return { ok: true, archivi: archiviRecenti().map(a => ({ ...pubblico(a), escluso: a.escluso, raggiungibile: fs.existsSync(a.percorso) })) };
+      return { ok: true, archivi: (await archiviRecenti()).map(a => ({ ...pubblico(a), escluso: a.escluso, raggiungibile: a.raggiungibile })) };
     } catch (e) {
       console.error('[ricerca-archivi] elenco archivi:', e);
       return { ok: false, error: (e && e.message) || String(e) };
@@ -111,7 +125,8 @@ function setupCrossArchiveIpc() {
     if (esclusivo) ricercheInCorso.set(finestra, controllo);
 
     try {
-      const archivi = archiviRecenti().filter(a => !a.escluso);
+      const archivi = (await archiviRecenti()).filter(a => !a.escluso);
+      if (controllo.signal.aborted) return { ok: false, annullata: true };
       const idx = ottieniIndice();
       const stati = await idx.sincronizza(archivi.map(a => ({ id: a.id, percorso: a.percorso })));
       if (controllo.signal.aborted) return { ok: false, annullata: true };
@@ -221,7 +236,7 @@ function setupCrossArchiveIpc() {
 }
 
 async function archivioConsultabile(archivioId: string) {
-  const archivi = archiviRecenti().filter(a => !a.escluso);
+  const archivi = (await archiviRecenti()).filter(a => !a.escluso);
   const archivio = archivi.find(a => a.id === archivioId);
   if (!archivio) return null;
   await ottieniIndice().sincronizza(archivi.map(a => ({ id: a.id, percorso: a.percorso })));

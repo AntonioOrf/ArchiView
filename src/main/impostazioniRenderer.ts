@@ -5,15 +5,15 @@ const testo = (max: number): Validatore => (v) => typeof v === 'string' && v.len
 const intero = (min: number, max: number): Validatore => (v) => Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
 const oggetto: Validatore = (v) => v === null || (typeof v === 'object' && !Array.isArray(v));
 const numeroFinito: Validatore = (v) => typeof v === 'number' && Number.isFinite(v);
+const mappaNumeri: Validatore = (v) => !!v && oggetto(v) && Object.values(v as object).every(numeroFinito);
 
 const AMMESSE: { [chiave: string]: Validatore } = {
   lang: (v) => v === 'it' || v === 'en',
   theme: testo(20),
   username: testo(200),
   appState: oggetto,
-  lastSyncTime: (v) => numeroFinito(v) || testo(64)(v) || v === null,
+  lastSyncTime: (v) => numeroFinito(v) || testo(64)(v) || v === null || mappaNumeri(v),
   lastSeenVersion: testo(32),
-  lastVaultBasePath: testo(1024),
   syncAttachments: booleano,
   tutorialCompleted: booleano,
   promptCloudAuth: booleano,

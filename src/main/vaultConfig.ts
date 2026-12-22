@@ -46,7 +46,7 @@ function degradaMicrosoft(cfg) {
 }
 
 function deriveFromLegacy(folderPath, globalSettings) {
-  const cfg = emptyConfig();
+  const cfg: any = emptyConfig();
   const driveFile = safeReadJson(path.join(folderPath, DRIVE_FILE));
   const drive = driveFile || {};
   const hub = safeReadJson(path.join(folderPath, HUB_FILE));
@@ -89,6 +89,10 @@ function deriveFromLegacy(folderPath, globalSettings) {
   cfg.realtime.pusherCluster = drive.pusherCluster || ga.pusherCluster || null;
   cfg.realtime.pusherWebhook = drive.pusherWebhook || ga.pusherWebhook || null;
 
+  const unificato = safeReadJson(path.join(folderPath, VAULT_FILE));
+  if (unificato && typeof unificato.archivioId === 'string' && unificato.archivioId) cfg.archivioId = unificato.archivioId;
+  if (unificato && typeof unificato.customAttachmentsPath === 'string' && unificato.customAttachmentsPath) cfg.customAttachmentsPath = unificato.customAttachmentsPath;
+
   return degradaMicrosoft(cfg);
 }
 
@@ -125,9 +129,6 @@ function syncUnifiedFromLegacy(folderPath, globalSettings) {
     if (!fs.existsSync(folderPath)) return null;
   } catch (e) { return null; }
   const cfg = deriveFromLegacy(folderPath, globalSettings);
-  const prima = safeReadJson(path.join(folderPath, VAULT_FILE));
-  if (prima && typeof prima.archivioId === 'string' && prima.archivioId) cfg.archivioId = prima.archivioId;
-  if (prima && typeof prima.customAttachmentsPath === 'string' && prima.customAttachmentsPath) cfg.customAttachmentsPath = prima.customAttachmentsPath;
   writeVaultConfig(folderPath, cfg);
   return cfg;
 }
@@ -150,10 +151,22 @@ function assicuraArchivioId(folderPath, globalSettings) {
   try {
     if (!fs.existsSync(folderPath)) return null;
   } catch (e) { return null; }
-  const cfg = readVaultConfig(folderPath, globalSettings);
-  if (typeof cfg.archivioId === 'string' && cfg.archivioId) return cfg.archivioId;
-  cfg.archivioId = crypto.randomUUID();
-  return writeVaultConfig(folderPath, cfg) ? cfg.archivioId : null;
+  const file = path.join(folderPath, VAULT_FILE);
+  const disco = safeReadJson(file);
+  if (!disco && fs.existsSync(file)) return null;
+  if (disco && typeof disco.archivioId === 'string' && disco.archivioId) return disco.archivioId;
+  const archivioId = crypto.randomUUID();
+  return writeVaultConfig(folderPath, { ...disco, archivioId }) ? archivioId : null;
+}
+
+function cartellaRaggiungibile(percorso: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), 2000);
+    fs.promises.access(percorso).then(() => true, () => false).then((esito) => {
+      clearTimeout(timer);
+      resolve(esito);
+    });
+  });
 }
 
 function legacyDaConfig(cfg) {
@@ -168,4 +181,4 @@ function legacyDaConfig(cfg) {
   };
 }
 
-export { readVaultConfig, writeVaultConfig, syncUnifiedFromLegacy, assicuraArchivioId, legacyDaConfig, cartellaAllegatiArchivio, impostaCartellaAllegatiArchivio };
+export { readVaultConfig, writeVaultConfig, syncUnifiedFromLegacy, assicuraArchivioId, legacyDaConfig, cartellaAllegatiArchivio, impostaCartellaAllegatiArchivio, cartellaRaggiungibile };

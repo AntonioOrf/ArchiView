@@ -85,6 +85,33 @@ test.describe('Security Regression Tests', () => {
     expect(result).toBe(false);
   });
 
+  test('un archivio non nasce in una posizione che l\'utente non ha scelto', async ({ page }) => {
+    const os = await import('os');
+    const path = await import('path');
+    const fs = await import('fs');
+    const fuori = fs.mkdtempSync(path.join(os.tmpdir(), 'archiview-fuori-'));
+    try {
+      const esiti = await page.evaluate(async (base) => {
+        const api = (window as any).apiBrowser;
+        const patch = await (window as any).apiSettings.patch({ lastVaultBasePath: base });
+        const errore = (p: Promise<unknown>) => p.then(() => 'riuscito', (e) => e.message);
+        return {
+          rifiutate: patch.rifiutate,
+          crea: await api.createWorkspaceInPath(base, 'A', null),
+          clona: await api.cloneWorkspaceHub(base, 'B', null, {}),
+          invito: await errore((window as any).apiDrive.joinInvite(btoa('a|b|c|d|0||x'), base, 'C')),
+          cartella: await errore((window as any).apiDrive.joinByFolderId('', 'D', base, null)),
+        };
+      }, fuori);
+      expect(esiti).toMatchObject({ rifiutate: ['lastVaultBasePath'], crea: false, clona: false });
+      expect(esiti.invito).toContain('Sfoglia');
+      expect(esiti.cartella).toContain('Sfoglia');
+      expect(fs.readdirSync(fuori)).toEqual([]);
+    } finally {
+      fs.rmSync(fuori, { recursive: true, force: true });
+    }
+  });
+
   test('DOMPurify deve neutralizzare i payload HTML/JS malevoli (XSS)', async ({ page }) => {
     let xssFired = false;
     page.on('console', msg => { 

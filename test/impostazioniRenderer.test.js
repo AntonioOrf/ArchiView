@@ -9,13 +9,13 @@ const ostile = filtra({
   customAttachmentsPath: 'C:\\Users\\me\\AppData\\Roaming\\archiview',
   isSharedVault: true, sharedVaultId: 'altrui', isPersonalCloud: true, driveAutofetch: true,
   pusherKey: 'k', pusherCluster: 'eu', pusherWebhook: 'https://evil.example',
-  cloudProvider: 'onedrive', __proto__: { lang: 'en' }, constructor: 'x'
+  cloudProvider: 'onedrive', lastVaultBasePath: '\\\\host\\s', __proto__: { lang: 'en' }, constructor: 'x'
 });
 assert.deepStrictEqual(ostile, {});
 
 const prefs = {
   lang: 'en', theme: 'dark', username: 'Maria', appState: { vista: 'tabella' },
-  lastSyncTime: 1730000000000, lastSeenVersion: '3.2.2', lastVaultBasePath: 'D:\\Archivi',
+  lastSyncTime: 1730000000000, lastSeenVersion: '3.2.2',
   syncAttachments: true, tutorialCompleted: true, promptCloudAuth: false,
   autofetchEnabled: true, autofetchInterval: 5, autoStartCreaHub: true,
   autoStartTrasformaCondiviso: false, autoStartTrasformaPersonale: false,
@@ -25,6 +25,9 @@ const prefs = {
 };
 assert.deepStrictEqual(filtra(prefs), prefs);
 assert.deepStrictEqual(filtra({ lastSyncTime: '2026-10-07T10:00:00.000Z' }), { lastSyncTime: '2026-10-07T10:00:00.000Z' });
+const perArchivio = { lastSyncTime: { 'D:\\Archivi\\A': 1730000000000, 'D:\\Archivi\\B': 5 } };
+assert.deepStrictEqual(filtra(perArchivio), perArchivio, 'lastSyncTime per archivio');
+for (const v of [{ 'D:\\A': 'x' }, { 'D:\\A': NaN }, { 'D:\\A': 1, 'D:\\B': null }, [1]]) assert.deepStrictEqual(filtra({ lastSyncTime: v }), {});
 
 assert.deepStrictEqual(filtra({
   lang: 'de', theme: 'x'.repeat(21), username: 3, appState: [1], autofetchInterval: 0,

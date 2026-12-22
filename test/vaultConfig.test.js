@@ -2,7 +2,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { readVaultConfig, syncUnifiedFromLegacy } = require('../out/main/vaultConfig');
+const { readVaultConfig, syncUnifiedFromLegacy, assicuraArchivioId } = require('../out/main/vaultConfig');
 
 console.log('Running vaultConfig tests...');
 
@@ -45,6 +45,39 @@ try {
   assert.deepStrictEqual([scollegato.vaultType, scollegato.sync.sharedVaultId], ['local', null], 'scollegato resta scollegato');
   const vecchio = vault('vecchio', { 'settings.json': { isSharedVault: true, sharedVaultId: 'drive789' } });
   assert.strictEqual(readVaultConfig(vecchio, {}).vaultType, 'shared');
+
+  const suDisco = (dir) => JSON.parse(fs.readFileSync(path.join(dir, '.archiview-vault.json'), 'utf8'));
+  const casi = [
+    ['id-locale', {}, {}, 'local', 'none'],
+    ['id-drive', { '.archiview-drive.json': { isSharedVault: true, sharedVaultId: 'drive1' } }, {}, 'shared', 'google'],
+    ['id-hub', { '.archiview-hub.json': { hubUrl: 'https://hub.example', repoId: 'repo_2' } }, {}, 'shared', 'hub'],
+    ['id-senza-schema', { '.archiview-vault.json': { customAttachmentsPath: 'D:\\all', altro: 1 } },
+      { customAttachmentsPath: 'D:\\all', altro: 1 }, 'local', 'none'],
+    ['id-valido', { '.archiview-vault.json': { schemaVersion: 1, vaultType: 'backup', provider: 'google' } },
+      { schemaVersion: 1, vaultType: 'backup', provider: 'google' }, 'backup', 'google']
+  ];
+  for (const [nome, files, prima, tipo, provider] of casi) {
+    const dir = vault(nome, files);
+    const id = assicuraArchivioId(dir, {});
+    assert.deepStrictEqual(suDisco(dir), { ...prima, archivioId: id }, nome + ': si scrive solo archivioId');
+    assert.strictEqual(assicuraArchivioId(dir, {}), id, nome + ': id stabile');
+    const letto = readVaultConfig(dir, {});
+    assert.deepStrictEqual([letto.archivioId, letto.vaultType, letto.provider], [id, tipo, provider], nome);
+    assert.strictEqual(letto.customAttachmentsPath, prima.customAttachmentsPath, nome + ': cartella allegati');
+    syncUnifiedFromLegacy(dir, {});
+    assert.strictEqual(assicuraArchivioId(dir, {}), id, nome + ': id stabile dopo il sync');
+  }
+
+  const rotto = vault('rotto', {});
+  fs.writeFileSync(path.join(rotto, '.archiview-vault.json'), '{"archivioId": "abc", tronco');
+  const errore = console.error;
+  console.error = () => {};
+  try {
+    assert.strictEqual(assicuraArchivioId(rotto, {}), null);
+  } finally {
+    console.error = errore;
+  }
+  assert.strictEqual(fs.readFileSync(path.join(rotto, '.archiview-vault.json'), 'utf8'), '{"archivioId": "abc", tronco', 'un file corrotto non si sovrascrive');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

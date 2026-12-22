@@ -1,5 +1,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
+const percorsiDaFile = new Set<string>();
+
 const apiBrowser = {
     leggiDati: () => ipcRenderer.invoke('leggi-dati'),
     salvaDati: (dati) => ipcRenderer.invoke('salva-dati', dati),
@@ -9,14 +11,18 @@ const apiBrowser = {
     onInviteUrl: (callback) => ipcRenderer.on('handle-invite-url', (event, url) => callback(url)),
     prendiUrlInvito: () => ipcRenderer.invoke('prendi-url-invito'),
     
-    salvaAllegato: (filePath, documentoId) => ipcRenderer.invoke('salva-allegato', filePath, documentoId),
+    salvaAllegato: (filePath, documentoId) => ipcRenderer.invoke('salva-allegato', filePath, documentoId, percorsiDaFile.has(filePath)),
     onAllegatoScaricato: (callback) => ipcRenderer.on('allegato-scaricato', (event, fileName) => callback(fileName)),
     verificaHashAllegato: (fileName, expectedHash) => ipcRenderer.invoke('verifica-hash-allegato', fileName, expectedHash),
     mostraCartellaAllegato: (fileName) => ipcRenderer.invoke('mostra-cartella-allegato', fileName),
     getAllegatoPath: (fileName) => ipcRenderer.invoke('get-allegato-path', fileName),
     pdfAllegatoInfo: (fileName) => ipcRenderer.invoke('pdf-allegato-info', fileName),
     pdfAllegatoIntervallo: (fileName, inizio, fine) => ipcRenderer.invoke('pdf-allegato-intervallo', fileName, inizio, fine),
-    getPathForFile: (file) => webUtils.getPathForFile(file),
+    getPathForFile: (file) => {
+        const percorso = webUtils.getPathForFile(file);
+        percorsiDaFile.add(percorso);
+        return percorso;
+    },
     
     onRequestClose: (callback) => ipcRenderer.on('request-close', () => callback()),
     confirmClose: () => ipcRenderer.send('confirm-close'),
