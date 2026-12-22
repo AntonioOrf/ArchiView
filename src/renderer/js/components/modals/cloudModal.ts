@@ -38,7 +38,7 @@
         if (window.lucide) window.lucide.createIcons({ nodes: [btn] });
     }
 
-    function renderRiepilogoCloud(vaultConfig, settings) {
+    function renderRiepilogoCloud(vaultConfig) {
         const box = document.getElementById('cloud-status-summary');
         if (!box) return;
         box.textContent = '';
@@ -54,7 +54,7 @@
 
         const connesso = !!(window.driveStatus && window.driveStatus.isAuthenticated);
 
-        const ultimo = settings && settings.lastSyncTime;
+        const ultimo = window.ultimoCaricamento;
         if (ultimo) {
             const locale = window.localeAttuale();
             righe.push(['clock', window.t('cloud_status_last_sync', 'Ultima sincronizzazione'),
@@ -228,7 +228,7 @@
                     await window.collegaArchivioEsistenteDrive();
                 }
             } catch (e) {
-                mostraMessaggio(window.t("msg_errore", "Errore: ") + e.message, "error");
+                mostraMessaggio(window.t("msg_errore", "Errore: ") + window.testoErroreDrive(e), "error");
             } finally {
                 nascondiProgressoCloud();
             }
@@ -304,7 +304,7 @@
         const cbAttachments = document.getElementById('cloud-sync-attachments');
         if (cbAttachments) cbAttachments.checked = settings.syncAttachments !== false;
 
-        renderRiepilogoCloud(vaultConfig, settings);
+        renderRiepilogoCloud(vaultConfig);
         if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
     }
 
@@ -342,13 +342,21 @@
     };
 
     window.pulisciAllegatiOrfani = async function() {
+        const occupato = () => {
+            if (!window.statoCloud?.occupato) return false;
+            mostraMessaggio(window.t('cloud_busy_hint', 'Sincronizzazione in corso'), 'info');
+            return true;
+        };
+        if (occupato()) return;
         const confirmed = await new Promise((resolve) => {
             const msg = window.t("confirm_clean_orphans_desc", "Questa operazione eliminerà definitivamente dal PC e da Google Drive tutti gli allegati che non sono più associati a nessuna scheda nel database corrente. L'operazione è irreversibile. Vuoi procedere?");
             if (typeof window.mostraBottomConfirm === 'function') window.mostraBottomConfirm(msg, () => resolve(true), null, () => resolve(false));
             else resolve(confirm(msg));
         });
-        if (!confirmed) return;
+        if (!confirmed || occupato()) return;
 
+        window.toggleSyncProgress(true, 'cloud_cleaning_in_progress');
+        window.updateSyncProgress(100, window.t('cloud_cleaning_in_progress', 'Pulizia in corso…'));
         const btn = document.getElementById('btn-cloud-clean-orphans');
         impostaStatoCaricamento(btn, true, window.t("cloud_cleaning_in_progress", "Pulizia in corso…"));
         if (window.annunciaA11y) window.annunciaA11y(window.t("cloud_cleaning_in_progress", "Pulizia in corso…"));
@@ -362,8 +370,9 @@
             const result = await apiCloud.pulisciAllegatiOrfani();
             mostraMessaggio(window.t("msg_pulizia_completata_file_r", 'Pulizia completata. File rimossi: {var0} in locale, {var1} su Drive.').replace("{var0}", String(result.deletedLocal)).replace("{var1}", String(result.deletedDrive)), "success");
         } catch(e) {
-            mostraMessaggio(window.t("msg_errore_durante_la_pulizia", "Errore durante la pulizia: ") + e.message, "error");
+            mostraMessaggio(window.t("msg_errore_durante_la_pulizia", "Errore durante la pulizia: ") + window.testoErroreDrive(e), "error");
         } finally {
+            window.toggleSyncProgress(false);
             impostaStatoCaricamento(btn, false);
         }
     };

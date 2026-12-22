@@ -36,12 +36,18 @@ for (const h of ostili) assert.ok(!isChunkHash(h), `accettato come hash: ${Strin
     'non-lista.pdf': ostili[0],
     'vuoto.pdf': [],
   });
-  assert.deepStrictEqual(indice, { 'buono.pdf': [H1, H2], 'vuoto.pdf': [] });
+  assert.deepStrictEqual({ ...indice }, { 'buono.pdf': [H1, H2], 'vuoto.pdf': [] });
   assert.deepStrictEqual(scartate.sort(), ['misto.pdf', 'non-lista.pdf']);
 }
 
 for (const x of [null, undefined, 'x', 3, [H1]]) {
-  assert.deepStrictEqual(filtraIndiceChunk(x).indice, {});
+  assert.deepStrictEqual({ ...filtraIndiceChunk(x).indice }, {});
+}
+
+{
+  const { indice } = filtraIndiceChunk(JSON.parse(`{"__proto__": ["${H1}"]}`));
+  assert.deepStrictEqual(Object.keys(indice), ['__proto__'], '__proto__ resta una voce qualunque');
+  assert.strictEqual(Object.getPrototypeOf(indice), null);
 }
 
 const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'av-chunks-'));

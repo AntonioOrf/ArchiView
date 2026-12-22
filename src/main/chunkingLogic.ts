@@ -91,7 +91,7 @@ export function isChunkHash(hash: unknown): hash is string {
 }
 
 export function filtraIndiceChunk(indice: unknown): { indice: Record<string, string[]>; scartate: string[] } {
-    const pulito: Record<string, string[]> = {};
+    const pulito: Record<string, string[]> = Object.create(null);
     const scartate: string[] = [];
     if (!indice || typeof indice !== 'object' || Array.isArray(indice)) return { indice: pulito, scartate };
     for (const [nome, hashes] of Object.entries(indice as Record<string, unknown>)) {

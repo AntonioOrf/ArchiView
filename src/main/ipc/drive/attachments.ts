@@ -16,24 +16,39 @@ function indiceSicuro(grezzo: unknown): Record<string, string[]> {
 async function leggiIndiceRemoto(projectFolderId: string): Promise<Record<string, string[]>> {
   const indexRes = await withDriveRetry(() => driveState.drive.files.list({
     q: `name='index.json' and '${idDrive(projectFolderId)}' in parents and trashed=false`,
-    fields: 'files(id)'
+    fields: 'files(id)',
+    orderBy: 'modifiedTime desc'
   }));
   const files = indexRes.data.files;
-  if (!files || files.length === 0) return {};
+  if (!files || files.length === 0) return Object.create(null);
   const contenuto = await withDriveRetry(() => driveState.drive.files.get({ fileId: files[0].id, alt: 'media' }));
   return indiceSicuro(typeof contenuto.data === 'string' ? JSON.parse(contenuto.data) : contenuto.data);
 }
 
-let syncInCorso: Promise<{ mancanti: string[] }> | null = null;
+const codaAllegati = new Map<string, Promise<unknown>>();
 
-function syncAttachmentsBidirectional(): Promise<{ mancanti: string[] }> {
-  if (!syncInCorso) syncInCorso = eseguiSyncAllegati().finally(() => { syncInCorso = null; });
-  return syncInCorso;
+function inCodaAllegati<T>(ws: string, lavoro: () => Promise<T>): Promise<T> {
+  const esito = (codaAllegati.get(ws) || Promise.resolve()).catch(() => {}).then(lavoro);
+  codaAllegati.set(ws, esito);
+  return esito;
 }
 
-async function eseguiSyncAllegati(): Promise<{ mancanti: string[] }> {
+const syncInCorso = new Map<string, Promise<{ mancanti: string[] }>>();
+
+function syncAttachmentsBidirectional(): Promise<{ mancanti: string[] }> {
+  const ws = state.workspacePath;
+  if (!ws) return Promise.reject(new Error("Nessun workspace aperto"));
+  let corrente = syncInCorso.get(ws);
+  if (!corrente) {
+    corrente = inCodaAllegati(ws, () => eseguiSyncAllegati(ws)).finally(() => { syncInCorso.delete(ws); });
+    syncInCorso.set(ws, corrente);
+  }
+  return corrente;
+}
+
+async function eseguiSyncAllegati(ws: string): Promise<{ mancanti: string[] }> {
   const mancanti: string[] = [];
-  if (!state.workspacePath) throw new Error("Nessun workspace aperto");
+  if (state.workspacePath !== ws) throw new Error("Archivio cambiato: allegati non sincronizzati.");
   if (!loadSavedTokens()) throw new Error("Autenticazione Google Drive non effettuata.");
 
   let projectFolderId: string | null = null;
@@ -45,21 +60,22 @@ async function eseguiSyncAllegati(): Promise<{ mancanti: string[] }> {
 
   if (!projectFolderId) return { mancanti };
 
-  const dbPath = path.join(state.workspacePath, 'database_manoscritti.json');
+  const dbPath = path.join(ws, 'database_manoscritti.json');
   const allegatiLocalDir = state.attachmentsDirPath;
-  const cacheDir = path.join(state.workspacePath, '.archiview-chunks');
+  const cacheDir = path.join(ws, '.archiview-chunks');
 
   if (!fs.existsSync(allegatiLocalDir)) fs.mkdirSync(allegatiLocalDir, { recursive: true });
   if (!fs.existsSync(cacheDir)) fs.mkdirSync(cacheDir, { recursive: true });
 
   try {
   const usedAttachments = new Set<string>();
+  const conFile = new Set<string>();
   try {
     if (fs.existsSync(dbPath)) {
       const db = JSON.parse(await fs.promises.readFile(dbPath, 'utf8'));
       if (db.manoscritti) {
         for (const m of db.manoscritti) {
-          if (m.allegati) { for (const a of m.allegati) { if (a.nome) usedAttachments.add(a.nome); } }
+          if (m.allegati) { for (const a of m.allegati) { if (a.nome) { usedAttachments.add(a.nome); if (!a.remoto) conFile.add(a.nome); } } }
         }
       }
     }
@@ -75,7 +91,7 @@ async function eseguiSyncAllegati(): Promise<{ mancanti: string[] }> {
   const filesToUpload = fs.readdirSync(allegatiLocalDir).filter((f: string) => usedAttachments.has(f));
   const allRequiredHashes = new Set<string>();
   const nostreVoci = new Set<string>();
-  const mappa = leggiMappaChunk(state.workspacePath);
+  const mappa = leggiMappaChunk(ws);
   const daMappa = new Map<string, string[]>();
 
   for (const file of filesToUpload) {
@@ -98,13 +114,16 @@ async function eseguiSyncAllegati(): Promise<{ mancanti: string[] }> {
   for (const fileName of usedAttachments) {
     const localPath = safeAttachmentPathOrNull(allegatiLocalDir, fileName);
     if (!localPath) { console.warn(`[drive-att] download saltato, nome non sicuro: ${fileName}`); continue; }
-    if (!fs.existsSync(localPath) && remoteIndex[fileName]) {
-      const hashes = remoteIndex[fileName];
-      filesToReassemble.push({ fileName, hashes });
-      hashes.forEach((h: string) => {
-        if (!fs.existsSync(path.join(cacheDir, h))) chunksToDownload.add(h);
-      });
+    if (fs.existsSync(localPath)) continue;
+    const hashes = remoteIndex[fileName];
+    if (!hashes) {
+      if (conFile.has(fileName)) mancanti.push(fileName);
+      continue;
     }
+    filesToReassemble.push({ fileName, hashes });
+    hashes.forEach((h: string) => {
+      if (!fs.existsSync(path.join(cacheDir, h))) chunksToDownload.add(h);
+    });
   }
 
   const existingDriveChunks = new Set<string>();
@@ -121,8 +140,8 @@ async function eseguiSyncAllegati(): Promise<{ mancanti: string[] }> {
       });
       if (resAll.data.files) {
         resAll.data.files.forEach((f: any) => {
+          if (chunksToDownload.has(f.name) && !existingDriveChunks.has(f.name)) chunkIdsToDownload.push(f);
           existingDriveChunks.add(f.name);
-          if (chunksToDownload.has(f.name)) chunkIdsToDownload.push(f);
         });
       }
       pageToken = resAll.data.nextPageToken;
@@ -159,19 +178,24 @@ async function eseguiSyncAllegati(): Promise<{ mancanti: string[] }> {
   const chunksToUpload = Array.from(allRequiredHashes).filter((h: string) => !existingDriveChunks.has(h));
   const daCaricare = new Set(chunksToUpload);
   for (const [filePath, hashes] of daMappa) {
-    if (hashes.some(h => daCaricare.has(h) && !fs.existsSync(path.join(cacheDir, h)))) await splitFileIntoChunks(filePath, cacheDir);
+    if (!hashes.some(h => daCaricare.has(h) && !fs.existsSync(path.join(cacheDir, h)))) continue;
+    const nuovi = await splitFileIntoChunks(filePath, cacheDir);
+    if (JSON.stringify(nuovi) !== JSON.stringify(hashes)) {
+      delete mappa['drive:' + path.basename(filePath)];
+      await scriviMappaChunk(ws, mappa);
+      throw new Error(`L'allegato ${path.basename(filePath)} è cambiato: sincronizza di nuovo.`);
+    }
   }
   let iUp = 0;
   const totalUp = chunksToUpload.length;
   await asyncPool(5, chunksToUpload, async (hash: string) => {
     iUp++;
     const filePath = path.join(cacheDir, hash);
-    if (fs.existsSync(filePath)) {
-      if (win && (iUp % 5 === 0 || iUp === totalUp)) {
-        win.webContents.send('sync-progress', { percent: (iUp / totalUp) * 100, message: `Caricamento blocco allegati ${iUp} di ${totalUp}` });
-      }
-      await uploadFile(filePath, hash, dataFolderId, true);
+    if (!fs.existsSync(filePath)) throw new Error("Blocco di un allegato non disponibile: sincronizza di nuovo.");
+    if (win && (iUp % 5 === 0 || iUp === totalUp)) {
+      win.webContents.send('sync-progress', { percent: (iUp / totalUp) * 100, message: `Caricamento blocco allegati ${iUp} di ${totalUp}` });
     }
+    await uploadFile(filePath, hash, dataFolderId, true);
   });
 
   if (nostreVoci.size > 0) {
@@ -181,12 +205,12 @@ async function eseguiSyncAllegati(): Promise<{ mancanti: string[] }> {
     fs.writeFileSync(localIndexPath, JSON.stringify(indiceFinale, null, 2));
     await uploadFile(localIndexPath, 'index.json', projectFolderId, false);
   }
-  await scriviMappaChunk(state.workspacePath, mappa);
+  await scriviMappaChunk(ws, mappa);
   return { mancanti };
 
   } finally {
-    if (fs.existsSync(cacheDir)) fs.rmSync(cacheDir, { recursive: true, force: true });
+    await fs.promises.rm(cacheDir, { recursive: true, force: true });
   }
 }
 
-export { syncAttachmentsBidirectional };
+export { syncAttachmentsBidirectional, inCodaAllegati, leggiIndiceRemoto };

@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures';
 import { createLocalWorkspace } from './helpers';
+import * as fs from 'fs';
 import * as path from 'path';
 
 test.use({ seedWorkspace: 'CloudState' });
@@ -15,6 +16,55 @@ async function impostaStato(page: any, patch: Record<string, unknown>, extra: Re
 test.describe('Controllo cloud unico', () => {
   test.beforeEach(async ({ page, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'CloudState');
+  });
+
+  for (const caso of [
+    { nome: 'il valore del proprio archivio', valore: (ws: string) => ({ [ws]: 111, 'X:\\altro': 999 }), atteso: 111 },
+    { nome: 'zero se la mappa ha solo altri archivi', valore: () => ({ 'X:\\altro': 999 }), atteso: 0 },
+    { nome: 'il vecchio numero unico', valore: () => 777, atteso: 777 },
+  ]) {
+    test(`MG7: all'avvio ultimoCaricamento prende ${caso.nome}`, async ({ page, electronApp, userDataDir }) => {
+      const { launchApp, closeApp } = await import('./fixtures');
+      const ws = path.join(userDataDir, 'ws', 'CloudState');
+      await page.evaluate((v) => (window as any).apiSettings.patch({ lastSyncTime: v }), caso.valore(ws));
+      await closeApp(electronApp);
+      const { app, page: page2 } = await launchApp(userDataDir);
+      try {
+        await page2.waitForFunction(() => (window as any).__appPronta === true, null, { timeout: 15_000 });
+        expect(await page2.evaluate(() => (window as any).ultimoCaricamento)).toBe(caso.atteso);
+      } finally {
+        await closeApp(app);
+      }
+    });
+  }
+
+  test('MG7: con un Hub collegato ultimoCaricamento viene dalla sua config', async ({ page, electronApp, userDataDir }) => {
+    const { launchApp, closeApp } = await import('./fixtures');
+    await page.evaluate(() => (window as any).apiSettings.patch({ lastSyncTime: 777 }));
+    fs.writeFileSync(path.join(userDataDir, 'ws', 'CloudState', '.archiview-hub.json'),
+      JSON.stringify({ hubUrl: 'http://127.0.0.1:9', repoId: 'r1', version: 1, lastLoadedAt: 333, attachmentsMode: 'off' }));
+    await closeApp(electronApp);
+    const { app, page: page2 } = await launchApp(userDataDir);
+    try {
+      await page2.waitForFunction(() => (window as any).__appPronta === true, null, { timeout: 15_000 });
+      expect(await page2.evaluate(() => (window as any).ultimoCaricamento)).toBe(333);
+    } finally {
+      await closeApp(app);
+    }
+  });
+
+  test('MG7: registrare una sync tocca solo il valore di questo archivio', async ({ page, userDataDir }) => {
+    const ws = path.join(userDataDir, 'ws', 'CloudState');
+    const esito = await page.evaluate(async () => {
+      const w = window as any;
+      await w.apiSettings.patch({ lastSyncTime: 777 });
+      await w.registraUltimoCaricamento(5);
+      const daNumero = (await w.apiSettings.get()).lastSyncTime;
+      await w.apiSettings.patch({ lastSyncTime: { 'X:\\altro': 999 } });
+      await w.registraUltimoCaricamento(6);
+      return { daNumero, mappa: (await w.apiSettings.get()).lastSyncTime, ora: w.ultimoCaricamento };
+    });
+    expect(esito).toEqual({ daNumero: { [ws]: 5 }, mappa: { 'X:\\altro': 999, [ws]: 6 }, ora: 6 });
   });
 
   test('vault cloud allineato: "Sincronizzato" e popover con le tre azioni + i due dettagli', async ({ page }) => {
@@ -67,6 +117,69 @@ test.describe('Controllo cloud unico', () => {
 
     await expect(page.locator('#cloud-status-btn')).toHaveAttribute('data-stato', 'pendenti');
     await expect(page.locator('#cloud-status-label')).toHaveText('1 da inviare');
+  });
+
+  test('DR7: con l\'orologio sfasato contano le schede cambiate rispetto alla base', async ({ page }) => {
+    await page.evaluate(async () => {
+      const w = window as any;
+      const scheda = (id: string, segnatura: string, lastModified: number) => ({ id, segnatura, cartella: '', lastModified, allegati: [] });
+      const base = [scheda('s-1', 'Uno', 100), scheda('s-2', 'Due', 100)];
+      w.appData.baseObjects = Object.fromEntries(base.map(m => [m.id, m]));
+      w.appData.baseHashes = Object.fromEntries(base.map(m => [m.id, w.getRecordHash(m)]));
+      w.appData.manoscritti = [scheda('s-1', 'Uno', 5000), scheda('s-2', 'Due mia', 10)];
+      w.ultimoCaricamento = 1000;
+      w.hubConfig = null;
+      w.driveStatus = { isAuthenticated: true, user: 'a@example.org' };
+      w.getApiCloud = async () => ({
+        checkUpdates: async () => 2000,
+        pull: async () => ({ database: { schemaVersion: w.Model.SCHEMA_VERSION, cartelle: [], tipiDocumento: [],
+          manoscritti: [scheda('s-1', 'Uno del collega', 10), scheda('s-2', 'Due', 5000)] } })
+      });
+      w.statoCloud.vaultCloud = true;
+      w.statoCloud.autenticato = true;
+      w.impostaModifichePendenti(true);
+    });
+    await expect(page.locator('#cloud-status-label')).toHaveText('1 da inviare');
+
+    const entrata = await page.evaluate(async () => {
+      const w = window as any;
+      await w.controllaModificheInEntrata();
+      return w.incomingChanges.map((m: any) => m.id);
+    });
+    expect(entrata).toEqual(['s-1']);
+    await expect(page.locator('#source-control-count')).toHaveText('2');
+  });
+
+  test('B4: con una sincronizzazione in corso la pulizia degli allegati non parte', async ({ page, electronApp }) => {
+    await electronApp.evaluate(({ ipcMain }: any) => {
+      (globalThis as any).pulizie = 0;
+      ipcMain.removeHandler('drive-clean-orphans');
+      ipcMain.handle('drive-clean-orphans', () => { (globalThis as any).pulizie++; return { deletedLocal: 0, deletedDrive: 0 }; });
+    });
+
+    await page.evaluate(async () => {
+      const w = window as any;
+      w.mostraBottomConfirm = (_m: string, si: () => void) => si();
+      w.toggleSyncProgress(true);
+      await w.pulisciAllegatiOrfani();
+      w.toggleSyncProgress(false);
+      w.mostraBottomConfirm = (_m: string, si: () => void) => { w.toggleSyncProgress(true); si(); };
+      await w.pulisciAllegatiOrfani();
+      w.toggleSyncProgress(false);
+    });
+    expect(await electronApp.evaluate(() => (globalThis as any).pulizie)).toBe(0);
+
+    const occupato = await page.evaluate(async () => {
+      const w = window as any;
+      w.mostraBottomConfirm = (_m: string, si: () => void) => si();
+      const fine = w.pulisciAllegatiOrfani();
+      await Promise.resolve();
+      const durante = w.statoCloud.occupato;
+      await fine;
+      return { durante, dopo: w.statoCloud.occupato };
+    });
+    expect(occupato).toEqual({ durante: true, dopo: false });
+    expect(await electronApp.evaluate(() => (globalThis as any).pulizie)).toBe(1);
   });
 
   test('errore di sync: stato rosso e messaggio dentro il popover', async ({ page }) => {

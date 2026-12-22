@@ -27,19 +27,18 @@ function preparaWorkspace() {
   return ws;
 }
 
-function driveFinto(remoto) {
+function driveFinto(remoto, indice = JSON.stringify({ 'mio.jpg': [H_MIO], 'collega.jpg': [H_COLLEGA], 'vecchio.jpg': [H_ORFANO] })) {
   const cestinati = [];
-  const indice = { 'mio.jpg': [H_MIO], 'collega.jpg': [H_COLLEGA], 'vecchio.jpg': [H_ORFANO] };
   const files = {
     list: async ({ q }) => {
-      if (q.startsWith("name='index.json'")) return { data: { files: [{ id: 'idx' }] } };
+      if (q.startsWith("name='index.json'")) return { data: { files: indice ? [{ id: 'idx' }] : [] } };
       if (q.startsWith("name='data'")) return { data: { files: [{ id: 'data' }] } };
       if (q.startsWith("name='database_manoscritti.json'")) return { data: { files: [{ id: 'db', modifiedTime: new Date().toISOString() }] } };
       if (q.startsWith("'data' in parents")) return { data: { files: [H_MIO, H_COLLEGA, H_ORFANO].map(h => ({ id: 'f-' + h, name: h })) } };
       throw new Error('query inattesa: ' + q);
     },
     get: async ({ fileId }) => {
-      if (fileId === 'idx') return { data: JSON.stringify(indice) };
+      if (fileId === 'idx') return { data: indice };
       if (fileId === 'db') { if (typeof remoto === 'function') return remoto(); return { data: remoto }; }
       return { data: { id: fileId } };
     },
@@ -121,6 +120,87 @@ async function syncAllegatiParte(impostazioni) {
   return partita;
 }
 
+const pausa = () => new Promise(r => setTimeout(r, 50));
+
+function preparaConcorrenza({ indice, cestino } = {}) {
+  for (const k of Object.keys(require.cache)) if (k.startsWith(OUT)) delete require.cache[k];
+  const ws = preparaWorkspace();
+  const finto = driveFinto({ manoscritti: [{ id: 'm2', allegati: [{ nome: 'collega.jpg' }, { nome: 'rotta.jpg' }] }] }, indice);
+  const state = { workspacePath: ws, attachmentsDirPath: path.join(ws, 'allegati_manoscritti') };
+  const caricati = [];
+  let libera;
+  const fermo = new Promise(r => { libera = r; });
+  stub('workspaceManager.js', {
+    state, getAllSettings: () => ({}), saveAllSettings: () => {}, finestraPrincipale: () => null,
+    getActiveVaultFlags: () => ({ isSharedVault: true, sharedVaultId: 'vault' })
+  });
+  stub('ipc/drive/auth.js', { driveState: { drive: finto.drive }, loadSavedTokens: () => true,
+    authenticateDrive: async () => {}, classifyDriveFolderError: () => null });
+  stub('ipc/drive/fileOps.js', {
+    getOrCreateFolder: async () => { await fermo; throw new Error('fermo qui'); },
+    withDriveRetry: (fn) => fn(), uploadFile: async (...a) => { caricati.push(a[1]); return 1; }
+  });
+  if (cestino) stub('trash.js', { elencaCestino: async () => cestino(state) });
+  const carica = (nome) => require(path.join(OUT, 'ipc', 'drive', nome));
+  return { ws, state, finto, caricati, libera, ...carica('vaultOps.js'), ...carica('attachments.js') };
+}
+
+async function concorrenza() {
+  nelCestinoDiSistema.length = 0;
+  const a = preparaConcorrenza();
+  await pausa();
+  const cache = path.join(a.ws, '.archiview-chunks');
+  const sync = a.syncAttachmentsBidirectional().catch(e => e.message);
+  const pulizia = a.cleanOrphanedAttachments();
+  await pausa();
+  assert.deepStrictEqual(a.finto.cestinati, [], 'la pulizia aspetta la sync');
+  assert.deepStrictEqual(nelCestinoDiSistema, []);
+  assert.ok(fs.existsSync(cache), 'la cache della sync non va cancellata sotto');
+  a.libera();
+  assert.strictEqual(await sync, 'fermo qui', 'un errore della sync non blocca la pulizia');
+  await pulizia;
+  assert.deepStrictEqual(a.finto.cestinati, [H_ORFANO]);
+  assert.ok(!fs.existsSync(cache));
+  fs.rmSync(a.ws, { recursive: true, force: true });
+
+  nelCestinoDiSistema.length = 0;
+  const b = preparaConcorrenza();
+  await pausa();
+  const altro = preparaWorkspace();
+  const syncB = b.syncAttachmentsBidirectional().catch(() => {});
+  const puliziaB = assert.rejects(b.cleanOrphanedAttachments(), /Archivio cambiato/);
+  await pausa();
+  b.state.workspacePath = altro;
+  b.libera();
+  await syncB;
+  await puliziaB;
+  assert.deepStrictEqual(b.finto.cestinati, []);
+  assert.deepStrictEqual(nelCestinoDiSistema, []);
+
+  const c = preparaConcorrenza({ cestino: (state) => { state.workspacePath = altro; return []; } });
+  await pausa();
+  await assert.rejects(c.cleanOrphanedAttachments(), /Archivio cambiato/);
+  assert.deepStrictEqual(c.finto.cestinati, []);
+  assert.deepStrictEqual(nelCestinoDiSistema, []);
+  for (const w of [b.ws, c.ws, altro]) fs.rmSync(w, { recursive: true, force: true });
+}
+
+async function indiceOstile() {
+  const d = preparaConcorrenza({ indice: `{"mio.jpg":["${H_MIO}"],"collega.jpg":["${H_COLLEGA}"],"vecchio.jpg":["${H_ORFANO}"],"__proto__":["${H_ORFANO}"],"rotta.jpg":7}` });
+  await pausa();
+  await d.cleanOrphanedAttachments();
+  assert.deepStrictEqual(d.finto.cestinati, [H_ORFANO]);
+  assert.deepStrictEqual(d.caricati, ['index.json']);
+  fs.rmSync(d.ws, { recursive: true, force: true });
+
+  const e = preparaConcorrenza({ indice: null });
+  await pausa();
+  await e.cleanOrphanedAttachments();
+  assert.deepStrictEqual(e.finto.cestinati, [], 'senza index.json non si cestina nulla');
+  assert.deepStrictEqual(e.caricati, [], 'né si crea un indice');
+  fs.rmSync(e.ws, { recursive: true, force: true });
+}
+
 (async () => {
   console.log('Running orfaniDrive tests...');
   const origErr = console.error;
@@ -157,6 +237,12 @@ async function syncAllegatiParte(impostazioni) {
     assert.strictEqual(await syncAllegatiParte({}), true, 'impostazione assente → la sync parte');
     assert.strictEqual(await syncAllegatiParte({ syncAttachments: false }), false, 'spenta → non parte');
     console.log('✅ Test 4: allegati Drive sincronizzati di default.');
+
+    await concorrenza();
+    console.log('✅ Test 7: la pulizia si accoda alla sync e resta sull\'archivio di partenza.');
+
+    await indiceOstile();
+    console.log('✅ Test 8: indice con voci ostili o assente.');
   } finally {
     console.error = origErr;
   }

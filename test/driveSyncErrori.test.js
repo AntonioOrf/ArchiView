@@ -39,29 +39,34 @@ function caricaVaultOps(ws, contenutoDb, caricati) {
   return require(path.join(OUT, 'ipc', 'drive', 'vaultOps.js'));
 }
 
-async function sincronizzaAllegati(ws, indici, caricati) {
+async function sincronizzaAllegati(ws, indici, caricati, opzioni = {}) {
+  return preparaSync(ws, indici, caricati, opzioni).sync();
+}
+
+function preparaSync(ws, indici, caricati, { chunk = [], scaricati = [], allaLettura = () => {} } = {}) {
   pulisciCache();
   let letture = 0;
+  const state = { workspacePath: ws, attachmentsDirPath: path.join(ws, 'allegati_manoscritti') };
   stub('workspaceManager.js', {
-    state: { workspacePath: ws, attachmentsDirPath: path.join(ws, 'allegati_manoscritti') },
+    state,
     getAllSettings: () => ({}), saveAllSettings: () => {}, finestraPrincipale: () => null,
     getActiveVaultFlags: () => ({ isSharedVault: true, sharedVaultId: 'vault' })
   });
   const files = {
-    list: async ({ q }) => q.startsWith("name='index.json'") ? { data: { files: [{ id: 'idx' }] } } : { data: { files: [] } },
-    get: async () => ({ data: JSON.stringify(indici[Math.min(letture++, indici.length - 1)]) })
+    list: async ({ q }) => q.startsWith("name='index.json'") ? { data: { files: [{ id: 'idx' }] } } : { data: { files: chunk } },
+    get: async () => { allaLettura(state); return { data: JSON.stringify(indici[Math.min(letture++, indici.length - 1)]) }; }
   };
   stub('ipc/drive/auth.js', { driveState: { drive: { files } }, loadSavedTokens: () => true });
   stub('ipc/drive/fileOps.js', {
     getOrCreateFolder: async () => 'data', withDriveRetry: (fn) => fn(),
     asyncPool: async (n, items, fn) => { for (const i of items) await fn(i); },
-    downloadFile: async () => {},
+    downloadFile: async (id, dest) => { scaricati.push(id); fs.writeFileSync(dest, 'x'); },
     uploadFile: async (percorso, nome) => {
       caricati.push({ nome, contenuto: nome === 'index.json' ? JSON.parse(fs.readFileSync(percorso, 'utf8')) : null });
     }
   });
   const { syncAttachmentsBidirectional } = require(path.join(OUT, 'ipc', 'drive', 'attachments.js'));
-  return syncAttachmentsBidirectional();
+  return { state, sync: syncAttachmentsBidirectional };
 }
 
 function caricaConCartella(ws, flags, dbRemoti) {
@@ -163,7 +168,40 @@ function caricaConCartella(ws, flags, dbRemoti) {
     assert.strictEqual(primo.caricati.length, 1);
     console.log('✅ Test 8: collegato, senza parent e senza DB → caricato.');
 
-    for (const w of [ws, senzaDb, ws3, ws4, ws5]) fs.rmSync(w, { recursive: true, force: true });
+    const ws9 = nuovoWorkspace({ manoscritti: [{ id: 'm', allegati: [{ nome: 'A.txt' }] }] }, { 'A.txt': 'contenuto A' });
+    const st = fs.statSync(path.join(ws9, 'allegati_manoscritti', 'A.txt'));
+    const mappa9 = path.join(ws9, '.archiview-chunkmap.json');
+    fs.writeFileSync(mappa9, JSON.stringify({ 'drive:A.txt': { mtimeMs: st.mtimeMs, size: st.size, valore: [H('9')] } }));
+    const up9 = [];
+    await assert.rejects(() => sincronizzaAllegati(ws9, [{}], up9), /sincronizza/i);
+    assert.ok(!up9.some(u => u.nome === 'index.json'), 'indice non pubblicato senza il chunk');
+    assert.deepStrictEqual(await sincronizzaAllegati(ws9, [{}], up9), { mancanti: [] });
+    assert.ok(up9.some(u => u.nome === 'index.json'), 'la sync successiva ricalcola e pubblica');
+    console.log('✅ Test 9: chunk assente in upload → errore, nessun indice, poi si riprende.');
+
+    const ws10 = nuovoWorkspace({ manoscritti: [{ id: 'm', allegati: [{ nome: 'perso.jpg' }, { nome: 'iiif.jpg', remoto: true }] }] });
+    assert.deepStrictEqual(await sincronizzaAllegati(ws10, [{}], []), { mancanti: ['perso.jpg'] });
+    console.log('✅ Test 10: allegato né su disco né nell\'indice → in mancanti, IIIF escluso.');
+
+    const altro = nuovoWorkspace({ manoscritti: [] });
+    const ws11 = nuovoWorkspace({ manoscritti: [{ id: 'm', allegati: [{ nome: 'A.txt' }] }] }, { 'A.txt': 'contenuto A' });
+    await sincronizzaAllegati(ws11, [{}], [], { allaLettura: (s) => { s.workspacePath = altro; } });
+    assert.ok(fs.existsSync(path.join(ws11, '.archiview-chunkmap.json')), 'mappa nell\'archivio di partenza');
+    assert.ok(!fs.existsSync(path.join(altro, '.archiview-chunkmap.json')), 'nulla nell\'archivio aperto dopo');
+    const spostata = preparaSync(ws11, [{}], []);
+    const attesa = spostata.sync();
+    spostata.state.workspacePath = altro;
+    await assert.rejects(attesa, /Archivio cambiato/);
+    console.log('✅ Test 11: la sync resta legata all\'archivio di partenza.');
+
+    const ws12 = nuovoWorkspace({ manoscritti: [{ id: 'm', allegati: [{ nome: 'x.bin' }] }] });
+    const scaricati = [];
+    await sincronizzaAllegati(ws12, [{ 'x.bin': [H('f')] }], [],
+      { chunk: [{ id: 'uno', name: H('f') }, { id: 'due', name: H('f') }], scaricati });
+    assert.deepStrictEqual(scaricati, ['uno']);
+    console.log('✅ Test 12: chunk omonimi su Drive scaricati una volta sola.');
+
+    for (const w of [ws, senzaDb, ws3, ws4, ws5, ws9, ws10, ws11, ws12, altro]) fs.rmSync(w, { recursive: true, force: true });
     console.log('Tutti i test driveSyncErrori passati con successo!');
   } finally {
     console.error = origErr;

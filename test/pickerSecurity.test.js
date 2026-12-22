@@ -32,4 +32,27 @@ for (const ostile of ["x' in parents or name='database_manoscritti.json", "a'b",
 }
 assert.strictEqual(idDrive('abc_DEF-123'), 'abc_DEF-123');
 
-console.log('pickerSecurity tests passed.');
+const path = require('path');
+const OUT = path.join(__dirname, '..', 'out', 'main');
+const stub = (id, exports) => { require.cache[id] = { id, filename: id, loaded: true, exports }; };
+let gestore;
+let indirizzo;
+stub(require.resolve('electron'), { shell: { openExternal: (u) => { indirizzo = u; } } });
+stub(path.join(OUT, 'workspaceManager.js'), { state: {} });
+stub(path.join(OUT, 'ipc', 'cloudCredentials.js'), { GOOGLE_CLIENT_ID: '1-x', GOOGLE_API_KEY: 'k' });
+stub(path.join(OUT, 'ipc', 'loopbackServer.js'), { avviaServerLoopback: async (_p, g) => { gestore = g; return { close() {} }; } });
+stub(path.join(OUT, 'ipc', 'drive', 'auth.js'), { authenticateDrive: async () => true,
+  driveState: { oauth2Client: { getAccessToken: async () => ({ token: 't' }) } } });
+stub(path.join(OUT, 'ipc', 'drive', 'fileOps.js'), { getOrCreateFolder: async () => 'radice' });
+stub(path.join(OUT, 'ipc', 'drive', 'vaultOps.js'), {});
+const { openExternalPicker } = require(path.join(OUT, 'ipc', 'drive', 'sharing.js'));
+
+(async () => {
+  openExternalPicker();
+  await new Promise(r => setTimeout(r, 20));
+  const url = new URL(indirizzo);
+  let intestazioni;
+  gestore({ url: url.pathname + url.search, method: 'GET' }, { writeHead: (_s, h) => { intestazioni = h; }, end() {} });
+  assert.strictEqual(intestazioni['Referrer-Policy'], 'origin', 'il segreto in query non esce nel referrer');
+  console.log('pickerSecurity tests passed.');
+})().catch((e) => { console.error(e); process.exit(1); });

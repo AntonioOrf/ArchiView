@@ -4,6 +4,7 @@ import { state, getAllSettings, saveAllSettings, getActiveVaultFlags } from '../
 import { driveState, loadSavedTokens, authenticateDrive, classifyDriveFolderError, ERR_VAULT_FORBIDDEN, ERR_VAULT_NOTFOUND, ERR_BACKUP_ALTRO_ACCOUNT } from './auth';
 const { getOrCreateFolder, uploadFile, withDriveRetry } = require('./fileOps');
 import { idDrive } from './pickerSecurity';
+import { inCodaAllegati, leggiIndiceRemoto } from './attachments';
 
 async function assertVaultFolderAccessible(vaultFolderId: string): Promise<void> {
   try {
@@ -128,7 +129,17 @@ async function syncToDrive(parentModifiedTime: number | null = null): Promise<nu
 const AVVIO_MAIN = Date.now();
 
 async function cleanOrphanedAttachments(): Promise<{ deletedLocal: number; deletedDrive: number }> {
-  if (!state.workspacePath) throw new Error("Nessun workspace aperto");
+  const ws = state.workspacePath;
+  if (!ws) throw new Error("Nessun workspace aperto");
+  return inCodaAllegati(ws, () => pulisciOrfani(ws));
+}
+
+function assertStessoArchivio(ws: string): void {
+  if (state.workspacePath !== ws) throw new Error("Archivio cambiato: allegati orfani non puliti.");
+}
+
+async function pulisciOrfani(ws: string): Promise<{ deletedLocal: number; deletedDrive: number }> {
+  assertStessoArchivio(ws);
   if (!loadSavedTokens()) throw new Error("Autenticazione Google Drive non effettuata.");
 
   let projectFolderId: string | null = null;
@@ -139,13 +150,14 @@ async function cleanOrphanedAttachments(): Promise<{ deletedLocal: number; delet
 
   if (!projectFolderId) throw new Error("Archivio non collegato al Cloud: sincronizzalo almeno una volta prima di pulire gli allegati orfani.");
 
-  const dbPath = path.join(state.workspacePath, 'database_manoscritti.json');
+  const dbPath = path.join(ws, 'database_manoscritti.json');
   if (!fs.existsSync(dbPath)) return { deletedLocal: 0, deletedDrive: 0 };
 
   const db = JSON.parse(await fs.promises.readFile(dbPath, 'utf8'));
   const usedLocal = new Set<string>();
   const { elencaCestino } = require('../../trash');
   const cestinate = (await elencaCestino()).map((v: any) => v.record);
+  assertStessoArchivio(ws);
   for (const m of [...(db.manoscritti || []), ...cestinate]) {
     for (const a of m.allegati || []) { if (a.nome) usedLocal.add(a.nome); }
   }
@@ -153,7 +165,7 @@ async function cleanOrphanedAttachments(): Promise<{ deletedLocal: number; delet
   let deletedLocal = 0;
   let deletedDrive = 0;
 
-  const allegatiLocalDir = path.join(state.workspacePath, 'allegati_manoscritti');
+  const allegatiLocalDir = path.join(ws, 'allegati_manoscritti');
   if (fs.existsSync(allegatiLocalDir)) {
     const { shell } = require('electron');
     for (const file of await fs.promises.readdir(allegatiLocalDir)) {
@@ -176,33 +188,27 @@ async function cleanOrphanedAttachments(): Promise<{ deletedLocal: number; delet
       for (const a of m.allegati || []) { if (a.nome) usedAttachments.add(a.nome); }
     }
 
-    const indexRes = await driveState.drive.files.list({
-      q: `name='index.json' and '${idDrive(projectFolderId)}' in parents and trashed=false`,
-      fields: 'files(id)'
-    });
-    if (indexRes.data.files && indexRes.data.files.length > 0) {
-      const indexFileId = indexRes.data.files[0].id;
-      const indexContent = await driveState.drive.files.get({ fileId: indexFileId, alt: 'media' });
-      let remoteIndex: any = typeof indexContent.data === 'string' ? JSON.parse(indexContent.data) : indexContent.data;
-
-      const orphanedFileNames = Object.keys(remoteIndex).filter(name => !usedAttachments.has(name));
-      if (orphanedFileNames.length > 0) {
-        const usedHashes = new Set<string>();
-        for (const name of Object.keys(remoteIndex)) {
-          if (usedAttachments.has(name)) {
-            for (const h of remoteIndex[name]) usedHashes.add(h);
-          }
+    const remoteIndex = await leggiIndiceRemoto(projectFolderId);
+    const orphanedFileNames = Object.keys(remoteIndex).filter(name => !usedAttachments.has(name));
+    if (orphanedFileNames.length > 0) {
+      const usedHashes = new Set<string>();
+      for (const name of Object.keys(remoteIndex)) {
+        if (usedAttachments.has(name)) {
+          for (const h of remoteIndex[name]) usedHashes.add(h);
         }
-        for (const name of orphanedFileNames) delete remoteIndex[name];
+      }
+      for (const name of orphanedFileNames) delete remoteIndex[name];
 
-        deletedDrive += await cestinaChunkInutili(projectFolderId, usedHashes);
+      deletedDrive += await cestinaChunkInutili(projectFolderId, usedHashes);
 
-        const cacheDir = path.join(state.workspacePath, '.archiview-chunks');
+      const cacheDir = path.join(ws, '.archiview-chunks');
+      try {
         if (!fs.existsSync(cacheDir)) fs.mkdirSync(cacheDir, { recursive: true });
         const localIndexPath = path.join(cacheDir, 'index.json');
         fs.writeFileSync(localIndexPath, JSON.stringify(remoteIndex, null, 2));
         await uploadFile(localIndexPath, 'index.json', projectFolderId, false);
-        try { fs.rmSync(cacheDir, { recursive: true, force: true }); } catch (e) {}
+      } finally {
+        await fs.promises.rm(cacheDir, { recursive: true, force: true }).catch(() => {});
       }
     }
   } catch (e) { console.error("Errore durante pulizia Drive:", e); }

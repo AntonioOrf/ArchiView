@@ -3,11 +3,12 @@ import { driveState, initGoogle, loadSavedTokens, authenticateDrive, logoutDrive
 import { listVaultsFromDrive, checkUpdatesFromDrive, pullFromDrive, syncToDrive, cleanOrphanedAttachments } from './vaultOps';
 import { syncAttachmentsBidirectional } from './attachments';
 import { getDbFileId, listDriveRevisions, getDriveRevision } from './revisions';
+import { esigiBaseApprovata } from '../basiArchivio';
 import { generateInviteCode, decodeInviteCode, joinByInviteCode, joinByFolderId, shareVault, listPermissions, removePermission, openExternalPicker } from './sharing';
 
 function setupDriveIpc() {
   ipcMain.handle('drive-auth', async (event: any, forceLocal: boolean) => {
-    return await authenticateDrive(forceLocal);
+    return await authenticateDrive(forceLocal, true);
   });
   ipcMain.handle('drive-logout', async () => {
     return await logoutDrive();
@@ -64,6 +65,7 @@ function setupDriveIpc() {
   });
   ipcMain.handle('drive-join-invite', async (event: any, inviteCode: string, basePath: string, name: string) => {
     try {
+      esigiBaseApprovata(basePath);
       return await joinByInviteCode(inviteCode, basePath, name);
     } catch (e: any) {
       throw new Error("Codice invito non valido o errore nella creazione: " + e.message);
@@ -71,6 +73,7 @@ function setupDriveIpc() {
   });
   ipcMain.handle('drive-join-folder-id', async (event: any, vaultId: string, vaultName: string, basePath: string, invito: any) => {
     try {
+      esigiBaseApprovata(basePath);
       return await joinByFolderId(vaultId, vaultName, basePath, invito);
     } catch (e: any) {
       throw new Error("Errore connessione archivio: " + e.message);

@@ -81,5 +81,18 @@ function cheFallisce(errori, valore) {
   await assert.rejects(withDriveRetry(pieno.fn, 3, 1), /Spazio Google Drive esaurito/);
   assert.strictEqual(pieno.chiamate(), 1);
   console.log('✅ Test 9: Drive pieno dà un messaggio chiaro senza riprovare.');
+
+  const ricerche = [];
+  drive.files.list = async (p) => { ricerche.push(p); return { data: { files: [] } }; };
+  drive.files.create = async () => ({ data: { id: 'creata' } });
+  await getOrCreateFolder('ArchiView');
+  assert.strictEqual(ricerche.length, 1, 'una sola ricerca, niente ripiego sulle cartelle condivise');
+  assert.match(ricerche[0].q, /'me' in owners/);
+  assert.doesNotMatch(ricerche[0].q, /sharedWithMe|'root' in parents/);
+  assert.strictEqual(ricerche[0].orderBy, 'createdTime');
+  await getOrCreateFolder('data', 'padre');
+  assert.doesNotMatch(ricerche[1].q, /owners/);
+  assert.strictEqual(ricerche[1].orderBy, 'createdTime');
+  console.log('✅ Test 10: la cartella radice è quella di proprietà dell\'utente, la più vecchia.');
   console.log('Tutti i test driveRetry passati con successo!');
 })().catch((e) => { console.error(e); process.exitCode = 1; });

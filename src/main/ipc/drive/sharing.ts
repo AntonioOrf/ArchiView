@@ -395,7 +395,7 @@ async function openExternalPicker(): Promise<any> {
             res.writeHead(403); res.end('Forbidden');
             return;
           }
-          res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' });
+          res.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store', 'Referrer-Policy': 'origin' });
           res.end(pickerHtml);
         } else if (pathname === '/picker-callback' && req.method === 'POST') {
           leggiCorpoConSecret(req, res, (data) => {

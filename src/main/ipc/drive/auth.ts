@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as crypto from 'crypto';
 import { state, finestraPrincipale, getActiveVaultFlags } from '../../workspaceManager';
 import * as tokenStore from '../../cloudTokenStore';
-import { avviaServerLoopback, leggiCallbackOAuth } from '../loopbackServer';
+import { avviaServerLoopback, leggiCallbackOAuth, type ServerLoopback } from '../loopbackServer';
 import { scriviLogAuth, rimuoviLogVecchi } from '../../logAuth';
 
 const REDIRECT_PORT = 3456;
@@ -13,9 +13,18 @@ const REDIRECT_URI = `http://localhost:${REDIRECT_PORT}${REDIRECT_PATH}`;
 const SCOPES = ['https://www.googleapis.com/auth/drive.file'];
 const SCADENZA_BROWSER_MS = 5 * 60 * 1000;
 const ERR_ACCESSO_SCADUTO = "ACCESSO_SCADUTO: l'accesso a Google non è stato completato nel browser entro 5 minuti.";
+const ERR_ACCESSO_ANNULLATO = "ACCESSO_ANNULLATO: l'accesso a Google in attesa è stato chiuso da un nuovo accesso o dalla disconnessione.";
+
+interface LoginInCorso {
+  slot: string;
+  authUrl: string;
+  promessa: Promise<boolean>;
+  annulla: () => void;
+}
 
 const driveState = {
-  localServer: null as any,
+  login: null as LoginInCorso | null,
+  slot: null as string | null,
   googleInstance: null as any,
   oauth2Client: null as any,
   drive: null as any
@@ -54,6 +63,10 @@ function getLocalTokenPath(): string | null {
   return tokenStore.tokenPathFor('google', key);
 }
 
+function slotAttivo(): string {
+  return getLocalTokenPath() || getGlobalTokenPath();
+}
+
 function classifyDriveFolderError(err: any): 'forbidden' | 'notfound' | null {
   const status = err?.code || err?.status || err?.response?.status;
   const msg = (err?.message || '').toLowerCase();
@@ -80,6 +93,27 @@ function logAuthEvent(message: string): void {
   void scriviLogAuth(path.join(app.getPath('userData'), 'logs', 'auth.log'), message);
 }
 
+let nuovoClientOAuth: () => any;
+
+function apriClient(slot: string | null): void {
+  const client = nuovoClientOAuth();
+  if (slot) client.on('tokens', (tokens: any) => salvaRinnovo(slot, tokens));
+  driveState.slot = slot;
+  driveState.oauth2Client = client;
+  driveState.drive = driveState.googleInstance.drive({ version: 'v3', auth: client });
+}
+
+function salvaRinnovo(slot: string, tokens: any): void {
+  const currentTokens = readTokenFile(slot);
+  if (currentTokens) {
+    writeTokenFile(slot, { ...currentTokens, ...tokens });
+    logAuthEvent("REFRESH TOKEN RICEVUTO: Salvato in " + slot);
+  } else if (tokens.refresh_token) {
+    writeTokenFile(slot, tokens);
+    logAuthEvent("REFRESH TOKEN (file riscritto da zero): Salvato in " + slot);
+  }
+}
+
 function initGoogle(): void {
   if (driveState.googleInstance) return;
 
@@ -100,24 +134,8 @@ function initGoogle(): void {
 
   const google = require('@googleapis/drive');
   driveState.googleInstance = google;
-  driveState.oauth2Client = new google.auth.OAuth2(clientId, clientSecret, REDIRECT_URI);
-
-  driveState.oauth2Client.on('tokens', (tokens: any) => {
-    const localPath = getLocalTokenPath();
-    const globalPath = getGlobalTokenPath();
-    const targetPath = (state.workspacePath && localPath) ? localPath : globalPath;
-    if (!targetPath) return;
-    const currentTokens = readTokenFile(targetPath);
-    if (currentTokens) {
-      writeTokenFile(targetPath, { ...currentTokens, ...tokens });
-      logAuthEvent("REFRESH TOKEN RICEVUTO: Salvato in " + targetPath);
-    } else if ((tokens as any).refresh_token) {
-      writeTokenFile(targetPath, tokens);
-      logAuthEvent("REFRESH TOKEN (file riscritto da zero): Salvato in " + targetPath);
-    }
-  });
-
-  driveState.drive = google.drive({ version: 'v3', auth: driveState.oauth2Client });
+  nuovoClientOAuth = () => new google.auth.OAuth2(clientId, clientSecret, REDIRECT_URI);
+  apriClient(null);
 }
 
 function loadSavedTokens(): boolean {
@@ -155,7 +173,7 @@ function loadSavedTokens(): boolean {
           }
         }
       } else {
-        if (driveState.oauth2Client) driveState.oauth2Client.setCredentials(null);
+        if (driveState.slot) apriClient(null);
         logAuthEvent("ATTENZIONE: Nessun token locale né globale per il workspace corrente. Login richiesto.");
         return false;
       }
@@ -182,6 +200,7 @@ function loadSavedTokens(): boolean {
           return false;
         }
       }
+      if (driveState.slot !== tokenPath) apriClient(tokenPath);
       driveState.oauth2Client.setCredentials(tokens);
       return true;
     } catch (e: any) {
@@ -193,138 +212,7 @@ function loadSavedTokens(): boolean {
   return false;
 }
 
-function erroreDiAutenticazione(e: any): boolean {
-  const status = e?.code || e?.status || e?.response?.status;
-  return status === 401 || (typeof e?.message === 'string' && (
-    e.message.includes('invalid_grant') ||
-    e.message.includes('Token has been expired') ||
-    e.message.includes('unauthorized_client') ||
-    e.message.includes('Invalid Credentials')
-  ));
-}
-
-async function authenticateDrive(forceLocal = false): Promise<any> {
-  return new Promise(async (resolve, reject) => {
-    try {
-      const skipCheck = forceLocal === true;
-
-      if (!skipCheck && loadSavedTokens()) {
-        try {
-          await driveState.drive.files.list({ pageSize: 1, spaces: 'drive' });
-          let settings: any = {};
-          try { settings = getActiveVaultFlags(); } catch (e) { console.error("Errore lettura settings:", e); }
-          if (state.workspacePath && settings.isSharedVault && settings.sharedVaultId) {
-            try {
-              await driveState.drive.files.get({ fileId: settings.sharedVaultId, fields: 'id', supportsAllDrives: true });
-            } catch (err: any) {
-              const kind = classifyDriveFolderError(err);
-              if (kind === 'forbidden') return reject(new Error(ERR_VAULT_FORBIDDEN));
-              if (kind === 'notfound') return reject(new Error(ERR_VAULT_NOTFOUND));
-            }
-          }
-          logAuthEvent("AUTH: token già validi, login saltato (nessun browser aperto).");
-          return resolve(true);
-        } catch (e: any) {
-          if (!erroreDiAutenticazione(e)) {
-            console.warn("Errore non-auth su Drive (rete/quota), non avvio nuovo login:", e.message);
-            return reject(new Error("Errore di connessione a Google Drive: " + e.message));
-          }
-          console.warn("Token non valido (401/invalid_grant), avvio nuovo login OAuth:", e.message);
-          logAuthEvent("TOKEN SCADUTO o non valido: " + e.message + " — avvio re-auth.");
-        }
-      }
-
-      if (!driveState.oauth2Client) {
-        try { initGoogle(); } catch (e) { return reject(e); }
-        if (!driveState.oauth2Client) {
-          return reject(new Error("Credenziali Google Drive mancanti."));
-        }
-      }
-
-      let needConsent = true;
-      try {
-        const existingPath = getLocalTokenPath() || getGlobalTokenPath();
-        if (existingPath) {
-          const existingTok = readTokenFile(existingPath) as any;
-          if (existingTok && existingTok.refresh_token) needConsent = false;
-        }
-      } catch (e) {}
-
-      const authUrlParams: any = {
-        access_type: 'offline',
-        scope: SCOPES,
-        prompt: (forceLocal || needConsent) ? 'select_account consent' : 'select_account'
-      };
-
-      const { codeVerifier, codeChallenge } = await driveState.oauth2Client.generateCodeVerifierAsync();
-      const statoLogin = crypto.randomBytes(24).toString('hex');
-      authUrlParams.code_challenge = codeChallenge;
-      authUrlParams.code_challenge_method = 'S256';
-      authUrlParams.state = statoLogin;
-
-      const authUrl = driveState.oauth2Client.generateAuthUrl(authUrlParams);
-
-      if (driveState.localServer) driveState.localServer.close();
-      driveState.localServer = null;
-
-      const gestore = async (req: any, res: any) => {
-        let codeExtracted = false;
-        try {
-          const esito = leggiCallbackOAuth(req.url, { path: REDIRECT_PATH, stato: statoLogin });
-          if (esito.tipo === 'estranea') { res.writeHead(404); res.end(); return; }
-          if (esito.tipo === 'rifiutata') {
-            logAuthEvent("OAUTH: callback scartato (state assente o diverso).");
-            res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
-            res.end('Richiesta di autenticazione non valida.');
-            return;
-          }
-          codeExtracted = true;
-          if (esito.tipo === 'negato') throw new Error("Accesso a Google Drive negato: " + esito.errore);
-
-          {
-            let tokens: any;
-            try {
-              const response = await driveState.oauth2Client.getToken({ code: esito.code, codeVerifier });
-              tokens = response.tokens;
-            } catch (tokenErr) {
-              console.error("Errore token exchange OAuth:", tokenErr);
-              throw tokenErr;
-            }
-
-            if (!tokens.refresh_token) {
-              try {
-                const existingPath = getLocalTokenPath() || getGlobalTokenPath();
-                if (existingPath) {
-                  const existingTok = readTokenFile(existingPath) as any;
-                  if (existingTok && existingTok.refresh_token) {
-                    tokens = { ...tokens, refresh_token: existingTok.refresh_token };
-                    logAuthEvent("refresh_token preservato dal file token precedente.");
-                  }
-                }
-              } catch (e) {}
-            }
-
-            driveState.oauth2Client.setCredentials(tokens);
-            try {
-              const about = await driveState.drive.about.get({ fields: 'user' });
-              if (about?.data?.user?.emailAddress) tokens.email = about.data.user.emailAddress;
-            } catch (e) {}
-            const win = finestraPrincipale();
-            if (win) win.webContents.send('drive-status-updated', { authenticated: true });
-
-            const currentLocalPath = getLocalTokenPath();
-            if (currentLocalPath) {
-              writeTokenFile(currentLocalPath, tokens);
-              logAuthEvent("LOGIN MANUALE: Token FORZATO su LOCAL PATH -> " + currentLocalPath);
-            } else {
-              const globalPath = getGlobalTokenPath();
-              if (globalPath) {
-                writeTokenFile(globalPath, tokens);
-                logAuthEvent("LOGIN MANUALE: Nessun workspace, salvato su GLOBAL PATH -> " + globalPath);
-              }
-            }
-
-            const successHtml = `<!DOCTYPE html>
+const PAGINA_ACCESSO_FATTO = `<!DOCTYPE html>
 <html lang="it"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Autenticazione Completata - ArchiView</title>
 <style>body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background-color:#fafaf9;display:flex;justify-content:center;align-items:center;min-height:100vh;color:#1c1917}.card{background:#fff;border-radius:12px;box-shadow:0 10px 25px -5px rgba(0,0,0,.1),0 8px 10px -6px rgba(0,0,0,.1);padding:40px;max-width:400px;text-align:center;border:1px solid #e7e5e4}.icon{width:64px;height:64px;background-color:#dcfce7;color:#166534;border-radius:50%;display:flex;justify-content:center;align-items:center;margin:0 auto 24px}.icon svg{width:32px;height:32px}h1{font-size:1.5rem;margin:0 0 12px;font-weight:600}p{color:#57534e;margin:0 0 24px;line-height:1.5}.btn{display:inline-block;background-color:#1c1917;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;font-weight:500;transition:background-color .2s;cursor:pointer;border:none;font-size:1rem}.btn:hover{background-color:#44403c}</style>
@@ -338,40 +226,168 @@ async function authenticateDrive(forceLocal = false): Promise<any> {
 <script>function tryClose(){window.close();setTimeout(()=>{document.getElementById('closeMsg').style.display='block';document.getElementById('closeBtn').style.display='none';},300);}setTimeout(tryClose,3000);</script>
 </body></html>`;
 
-            if (!res.headersSent) { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(successHtml); }
-            resolve(true);
-          }
-        } catch (e) {
-          console.error("Errore OAuth Server Locale:", e);
-          const errHtml = `<!DOCTYPE html><html lang="it"><head><meta charset="UTF-8"><title>Errore - ArchiView</title><style>body{margin:0;font-family:sans-serif;background:#fafaf9;display:flex;justify-content:center;align-items:center;min-height:100vh;color:#1c1917}.card{background:#fff;padding:40px;border-radius:12px;box-shadow:0 4px 6px -1px rgba(0,0,0,.1);text-align:center;border:1px solid #e7e5e4}h2{color:#dc2626;margin-top:0}</style></head><body><div class="card"><h2>Errore di Autenticazione</h2><p>Si è verificato un errore durante il login. Chiudi la scheda e riprova da ArchiView.</p></div></body></html>`;
-          if (!res.headersSent) { res.writeHead(500, { 'Content-Type': 'text/html' }); res.end(errHtml); }
-          reject(e);
-        } finally {
-          if (codeExtracted) {
-            if (driveState.localServer) { driveState.localServer.close(); driveState.localServer = null; }
-          }
-        }
-      };
+const PAGINA_ACCESSO_FALLITO = `<!DOCTYPE html><html lang="it"><head><meta charset="UTF-8"><title>Errore - ArchiView</title><style>body{margin:0;font-family:sans-serif;background:#fafaf9;display:flex;justify-content:center;align-items:center;min-height:100vh;color:#1c1917}.card{background:#fff;padding:40px;border-radius:12px;box-shadow:0 4px 6px -1px rgba(0,0,0,.1);text-align:center;border:1px solid #e7e5e4}h2{color:#dc2626;margin-top:0}</style></head><body><div class="card"><h2>Errore di Autenticazione</h2><p>Si è verificato un errore durante il login. Chiudi la scheda e riprova da ArchiView.</p></div></body></html>`;
 
-      try {
-        driveState.localServer = await avviaServerLoopback(REDIRECT_PORT, gestore, {
-          scadenzaMs: SCADENZA_BROWSER_MS,
-          alloScadere: () => {
-            driveState.localServer = null;
-            logAuthEvent("OAUTH: login non completato entro il tempo, server chiuso.");
-            reject(new Error(ERR_ACCESSO_SCADUTO));
-          }
-        });
-      } catch (err: any) {
-        console.error("Errore server locale:", err);
-        return reject(new Error("Impossibile avviare il server locale per l'autenticazione. Riprova."));
+function erroreDiAutenticazione(e: any): boolean {
+  const status = e?.code || e?.status || e?.response?.status;
+  return status === 401 || (typeof e?.message === 'string' && (
+    e.message.includes('invalid_grant') ||
+    e.message.includes('Token has been expired') ||
+    e.message.includes('unauthorized_client') ||
+    e.message.includes('Invalid Credentials')
+  ));
+}
+
+async function tokenValidi(): Promise<boolean> {
+  if (!loadSavedTokens()) return false;
+  try {
+    await driveState.drive.files.list({ pageSize: 1, spaces: 'drive' });
+  } catch (e: any) {
+    if (!erroreDiAutenticazione(e)) {
+      console.warn("Errore non-auth su Drive (rete/quota), non avvio nuovo login:", e.message);
+      throw new Error("Errore di connessione a Google Drive: " + e.message);
+    }
+    console.warn("Token non valido (401/invalid_grant), avvio nuovo login OAuth:", e.message);
+    logAuthEvent("TOKEN SCADUTO o non valido: " + e.message + " — avvio re-auth.");
+    return false;
+  }
+  let settings: any = {};
+  try { settings = getActiveVaultFlags(); } catch (e) { console.error("Errore lettura settings:", e); }
+  if (state.workspacePath && settings.isSharedVault && settings.sharedVaultId) {
+    try {
+      await driveState.drive.files.get({ fileId: settings.sharedVaultId, fields: 'id', supportsAllDrives: true });
+    } catch (err: any) {
+      const kind = classifyDriveFolderError(err);
+      if (kind === 'forbidden') throw new Error(ERR_VAULT_FORBIDDEN);
+      if (kind === 'notfound') throw new Error(ERR_VAULT_NOTFOUND);
+    }
+  }
+  logAuthEvent("AUTH: token già validi, login saltato (nessun browser aperto).");
+  return true;
+}
+
+async function authenticateDrive(forceLocal = false, riapriScheda = false): Promise<boolean> {
+  if (forceLocal !== true && await tokenValidi()) return true;
+  initGoogle();
+  const slot = slotAttivo();
+  const inCorso = driveState.login;
+  if (inCorso && forceLocal !== true && inCorso.slot === slot) {
+    if (riapriScheda && inCorso.authUrl) shell.openExternal(inCorso.authUrl);
+    return inCorso.promessa;
+  }
+  if (inCorso) inCorso.annulla();
+  driveState.login = avviaLogin(slot, forceLocal === true);
+  return driveState.login.promessa;
+}
+
+function refreshTokenSalvato(slot: string): string | null {
+  return (readTokenFile(slot) as any)?.refresh_token || null;
+}
+
+function avviaLogin(slot: string, forzato: boolean): LoginInCorso {
+  const google = driveState.googleInstance;
+  const client = nuovoClientOAuth();
+  let server: ServerLoopback | null = null;
+  let chiuso = false;
+  let risolvi: (v: boolean) => void;
+  let rifiuta: (e: unknown) => void;
+  const promessa = new Promise<boolean>((resolve, reject) => { risolvi = resolve; rifiuta = reject; });
+
+  const chiudi = (): boolean => {
+    if (chiuso) return false;
+    chiuso = true;
+    if (server) server.close();
+    if (driveState.login === login) driveState.login = null;
+    return true;
+  };
+  const fallisci = (e: unknown) => { if (chiudi()) rifiuta(e); };
+  const login: LoginInCorso = { slot, authUrl: '', promessa, annulla: () => fallisci(new Error(ERR_ACCESSO_ANNULLATO)) };
+  const seAnnullato = () => { if (chiuso) throw new Error(ERR_ACCESSO_ANNULLATO); };
+
+  const scambia = async (code: string, codeVerifier: string) => {
+    let { tokens } = await client.getToken({ code, codeVerifier });
+    seAnnullato();
+    if (!tokens.refresh_token) {
+      const precedente = refreshTokenSalvato(slot);
+      if (precedente) {
+        tokens = { ...tokens, refresh_token: precedente };
+        logAuthEvent("refresh_token preservato dal file token precedente.");
       }
-      shell.openExternal(authUrl);
-    } catch (e) { reject(e); }
-  });
+    }
+    client.setCredentials(tokens);
+    try {
+      const about = await google.drive({ version: 'v3', auth: client }).about.get({ fields: 'user' });
+      if (about?.data?.user?.emailAddress) tokens.email = about.data.user.emailAddress;
+    } catch (e) {}
+    seAnnullato();
+    writeTokenFile(slot, tokens);
+    logAuthEvent("LOGIN MANUALE: token salvato in " + slot);
+    if (slotAttivo() !== slot) return;
+    driveState.oauth2Client.removeAllListeners('tokens');
+    apriClient(slot);
+    driveState.oauth2Client.setCredentials(tokens);
+    const win = finestraPrincipale();
+    if (win) win.webContents.send('drive-status-updated', { authenticated: true });
+  };
+
+  const avvia = async () => {
+    const { codeVerifier, codeChallenge } = await client.generateCodeVerifierAsync();
+    const statoLogin = crypto.randomBytes(24).toString('hex');
+
+    const gestore = async (req: any, res: any) => {
+      const esito = leggiCallbackOAuth(req.url, { path: REDIRECT_PATH, stato: statoLogin });
+      if (esito.tipo === 'estranea') { res.writeHead(404); res.end(); return; }
+      if (esito.tipo === 'rifiutata') {
+        logAuthEvent("OAUTH: callback scartato (state assente o diverso).");
+        res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Richiesta di autenticazione non valida.');
+        return;
+      }
+      try {
+        if (esito.tipo === 'negato') throw new Error("Accesso a Google Drive negato: " + esito.errore);
+        await scambia(esito.code, codeVerifier);
+        res.writeHead(200, { 'Content-Type': 'text/html' });
+        res.end(PAGINA_ACCESSO_FATTO);
+        if (chiudi()) risolvi(true);
+      } catch (e) {
+        console.error("Errore OAuth Server Locale:", e);
+        if (!res.headersSent) { res.writeHead(500, { 'Content-Type': 'text/html' }); res.end(PAGINA_ACCESSO_FALLITO); }
+        fallisci(e);
+      }
+    };
+
+    let aperto: ServerLoopback;
+    try {
+      aperto = await avviaServerLoopback(REDIRECT_PORT, gestore, {
+        scadenzaMs: SCADENZA_BROWSER_MS,
+        alloScadere: () => {
+          logAuthEvent("OAUTH: login non completato entro il tempo, server chiuso.");
+          fallisci(new Error(ERR_ACCESSO_SCADUTO));
+        }
+      });
+    } catch (err: any) {
+      console.error("Errore server locale:", err);
+      throw new Error("Impossibile avviare il server locale per l'autenticazione. Riprova.");
+    }
+    if (chiuso) { aperto.close(); return; }
+    server = aperto;
+    login.authUrl = client.generateAuthUrl({
+      access_type: 'offline',
+      scope: SCOPES,
+      prompt: (forzato || !refreshTokenSalvato(slot)) ? 'select_account consent' : 'select_account',
+      code_challenge: codeChallenge,
+      code_challenge_method: 'S256',
+      state: statoLogin
+    });
+    shell.openExternal(login.authUrl);
+  };
+
+  avvia().catch(fallisci);
+  return login;
 }
 
 async function logoutDrive(): Promise<boolean> {
+  if (driveState.login) driveState.login.annulla();
   const localTokenPath = getLocalTokenPath();
   const globalTokenPath = getGlobalTokenPath();
   let cartellaTokenPath: string | null = null;
@@ -381,20 +397,20 @@ async function logoutDrive(): Promise<boolean> {
   } catch (e) {}
   const percorsi = new Set([localTokenPath, globalTokenPath, cartellaTokenPath]);
 
-  try {
-    for (const p of percorsi) {
-      if (!p || !fs.existsSync(p)) continue;
-      const tok = readTokenFile(p) as any;
-      const toRevoke = tok && (tok.refresh_token || tok.access_token);
-      if (!toRevoke) continue;
-      try { initGoogle(); } catch (e) { break; }
-      if (!driveState.oauth2Client) break;
-      await driveState.oauth2Client.revokeToken(toRevoke);
-      logAuthEvent("LOGOUT: token revocato su Google (" + p + ").");
-      break;
+  const daRevocare = new Set<string>();
+  for (const p of percorsi) {
+    const tok = p ? readTokenFile(p) as any : null;
+    const token = tok && (tok.refresh_token || tok.access_token);
+    if (token) daRevocare.add(token);
+  }
+  for (const token of daRevocare) {
+    try {
+      initGoogle();
+      await driveState.oauth2Client.revokeToken(token);
+      logAuthEvent("LOGOUT: token revocato su Google.");
+    } catch (e: any) {
+      logAuthEvent("LOGOUT: revoca su Google fallita (non bloccante): " + e.message);
     }
-  } catch (e: any) {
-    logAuthEvent("LOGOUT: revoca su Google fallita (non bloccante): " + e.message);
   }
 
   for (const p of percorsi) {
@@ -408,13 +424,12 @@ async function logoutDrive(): Promise<boolean> {
     }
   }
 
-  try { if (driveState.localServer) driveState.localServer.close(); } catch (e) {}
-  driveState.localServer = null;
   if (driveState.oauth2Client) {
     try { driveState.oauth2Client.setCredentials(null); } catch (e) {}
     try { driveState.oauth2Client.removeAllListeners('tokens'); } catch (e) {}
   }
   driveState.oauth2Client = null;
+  driveState.slot = null;
   driveState.drive = null;
   driveState.googleInstance = null;
 

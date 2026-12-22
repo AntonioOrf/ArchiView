@@ -33,26 +33,15 @@ async function withDriveRetry(fn: () => Promise<any>, maxRetries = 3, attesaBase
 
 async function getOrCreateFolder(folderName: string, parentId: string | null = null): Promise<string> {
   let q = `name='${escapeDriveQuery(folderName)}' and mimeType='application/vnd.google-apps.folder' and trashed=false`;
-  if (parentId) q += ` and '${idDrive(parentId)}' in parents`;
+  q += parentId ? ` and '${idDrive(parentId)}' in parents` : ` and 'me' in owners`;
 
-  let res = await driveState.drive.files.list({
+  const res = await driveState.drive.files.list({
     q,
     fields: 'files(id, name)',
+    orderBy: 'createdTime',
     includeItemsFromAllDrives: true,
     supportsAllDrives: true
   });
-
-  if (res.data.files.length === 0 && !parentId) {
-    const qShared = `name='${escapeDriveQuery(folderName)}' and mimeType='application/vnd.google-apps.folder' and trashed=false and sharedWithMe=true`;
-    const resShared = await driveState.drive.files.list({
-      q: qShared,
-      spaces: 'drive',
-      fields: 'files(id, name)',
-      includeItemsFromAllDrives: true,
-      supportsAllDrives: true
-    });
-    if (resShared.data.files.length > 0) return resShared.data.files[0].id;
-  }
 
   if (res.data.files.length > 0) return res.data.files[0].id;
 
