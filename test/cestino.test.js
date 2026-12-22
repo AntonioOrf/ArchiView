@@ -33,6 +33,29 @@ const scheda = (n) => ({ id: 'm' + n, cartella: '', segnatura: 'MS ' + n });
   assert.strictEqual(fs.readFileSync(path.join(path.dirname(file), conservati[0]), 'utf8'), '[{"record": tronc');
   assert.deepStrictEqual((await trash.elencaCestino()).map(v => v.record.id), ['m7']);
   console.log('✅ Test 3: cestino corrotto conservato prima di riscrivere.');
+
+  const corrotti = () => fs.readdirSync(path.dirname(file)).filter(f => f.startsWith('cestino.corrotto-')).length;
+  const quantiPrima = corrotti();
+  const contenuto = fs.readFileSync(file, 'utf8');
+  const lettura = fs.promises.readFile;
+  fs.promises.readFile = (p, ...resto) => p === file
+    ? Promise.reject(Object.assign(new Error('file occupato'), { code: 'EBUSY' }))
+    : lettura.call(fs.promises, p, ...resto);
+  try {
+    await assert.rejects(trash.elencaCestino(), { code: 'EBUSY' });
+    await assert.rejects(trash.aggiungiAlCestino([scheda(8)]), { code: 'EBUSY' });
+  } finally {
+    fs.promises.readFile = lettura;
+  }
+  assert.strictEqual(corrotti(), quantiPrima, 'un errore di lettura non è un file corrotto');
+  assert.strictEqual(fs.readFileSync(file, 'utf8'), contenuto);
+  console.log('✅ Test 4: un errore di I/O non fa rinominare il cestino.');
+
+  const aggiunta = trash.aggiungiAlCestino([scheda(9)]);
+  const elenco = trash.elencaCestino();
+  await aggiunta;
+  assert.ok((await elenco).some(v => v.record.id === 'm9'), 'l\'elenco aspetta le scritture in coda');
+  console.log('✅ Test 5: l\'elenco passa dalla coda.');
   console.log('Tutti i test cestino passati con successo!');
 })().catch((e) => { console.error(e); process.exitCode = 1; })
   .finally(() => fs.rmSync(ws, { recursive: true, force: true }));

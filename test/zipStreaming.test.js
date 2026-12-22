@@ -114,6 +114,23 @@ async function run() {
   assert.ok(fs.readFileSync(path.join(dest8, 'f3.pdf')).equals(Buffer.alloc(2e6, 3)));
   console.log('✅ Test 8: estrazioni parallele nella stessa cartella.');
 
+  const zip9 = path.join(tmpRoot, 'troncato.zip');
+  await creaZip(zip9, { 'allegati/grande.bin': Buffer.alloc(4e6, 7) });
+  const byte9 = fs.readFileSync(zip9);
+  const centrale9 = byte9.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+  byte9.writeUInt32LE(byte9.readUInt32LE(centrale9 + 20) >> 1, centrale9 + 20);
+  fs.writeFileSync(zip9, byte9);
+  const dest9 = path.join(tmpRoot, 'allegati9');
+  const rmVera = fs.rm;
+  fs.rm = (...args) => setTimeout(() => rmVera(...args), 300);
+  try {
+    await assert.rejects(() => extractZipStreaming(zip9, dest9));
+  } finally {
+    fs.rm = rmVera;
+  }
+  assert.deepStrictEqual(fs.readdirSync(dest9), [], 'un allegato troncato non prende il nome finale');
+  console.log('✅ Test 9: voce corrotta, nessun file parziale.');
+
   console.log('Tutti i test zipStreaming passati con successo!');
 }
 

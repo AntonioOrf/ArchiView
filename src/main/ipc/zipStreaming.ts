@@ -84,7 +84,9 @@ function extractZipStreaming(zipPath: string, allegatiDir: string,
             const out = fs.createWriteStream(tmpPath);
             const impronta = crypto.createHash('sha256');
             stream.on('data', (c) => impronta.update(c));
+            let rotto = false;
             const failPulito = (errore) => {
+              rotto = true;
               stream.unpipe(out);
               out.destroy();
               fs.rm(tmpPath, { force: true }, () => fail(errore));
@@ -92,6 +94,7 @@ function extractZipStreaming(zipPath: string, allegatiDir: string,
             stream.on('error', failPulito);
             out.on('error', failPulito);
             out.on('close', async () => {
+              if (rotto || settled) return fs.rm(tmpPath, { force: true }, () => {});
               try {
                 let verso = attPath;
                 if (fs.existsSync(attPath)) {

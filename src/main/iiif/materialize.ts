@@ -5,6 +5,7 @@ import * as crypto from 'crypto';
 import { leggiCorpoLimitato, fetchGuardata } from './reteSicura';
 import { state } from '../workspaceManager';
 import { safeAttachmentPathOrNull } from '../ipc/pathSafety';
+import { hashFile } from '../chunkingLogic';
 import * as cache from './imageCache';
 
 const CONCORRENZA = 3;
@@ -62,10 +63,14 @@ async function scaricaUna(richiesta: any, dir: string): Promise<any> {
     if (!dati || !dati.length) return { nome, ok: false, codice: 'vuota' };
     if (mime && !/^image\//i.test(mime)) return { nome, ok: false, codice: 'non_immagine' };
 
-    await fsp.writeFile(temporaneo, dati);
-    await fsp.rename(temporaneo, destinazione);
-
     const hash = crypto.createHash('sha256').update(dati).digest('hex');
+    if (fs.existsSync(destinazione)) {
+      if (await hashFile(destinazione) !== hash) return { nome, ok: false, codice: 'nome_occupato' };
+    } else {
+      await fsp.writeFile(temporaneo, dati);
+      await fsp.rename(temporaneo, destinazione);
+    }
+
     return { nome, ok: true, hash, dimensione: dati.length };
   } catch (errore: any) {
     const codice = (errore && (errore.name === 'TimeoutError' || errore.name === 'AbortError')) ? 'timeout' : 'rete';

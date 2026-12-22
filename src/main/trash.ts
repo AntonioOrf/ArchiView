@@ -1,5 +1,4 @@
 import * as path from 'path';
-import * as fs from 'fs';
 const fsp = require('fs').promises;
 import { state, getAllSettings } from './workspaceManager';
 const Model = require('../shared/model');
@@ -20,9 +19,16 @@ function giorniConservazione(): number {
 
 async function leggiGrezzo(): Promise<any[]> {
   const file = percorsoCestino();
-  if (!file || !fs.existsSync(file)) return [];
+  if (!file) return [];
+  let testo: string;
   try {
-    const dati = JSON.parse(await fsp.readFile(file, 'utf8'));
+    testo = await fsp.readFile(file, 'utf8');
+  } catch (e: any) {
+    if (e && e.code === 'ENOENT') return [];
+    throw e;
+  }
+  try {
+    const dati = JSON.parse(testo);
     if (Array.isArray(dati)) return dati;
     throw new Error('non è un elenco');
   } catch (e: any) {
@@ -105,7 +111,7 @@ async function svuotaCestino(): Promise<number> {
 module.exports = {
   MAX_VOCI,
   percorsoCestino,
-  elencaCestino,
+  elencaCestino: () => inCoda(elencaCestino),
   potaCestino: () => inCoda(potaCestino),
   aggiungiAlCestino: (records: any[], da?: string) => inCoda(() => aggiungiAlCestino(records, da)),
   prendiDalCestino: (ids: string[]) => inCoda(() => prendiDalCestino(ids)),
