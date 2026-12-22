@@ -540,7 +540,7 @@ window.eliminaTipoDocumento = function(id) {
 
         const ripristinaFn = async () => {
             appData.deletedTipi = (appData.deletedTipi || []).filter(x => x !== id);
-            appData.tipiDocumento.push(tipoSalvato);
+            if (!appData.tipiDocumento.some(t => t.id === id)) appData.tipiDocumento.push(tipoSalvato);
             if (!(await _salvaTipi())) return;
             aggiornaSelectTipiDocumento();
             apriManageTypesModal();

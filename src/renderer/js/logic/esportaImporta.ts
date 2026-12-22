@@ -121,6 +121,7 @@ async function importaZip() {
         const existingIds = new Set(appData.manoscritti.map(m => m.id));
         const { validi, scartati } = window.Model.recordValidi(res.manoscritti);
         if (scartati) console.warn(`[Import ZIP] ${scartati} voci non valide scartate`);
+        window.Model.idAStringa({ manoscritti: validi });
         res.manoscritti = validi;
 
         const idNuovi = new Map();

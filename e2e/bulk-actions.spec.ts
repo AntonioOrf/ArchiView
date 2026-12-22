@@ -182,6 +182,27 @@ test.describe('Azioni in massa', () => {
     expect((await record(page, 'ASP 2'))).toBeTruthy();
   });
 
+  test('RN12: annullare uno spostamento in massa tiene le note arrivate dopo', async ({ page, userDataDir }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Massa');
+    await seed(page, [{ segnatura: 'A', cartella: 'Vecchia' }, { segnatura: 'B', cartella: 'Vecchia' }]);
+    await dismissOverlays(page);
+    await seleziona(page, ['A', 'B']);
+    await page.evaluate(() => (window as any).spostaSelezionatiInCartella('Nuova'));
+    expect((await record(page, 'A')).cartella).toBe('Nuova');
+
+    await page.evaluate(async () => {
+      const w = window as any;
+      const i = w.appData.manoscritti.findIndex((m: any) => m.segnatura === 'A');
+      w.appData.manoscritti[i] = { ...w.appData.manoscritti[i], note: 'nota del collega' };
+      await w.Store.commit();
+    });
+    await page.evaluate(() => (window as any).gestoreAnnullamento.annullaUltimaAzione());
+
+    expect((await record(page, 'A')).cartella).toBe('Vecchia');
+    expect((await record(page, 'B')).cartella).toBe('Vecchia');
+    expect((await record(page, 'A')).note).toBe('nota del collega');
+  });
+
   test('cambia tipo: il modale avverte e il tipo cambia solo sulla selezione', async ({ page, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Massa');
     await seed(page, [{ segnatura: 'A' }, { segnatura: 'ESCA' }]);

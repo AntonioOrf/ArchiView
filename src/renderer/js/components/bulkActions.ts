@@ -117,10 +117,11 @@ window.applicaInMassa = async function(descrizione, mutatore, messaggio) {
         return 0;
     }
 
+    const rimetti = preparaRipristino(primaDi);
     await _bSalva();
 
     const ripristina = async () => {
-        ripristinaSchede(primaDi);
+        rimetti();
         await _bSalva();
     };
 

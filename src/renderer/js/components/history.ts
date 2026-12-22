@@ -754,24 +754,18 @@ window.ripristinaVersioneRecord = async function(id, versione, quando) {
     const settings = window.apiSettings ? await window.apiSettings.get() : {};
     const username = settings.username || 'Anonimo';
 
-    const applica = async (stato, rifirma) => {
-        const i = appData.manoscritti.findIndex(x => String(x.id) === String(id));
-        if (i === -1) return;
-        const nuovo = JSON.parse(JSON.stringify(stato));
-        if (rifirma) {
-            nuovo.lastModified = Date.now();
-            nuovo.modificatoDa = username;
-        }
-        appData.manoscritti[i] = nuovo;
+    const dopo = { ...JSON.parse(JSON.stringify(versione)), lastModified: Date.now(), modificatoDa: username };
+    const applica = async (da, a) => {
+        riportaScheda(da, a);
         await window.Store.commit();
     };
 
-    await applica(versione, true);
+    await applica(prima, dopo);
     if (window.gestoreAnnullamento) {
         window.gestoreAnnullamento.registraAzione(
             window.t('undo_restore_record', 'Ripristino della scheda al {var0}').replace('{var0}', String(quando)),
-            () => applica(prima, false),
-            () => applica(versione, true)
+            () => applica(dopo, prima),
+            () => applica(prima, dopo)
         );
     }
     const modal = document.getElementById('record-history-modal');

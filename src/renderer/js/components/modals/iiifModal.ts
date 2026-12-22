@@ -316,7 +316,7 @@ window.confermaImportIiif = async function() {
         });
 
         const applica = async () => {
-            appData.manoscritti.push(JSON.parse(JSON.stringify(scheda)));
+            window.Store.rimettiSchede([scheda]);
             window.Store.togliTombstone([id]);
             await window.Store.commit();
         };

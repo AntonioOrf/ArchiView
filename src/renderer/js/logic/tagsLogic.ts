@@ -26,11 +26,12 @@ function _tgFotografia(chiavi) {
 }
 
 async function _tgApplica(descrizione, messaggio, schedeToccate, foto) {
+    const rimetti = preparaRipristino(foto.schede);
     if (typeof window.invalidaCacheRicerca === 'function') window.invalidaCacheRicerca();
     await window.Store.commit();
 
     const ripristina = async () => {
-        ripristinaSchede(foto.schede);
+        rimetti();
         appData.tagsAnagrafica = JSON.parse(JSON.stringify(foto.anagrafica));
         await window.Store.commit();
     };

@@ -204,11 +204,19 @@ function rinominaInLoco(riga, selettore, valore, fine) {
     input.onblur = () => chiudi(true);
 }
 
-function ripristinaSchede(copie) {
-    for (const vecchio of copie) {
-        const i = appData.manoscritti.findIndex(m => String(m.id) === String(vecchio.id));
-        if (i !== -1) appData.manoscritti[i] = JSON.parse(JSON.stringify(vecchio));
-    }
+function riportaScheda(da, a) {
+    const i = appData.manoscritti.findIndex(m => String(m.id) === String(a.id));
+    if (i === -1) return;
+    const { fuso } = window.Model.fondiRecord(da, a, appData.manoscritti[i]);
+    appData.manoscritti[i] = window.ricomponiTrascrizioneFusa(structuredClone(fuso));
+}
+
+function preparaRipristino(prima) {
+    const cercate = new Set(prima.map(m => String(m.id)));
+    const dopo = new Map(appData.manoscritti.filter(m => cercate.has(String(m.id))).map(m => [String(m.id), structuredClone(m)]));
+    return () => {
+        for (const m of prima) if (dopo.has(String(m.id))) riportaScheda(dopo.get(String(m.id)), m);
+    };
 }
 
 function registraAnnullabile(descrizione, testo, ripristina) {

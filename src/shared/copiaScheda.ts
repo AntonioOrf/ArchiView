@@ -267,7 +267,7 @@ function avcsApplica(db: any, piano: AvcsPiano): void {
   const Model = avcsModel();
   if (!db || !piano || !piano.scheda) return;
   if (!Array.isArray(db.manoscritti)) db.manoscritti = [];
-  db.manoscritti.push(JSON.parse(JSON.stringify(piano.scheda)));
+  if (!db.manoscritti.some((m: any) => String(m.id) === String(piano.scheda.id))) db.manoscritti.push(JSON.parse(JSON.stringify(piano.scheda)));
   if (Array.isArray(db.deletedIds)) db.deletedIds = db.deletedIds.filter((x: any) => String(x) !== String(piano.scheda.id));
   if (piano.scheda.cartella && Array.isArray(db.cartelle) && db.cartelle.indexOf(piano.scheda.cartella) === -1) {
     db.cartelle.push(piano.scheda.cartella);

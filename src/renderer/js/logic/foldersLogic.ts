@@ -110,7 +110,7 @@ window.eliminaCartellaDaSidebar = async function(pathDaEliminare) {
             if (haManoscritti) {
                 window.Store.togliTombstone(recordSalvati.map(r => r.id));
                 window.Store.rimettiRimandi(rimandi);
-                appData.manoscritti.push(...recordSalvati);
+                window.Store.rimettiSchede(recordSalvati);
             }
             await window.Store.commit();
             aggiornaSelectCartelle();

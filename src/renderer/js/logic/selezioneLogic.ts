@@ -108,7 +108,7 @@ window.eliminaSelezionati = async function() {
         const ripristinaFn = async () => {
             window.Store.togliTombstone(idsEliminati);
             window.Store.rimettiRimandi(rimandi);
-            appData.manoscritti.push(...JSON.parse(JSON.stringify(recordSalvati)));
+            window.Store.rimettiSchede(recordSalvati);
             await window.Store.commit();
         };
 

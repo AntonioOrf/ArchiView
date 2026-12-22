@@ -53,6 +53,11 @@ window.Store = {
         return rimandi;
     },
 
+    rimettiSchede(schede) {
+        const presenti = new Set(appData.manoscritti.map(m => String(m.id)));
+        for (const s of schede || []) if (!presenti.has(String(s.id))) appData.manoscritti.push(JSON.parse(JSON.stringify(s)));
+    },
+
     rimandiVerso(ids) {
         const morti = new Set<string>((ids || []).map(String));
         const rimandi = [];

@@ -84,6 +84,34 @@ test.describe('Import ZIP: avanzamento ed esito', () => {
     expect(data.deletedCartelle || []).toEqual([]);
   });
 
+  test('RN8: id numerici nello ZIP diventano stringhe, senza doppioni e con i rimandi giusti', async ({ page, electronApp, userDataDir }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Imp');
+    await page.evaluate(async () => {
+      const w = window as any;
+      w.appData.manoscritti.push({ id: '42', segnatura: 'Locale 42', cartella: '' });
+      await w.Store.commit();
+    });
+    await preparaZip(electronApp, userDataDir, {
+      'schedatura.json': JSON.stringify({ manoscritti: [
+        { id: 42, segnatura: 'Atto 42', relazioni: [{ id: 43 }] },
+        { id: 43, segnatura: 'Atto 43', relazioni: [{ id: 42 }] }] }),
+    });
+
+    await page.evaluate(() => (window as any).importaManoscritto());
+    await expect(page.locator('#iz-titolo')).toHaveText('Importazione completata');
+
+    const data = await getAppData(page);
+    const per = (s: string) => data.manoscritti.find((m: any) => m.segnatura === s);
+    const ids = data.manoscritti.map((m: any) => m.id);
+    expect(ids.map((id: any) => typeof id)).toEqual(['string', 'string', 'string']);
+    expect(new Set(ids.map(String)).size).toBe(3);
+    expect(per('Locale 42')).toMatchObject({ id: '42', segnatura: 'Locale 42' });
+    expect(per('Locale 42').relazioni).toBeUndefined();
+    expect(per('Atto 42').id).not.toBe('42');
+    expect(per('Atto 42').relazioni).toEqual([{ id: per('Atto 43').id }]);
+    expect(per('Atto 43').relazioni).toEqual([{ id: per('Atto 42').id }]);
+  });
+
   test('a import fallito spiega la causa, tiene i dettagli e offre di riprovare', async ({ page, electronApp, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Imp');
     await preparaZip(electronApp, userDataDir, { 'allegati/x.pdf': '%PDF-1.4' });

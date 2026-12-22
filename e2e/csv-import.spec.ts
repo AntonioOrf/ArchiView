@@ -240,6 +240,97 @@ test.describe('Import CSV (2.4)', () => {
     expect(dati.manoscritti.find((m: any) => m.id === 'esca').Notaio).toBe('Verdi');
   });
 
+  test('RN6: annulla, ripristino dal cestino e ripeti non lasciano id doppi', async ({ page, electronApp, userDataDir }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Imp');
+    await preparaCsv(electronApp, userDataDir, 'rn6.csv', 'Segnatura\r\nA-1\r\nA-2\r\n');
+    await apriWizard(page);
+    await page.locator('#import-csv-confirm').click();
+    await expect(page.locator('#import-csv-modal')).toBeHidden();
+    const id = await page.evaluate(() => String(appData.manoscritti.find((m: any) => m.segnatura === 'A-1').id));
+
+    await page.evaluate(() => (window as any).gestoreAnnullamento.annullaUltimaAzione());
+    await expect.poll(() => segnature(page)).toEqual([]);
+    await page.evaluate((i) => (window as any).ripristinaDalCestino([i]), id);
+    expect(await segnature(page)).toEqual(['A-1']);
+    await page.evaluate(() => (window as any).gestoreAnnullamento.ripetiUltimaAzione());
+
+    expect(await segnature(page)).toEqual(['A-1', 'A-2']);
+    const ids = await page.evaluate(() => appData.manoscritti.map((m: any) => String(m.id)));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  test('RN11: annullare l\'import toglie solo le cartelle create dall\'import', async ({ page, electronApp, userDataDir }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Imp');
+    await preparaCsv(electronApp, userDataDir, 'cartelle.csv', 'Segnatura,Cartella\r\nASP 1,Nuovo/Sotto\r\n');
+    await apriWizard(page);
+    await page.locator('#import-csv-confirm').click();
+    await expect(page.locator('#import-csv-modal')).toBeHidden();
+    const cartelle = () => page.evaluate(() => appData.cartelle.filter((c: string) => /^(Nuovo|Mia)(\/|$)/.test(c)).sort());
+    expect(await cartelle()).toContain('Nuovo/Sotto');
+
+    await page.evaluate(async () => {
+      appData.cartelle.push('Mia');
+      await (window as any).Store.commit();
+    });
+    await page.evaluate(() => (window as any).gestoreAnnullamento.annullaUltimaAzione());
+
+    expect(await segnature(page)).toEqual([]);
+    expect(await cartelle()).toEqual(['Mia']);
+  });
+
+  test('RN11: annullare l\'import toglie dal modello solo i campi creati dall\'import', async ({ page, electronApp, userDataDir }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Imp');
+    await preparaCsv(electronApp, userDataDir, 'campo.csv', 'Segnatura,Numero di carta\r\nASP 1,12\r\n');
+    await apriWizard(page);
+    await page.locator('#import-csv-map select').nth(1).selectOption('__nuovo__');
+    await page.locator('.import-nuovo-campo button', { hasText: 'Crea' }).click();
+    await expect(page.locator('#import-csv-preview')).toContainText('Numero di carta');
+    await page.locator('#import-csv-confirm').click();
+    await expect(page.locator('#import-csv-modal')).toBeHidden();
+
+    const tipoId = await page.evaluate(async () => {
+      const w = window as any;
+      const scheda = appData.manoscritti.find((m: any) => m.segnatura === 'ASP 1');
+      const tipo = appData.tipiDocumento.find((t: any) => t.id === scheda.tipoDocumento);
+      const definizioni = w.Model.campiDelTipo(tipo, w.CONFIG_CAMPI || {}, appData);
+      definizioni.push({ id: 'Campo utente', tipo: 'text' });
+      w.Model.impostaCampi(tipo, definizioni);
+      await w.Store.commit();
+      return tipo.id;
+    });
+    const campi = () => page.evaluate((i) => appData.tipiDocumento.find((t: any) => t.id === i).campi as string[], tipoId);
+    expect(await campi()).toEqual(expect.arrayContaining(['Numero di carta', 'Campo utente']));
+
+    await page.evaluate(() => (window as any).gestoreAnnullamento.annullaUltimaAzione());
+
+    expect(await campi()).not.toContain('Numero di carta');
+    expect(await campi()).toContain('Campo utente');
+  });
+
+  test('RN12: annullare un aggiornamento da CSV tiene le note arrivate dopo', async ({ page, electronApp, userDataDir }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Imp');
+    await page.evaluate(async () => {
+      appData.manoscritti.push({ id: 'e1', cartella: '', tipoDocumento: 'imbreviature', segnatura: 'ASP 1', Notaio: 'Rossi', tags: '', allegati: [], lastModified: 1 });
+      await (window as any).Store.commit();
+    });
+    await preparaCsv(electronApp, userDataDir, 'rn12.csv', 'Segnatura,Notaio\r\nASP 1,Bianchi\r\n');
+    await apriWizard(page);
+    await page.locator('#import-csv-aggiorna').check();
+    await expect(tessera(page, 'upd')).toContainText('1');
+    await page.locator('#import-csv-confirm').click();
+    await expect(page.locator('#import-csv-modal')).toBeHidden();
+
+    await page.evaluate(async () => {
+      appData.manoscritti[0] = { ...appData.manoscritti[0], note: 'nota del collega' };
+      await (window as any).Store.commit();
+    });
+    await page.evaluate(() => (window as any).gestoreAnnullamento.annullaUltimaAzione());
+
+    const scheda = (await getAppData(page)).manoscritti[0];
+    expect(scheda.Notaio).toBe('Rossi');
+    expect(scheda.note).toBe('nota del collega');
+  });
+
   test('le righe senza un campo obbligatorio sono elencate come scartate e non entrano', async ({ page, electronApp, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Imp');
     await page.evaluate(async () => {

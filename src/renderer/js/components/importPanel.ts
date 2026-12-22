@@ -604,38 +604,37 @@ window.confermaImportCsv = async function() {
         else nuove.push(scheda);
     }
 
-    const primaDi = new Map();
-    for (const p of patch) {
-        const vivo = appData.manoscritti.find(m => String(m.id) === String(p.id));
-        if (vivo) primaDi.set(String(p.id), JSON.parse(JSON.stringify(vivo)));
-    }
-    const cartellePrima = (appData.cartelle || []).slice();
+    const idPatch = new Set(patch.map(p => String(p.id)));
     const idNuovi = nuove.map(m => String(m.id));
 
     const modelloNuovo = s.modelloNuovo && s.tipo === s.modelloNuovo.id ? s.modelloNuovo : null;
-    if (modelloNuovo && !(appData.tipiDocumento || []).some(t => t.id === modelloNuovo.id)) {
-        appData.tipiDocumento.push({ id: modelloNuovo.id, nome: modelloNuovo.nome, campi: [] });
-    }
-    const tipoBersaglio = (appData.tipiDocumento || []).find(t => t.id === s.tipo);
-    const campiPrima = tipoBersaglio ? JSON.parse(JSON.stringify({ campi: tipoBersaglio.campi || [], campiDef: tipoBersaglio.campiDef || null })) : null;
+    const tipoBersaglio = () => (appData.tipiDocumento || []).find(t => t.id === s.tipo);
     const campiNuovi = s.campiNuovi.slice();
+    let campiAggiunti: string[] = [];
+    let cartelleAggiunte: string[] = [];
+    let rimettiAggiornate = () => {};
 
     const applicaCampi = () => {
-        if (!tipoBersaglio || campiNuovi.length === 0) return;
-        const definizioni = window.Model.campiDelTipo(tipoBersaglio, window.CONFIG_CAMPI || {}, appData);
+        const tipo = tipoBersaglio();
+        campiAggiunti = [];
+        if (!tipo || campiNuovi.length === 0) return;
+        const definizioni = window.Model.campiDelTipo(tipo, window.CONFIG_CAMPI || {}, appData);
         for (const c of campiNuovi) {
             if (definizioni.some(d => d.id === c.id)) continue;
             definizioni.push({ id: c.id, tipo: c.tipo });
+            campiAggiunti.push(c.id);
         }
-        window.Model.impostaCampi(tipoBersaglio, definizioni);
+        window.Model.impostaCampi(tipo, definizioni);
     };
 
     const applica = async () => {
+        const cartellePrima = new Set(appData.cartelle);
+        const primaDi = JSON.parse(JSON.stringify(appData.manoscritti.filter(m => idPatch.has(String(m.id)))));
         if (modelloNuovo && !(appData.tipiDocumento || []).some(t => t.id === modelloNuovo.id)) {
             appData.tipiDocumento.push({ id: modelloNuovo.id, nome: modelloNuovo.nome, campi: [] });
         }
         applicaCampi();
-        for (const m of nuove) appData.manoscritti.push(JSON.parse(JSON.stringify(m)));
+        window.Store.rimettiSchede(nuove);
         window.Store.togliTombstone(nuove.map(m => m.id));
         for (const p of patch) {
             const vivo = appData.manoscritti.find(m => String(m.id) === String(p.id));
@@ -653,6 +652,9 @@ window.confermaImportCsv = async function() {
             for (const m of nuove.concat(patch)) for (const t of window.Model.tags(m)) tag.push(t);
             window.Model.registraTag(appData, tag);
         }
+        rimettiAggiornate = preparaRipristino(primaDi);
+        normalizzaCartelle();
+        cartelleAggiunte = appData.cartelle.filter(c => !cartellePrima.has(c));
         await window.Store.commit();
     };
 
@@ -661,17 +663,15 @@ window.confermaImportCsv = async function() {
             const usato = appData.manoscritti.some(m => String(m.tipoDocumento) === String(modelloNuovo.id) && !idNuovi.includes(String(m.id)));
             if (!usato) appData.tipiDocumento = appData.tipiDocumento.filter(t => t.id !== modelloNuovo.id);
         }
-        if (tipoBersaglio && campiPrima) {
-            tipoBersaglio.campi = campiPrima.campi.slice();
-            if (campiPrima.campiDef) tipoBersaglio.campiDef = JSON.parse(JSON.stringify(campiPrima.campiDef));
-            else delete tipoBersaglio.campiDef;
+        const tipo = tipoBersaglio();
+        if (tipo && campiAggiunti.length) {
+            tipo.campi = tipo.campi.filter(c => !campiAggiunti.includes(c));
+            for (const c of campiAggiunti) if (tipo.campiDef) delete tipo.campiDef[c];
+            if (tipo.campiDef && !Object.keys(tipo.campiDef).length) delete tipo.campiDef;
         }
         await window.annullaCreazione(idNuovi);
-        for (const [id, prima] of primaDi) {
-            const i = appData.manoscritti.findIndex(m => String(m.id) === String(id));
-            if (i !== -1) appData.manoscritti[i] = JSON.parse(JSON.stringify(prima));
-        }
-        appData.cartelle = cartellePrima.slice();
+        rimettiAggiornate();
+        appData.cartelle = appData.cartelle.filter(c => !cartelleAggiunte.includes(c));
         await window.Store.commit();
     };
 

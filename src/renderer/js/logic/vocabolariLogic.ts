@@ -24,11 +24,12 @@ function _vcFotografia(ids) {
 }
 
 async function _vcApplica(descrizione, messaggio, schedeToccate, foto) {
+    const rimetti = preparaRipristino(foto.schede);
     if (typeof window.invalidaCacheRicerca === 'function') window.invalidaCacheRicerca();
     await window.Store.commit();
 
     const ripristina = async () => {
-        ripristinaSchede(foto.schede);
+        rimetti();
         appData.vocabolari = JSON.parse(JSON.stringify(foto.vocabolari));
         appData.authority = JSON.parse(JSON.stringify(foto.authority));
         for (const c of foto.campi || []) {
