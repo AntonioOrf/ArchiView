@@ -1207,7 +1207,14 @@ function avFondiPerId<T extends { id: string }>(base: T[], locale: T[], esterno:
     if (visti.has(id)) continue;
     visti.add(id);
     const inB = b.has(id), inL = l.has(id), inE = e.has(id);
-    if (inB && (!inL || !inE)) continue;
+    if (inB && (!inL || !inE)) {
+      const rimasta = inL ? l.get(id) : e.get(id);
+      if (!avUgualiJson(rimasta, b.get(id))) {
+        conflitto = true;
+        if (scelta === 'esterno' ? inE : inL) elenco.push(rimasta as T);
+      }
+      continue;
+    }
     const soloEsterno = inL && inE && inB && avUgualiJson(l.get(id), b.get(id));
     const contesa = inL && inE && !soloEsterno && !avUgualiJson(l.get(id), e.get(id)) && !(inB && avUgualiJson(e.get(id), b.get(id)));
     if (contesa) conflitto = true;
@@ -1361,6 +1368,21 @@ function avFondiRecord(base: any, locale: any, esterno: any): { fuso: any; confl
     conflitti.push(k);
   }
 
+  const derivataLocale = avTrascrizioneDerivata(l);
+  if (derivataLocale !== avTrascrizioneDerivata(e)) {
+    const testo = (x: any) => x.trascrizione || '';
+    const cambiatoEsterno = testo(e) !== testo(b);
+    const diversi = testo(l) !== testo(e);
+    if (avTrascrizioneDerivata(fuso)) {
+      if (testo(derivataLocale ? e : l) !== testo(b) && diversi) conflitti.push('trascrizione');
+    } else if (cambiatoEsterno && testo(l) === testo(b)) {
+      if (Object.prototype.hasOwnProperty.call(e, 'trascrizione')) fuso.trascrizione = e.trascrizione;
+      else delete fuso.trascrizione;
+    } else if (cambiatoEsterno && diversi) {
+      conflitti.push('trascrizione');
+    }
+  }
+
   if (!avUgualiJson(fuso.allegati, l.allegati)) fuso.allegatoTipo = e.allegatoTipo;
 
   fuso.lastModified = Math.max(l.lastModified || 0, e.lastModified || 0) || Date.now();
@@ -1397,10 +1419,12 @@ function avFondiTipi(base: any[] | undefined, locali: any[], esterni: any[], eli
     const { fuso, conflitti: chiavi } = avFondiChiavi(bb, l, e);
     const bc: string[] = b ? (b.campi || []) : [];
     const lc: string[] = l.campi || [], ec: string[] = e.campi || [];
-    fuso.campi = [
-      ...lc.filter(c => ec.includes(c) || !bc.includes(c)),
-      ...ec.filter(c => !lc.includes(c) && !bc.includes(c))
-    ];
+    const restano = (x: string[], altri: string[]) => x.filter(c => altri.includes(c) || !bc.includes(c));
+    const riordinato = (x: string[]) => !avUgualiJson(x.filter(c => bc.includes(c)), bc.filter(c => x.includes(c)));
+    const primaEsterno = !!b && !riordinato(lc) && (riordinato(ec) || avUgualiJson(lc, bc));
+    fuso.campi = [...new Set(primaEsterno
+      ? [...restano(ec, lc), ...restano(lc, ec)]
+      : [...restano(lc, ec), ...restano(ec, lc)])];
     const def = avFondiChiavi(b ? (b.campiDef || {}) : {}, l.campiDef || {}, e.campiDef || {});
     for (const c of Object.keys(def.fuso)) if (!fuso.campi.includes(c)) delete def.fuso[c];
     if (Object.keys(def.fuso).length) fuso.campiDef = def.fuso; else delete fuso.campiDef;
@@ -1433,16 +1457,21 @@ function avFondiMappa(base: any, locale: any, esterno: any, unisci: (l: any, e: 
   return fuso;
 }
 
+function avFondiTombstone(base: string[] | undefined, locale: string[] | undefined, esterno: string[] | undefined): Set<string> {
+  const l = new Set<string>(locale || []), e = new Set<string>(esterno || []), b = new Set<string>(base || []);
+  return new Set([...l, ...e].filter(x => !b.has(x) || (l.has(x) && e.has(x))));
+}
+
 function avFondiDatabase(locale: any, esterno: any, risolte: any[] = []) {
   const l = locale || {};
   const e = esterno || {};
+  const bS = l.baseStruttura || null;
 
-  const deletedCartelle = new Set<string>([...(l.deletedCartelle || []), ...(e.deletedCartelle || [])]);
+  const deletedCartelle = avFondiTombstone(bS?.deletedCartelle, l.deletedCartelle, e.deletedCartelle);
   const cartelle = new Set<string>([...(l.cartelle || []), ...(e.cartelle || [])]);
   for (const c of deletedCartelle) cartelle.delete(c);
 
-  const deletedTipi = new Set<string>([...(l.deletedTipi || []), ...(e.deletedTipi || [])]);
-  const bS = l.baseStruttura || null;
+  const deletedTipi = avFondiTombstone(bS?.deletedTipi, l.deletedTipi, e.deletedTipi);
   const tipi = avFondiTipi(bS ? bS.tipiDocumento : undefined, l.tipiDocumento, e.tipiDocumento, deletedTipi);
 
   const risolteMap = new Map<string, any>((risolte || []).map((r: any) => [r.id, r]));
@@ -1452,6 +1481,8 @@ function avFondiDatabase(locale: any, esterno: any, risolte: any[] = []) {
   const eliminatiLocali = new Set(l.deletedIds || []);
   const baseHashes = l.baseHashes || {};
   const baseObjects = l.baseObjects || {};
+  const tombstoneBase = new Set<string>((bS && bS.deletedIds) || []);
+  const ripristinata = (id: string) => tombstoneBase.has(id) && !baseObjects[id];
 
   const schede: any[] = [];
   const daRicomporre: any[] = [];
@@ -1481,11 +1512,15 @@ function avFondiDatabase(locale: any, esterno: any, risolte: any[] = []) {
       if (hLoc === hEst || hLoc === baseHash) schede.push(est);
       else schede.push(loc);
     } else if (loc) {
-      (eliminatiRemoti.has(id) ? eliminateDalRemoto : schede).push(loc);
+      (eliminatiRemoti.has(id) && !ripristinata(id) ? eliminateDalRemoto : schede).push(loc);
     } else if (est) {
-      (eliminatiLocali.has(id) ? eliminateInLocale : schede).push(est);
+      (eliminatiLocali.has(id) && !ripristinata(id) ? eliminateInLocale : schede).push(est);
     }
   }
+
+  const deletedIds = avFondiTombstone(bS?.deletedIds, l.deletedIds, e.deletedIds);
+  for (const m of [...eliminateDalRemoto, ...eliminateInLocale]) deletedIds.add(m.id);
+  for (const m of schede) deletedIds.delete(m.id);
 
   return {
     cartelle: Array.from(cartelle).sort(),
@@ -1499,7 +1534,8 @@ function avFondiDatabase(locale: any, esterno: any, risolte: any[] = []) {
     schede,
     daRicomporre,
     eliminateDalRemoto,
-    eliminateInLocale
+    eliminateInLocale,
+    deletedIds: Array.from(deletedIds)
   };
 }
 
@@ -1714,6 +1750,7 @@ const ArchiViewModel = {
   duplicatiCampo: avDuplicatiCampo,
   versioneDi: avVersioneDi,
   migraDatabase: avMigraDatabase,
+  idAStringa: avIdAStringa,
   normalizzaScheda: avNormalizzaScheda,
   creaScheda: avCreaScheda,
   databaseVuoto: avDatabaseVuoto,
@@ -1778,6 +1815,7 @@ const ArchiViewModel = {
   fondiNote: avFondiNote,
   trascrizioneDerivata: avTrascrizioneDerivata,
   fondiCampiPropri: avFondiCampiPropri,
+  ugualiJson: avUgualiJson,
   SNAPSHOT_RECENTI: AV_SNAPSHOT_RECENTI,
   SNAPSHOT_GIORNI: AV_SNAPSHOT_GIORNI,
   giornoLocale: avGiornoLocale,

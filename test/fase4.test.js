@@ -164,6 +164,24 @@ test('una scheda vecchia, con la trascrizione solo sulla scheda, la fonde ancora
   assert.deepStrictEqual(conflitti, ['trascrizione']);
 });
 
+test('trascrizione derivata da un lato solo: la modifica dell\'altro lato non si perde in silenzio', () => {
+  const base = scheda({ trascrizione: '<p>T</p>', allegati: [carta('a')] });
+  const nonDerivata = (t) => scheda({ trascrizione: t, allegati: [carta('a')] });
+  const derivata = scheda({ trascrizione: '<p>T</p>', allegati: [carta('a', { trascrizione: '<p>T</p>' })] });
+  assert.deepStrictEqual(M.fondiRecord(base, nonDerivata('<p>T2</p>'), derivata).conflitti, ['trascrizione']);
+  assert.deepStrictEqual(M.fondiRecord(base, derivata, nonDerivata('<p>T2</p>')).conflitti, ['trascrizione']);
+  assert.deepStrictEqual(M.fondiRecord(base, nonDerivata('<p>T</p>'), derivata).conflitti, []);
+  assert.deepStrictEqual(M.fondiRecord(base, derivata, nonDerivata('<p>T</p>')).conflitti, []);
+});
+
+test('derivata da un lato ma non nel fuso: tre vie normali sulla trascrizione', () => {
+  const base = scheda({ trascrizione: '<p>T</p>', allegati: [carta('a', { trascrizione: '<p>T</p>' })] });
+  const senza = scheda({ trascrizione: '<p>T2</p>', allegati: [] });
+  const { fuso, conflitti } = M.fondiRecord(base, base, senza);
+  assert.deepStrictEqual(conflitti, []);
+  assert.strictEqual(fuso.trascrizione, '<p>T2</p>');
+});
+
 const GIORNO = 86400000;
 const ORA_FISSA = new Date(2026, 8, 10, 12, 0, 0).getTime();
 

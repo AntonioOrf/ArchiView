@@ -229,4 +229,95 @@ const ids = (lista) => lista.map(m => m.id).sort();
   console.log('✅ Test 11d: la scelta sui campi propri tiene quelli aggiunti da un lato solo.');
 }
 
+{
+  const tolta = (extra = {}) => ({ manoscritti: [], deletedIds: ['r1'], ...extra });
+  const viva = (extra = {}) => ({ manoscritti: [scheda('r1')], deletedIds: [], ...extra });
+  const baseStruttura = { deletedIds: ['r1'] };
+  for (const [locale, esterno] of [[tolta({ baseStruttura }), viva()], [viva({ baseStruttura }), tolta()]]) {
+    const esito = Model.fondiDatabase(locale, esterno);
+    assert.deepStrictEqual(ids(esito.schede), ['r1']);
+    assert.deepStrictEqual(esito.eliminateInLocale, []);
+    assert.deepStrictEqual(esito.eliminateDalRemoto, []);
+    assert.deepStrictEqual(esito.deletedIds, []);
+  }
+  console.log('✅ Test 12: il ripristino si propaga nei due versi.');
+}
+
+{
+  const remoto = { manoscritti: [scheda('r1')], deletedIds: [] };
+  let esito = Model.fondiDatabase({ manoscritti: [], deletedIds: ['r1'], baseStruttura: { deletedIds: [] } }, remoto);
+  assert.deepStrictEqual(ids(esito.eliminateInLocale), ['r1']);
+  assert.deepStrictEqual(esito.deletedIds, ['r1']);
+  esito = Model.fondiDatabase({ manoscritti: [], deletedIds: ['r1'], baseStruttura: { deletedIds: ['r1'] }, baseObjects: { r1: scheda('r1') } }, remoto);
+  assert.deepStrictEqual(ids(esito.eliminateInLocale), ['r1']);
+  esito = Model.fondiDatabase({ manoscritti: [scheda('r1')], baseStruttura: { deletedIds: ['r1'] }, baseObjects: { r1: scheda('r1') } }, { manoscritti: [], deletedIds: ['r1'] });
+  assert.deepStrictEqual(ids(esito.eliminateDalRemoto), ['r1']);
+  assert.deepStrictEqual(esito.deletedIds, ['r1']);
+  esito = Model.fondiDatabase({ manoscritti: [], deletedIds: ['r1'], baseStruttura: { tipiDocumento: [] } }, remoto);
+  assert.deepStrictEqual(ids(esito.eliminateInLocale), ['r1']);
+  console.log('✅ Test 13: le eliminazioni vere si chiedono ancora.');
+}
+
+{
+  const t2 = { id: 't2', nome: 'Lettera', campi: ['a'] };
+  const tolti = { cartelle: [], deletedCartelle: ['A'], tipiDocumento: [], deletedTipi: ['t2'] };
+  const vivi = { cartelle: ['A'], deletedCartelle: [], tipiDocumento: [t2], deletedTipi: [] };
+  const baseStruttura = { deletedCartelle: ['A'], deletedTipi: ['t2'], tipiDocumento: [] };
+  for (const [l, e] of [[tolti, vivi], [vivi, tolti]]) {
+    const esito = Model.fondiDatabase({ ...l, baseStruttura }, e);
+    assert.deepStrictEqual(esito.cartelle, ['A']);
+    assert.deepStrictEqual(esito.deletedCartelle, []);
+    assert.deepStrictEqual(esito.tipiDocumento.map(t => t.id), ['t2']);
+    assert.deepStrictEqual(esito.deletedTipi, []);
+  }
+  console.log('✅ Test 14: cartelle e modelli ripristinati nei due versi.');
+}
+
+{
+  const base = [{ id: 'c1', label: 'base', tipo: 'text' }];
+  const cambiata = [{ id: 'c1', label: 'mia', tipo: 'text' }];
+  const etichette = (l, e, scelta) => Model.fondiCampiPropri(base, l, e, scelta).definizioni.map(d => d.label);
+  for (const [l, e] of [[cambiata, []], [[], cambiata]]) {
+    assert.strictEqual(Model.fondiCampiPropri(base, l, e).conflitto, true, 'campo modificato e tolto: conflitto');
+    assert.deepStrictEqual(etichette(l, e, 'locale'), l.map(d => d.label));
+    assert.deepStrictEqual(etichette(l, e, 'esterno'), e.map(d => d.label));
+  }
+  for (const [l, e] of [[base, []], [[], base]]) {
+    assert.strictEqual(Model.fondiCampiPropri(base, l, e).conflitto, false);
+    assert.deepStrictEqual(etichette(l, e), []);
+  }
+  console.log('✅ Test 15: campo proprio modificato da un lato e tolto dall\'altro.');
+}
+
+{
+  const carta = (...annotazioni) => [{ nome: 'p1', annotazioni }];
+  const nota = (testo) => ({ id: 'n1', xywh: [0.1, 0.1, 0.2, 0.2], testo });
+  const base = carta(nota('base'));
+  const testi = (l, e, scelta) => (Model.fondiAllegati(base, l, e, scelta).allegati[0].annotazioni || []).map(a => a.testo);
+  for (const [l, e, mia, sua] of [[carta(nota('mia')), carta(), ['mia'], []], [carta(), carta(nota('mia')), [], ['mia']]]) {
+    assert.strictEqual(Model.fondiAllegati(base, l, e).conflitto, true, 'annotazione modificata e tolta: conflitto');
+    assert.deepStrictEqual(testi(l, e, 'locale'), mia);
+    assert.deepStrictEqual(testi(l, e, 'esterno'), sua);
+  }
+  for (const [l, e] of [[base, carta()], [carta(), base]]) {
+    assert.strictEqual(Model.fondiAllegati(base, l, e).conflitto, false);
+    assert.deepStrictEqual(testi(l, e), []);
+  }
+  console.log('✅ Test 16: annotazione modificata da un lato e tolta dall\'altro.');
+}
+
+{
+  const tipo = (campi) => [{ id: 't1', nome: 'Atto', campi }];
+  const campi = (b, l, e) => Model.fondiDatabase(
+    { tipiDocumento: tipo(l), baseStruttura: { tipiDocumento: tipo(b) } }, { tipiDocumento: tipo(e) }).tipiDocumento[0].campi;
+  const abc = ['a', 'b', 'c'];
+  assert.deepStrictEqual(campi(abc, abc, ['c', 'a', 'b']), ['c', 'a', 'b'], 'ordine cambiato solo dall\'esterno');
+  assert.deepStrictEqual(campi(abc, ['b', 'a', 'c'], abc), ['b', 'a', 'c']);
+  assert.deepStrictEqual(campi(abc, ['b', 'a', 'c'], ['c', 'a', 'b']), ['b', 'a', 'c']);
+  assert.deepStrictEqual(campi(['a', 'b'], ['a', 'x', 'b'], ['a', 'b']), ['a', 'x', 'b']);
+  assert.deepStrictEqual(campi(['a', 'b'], ['a', 'b', 'x'], ['b', 'a']), ['b', 'a', 'x'], 'riordino esterno con campo aggiunto in locale');
+  assert.deepStrictEqual(campi(['a', 'b'], ['a', 'b'], ['a', 'y', 'b']), ['a', 'y', 'b'], 'campo inserito in mezzo dall\'esterno');
+  console.log('✅ Test 17: ordine dei campi a tre vie.');
+}
+
 console.log('Tutti i test fondiDatabase passati con successo!');
