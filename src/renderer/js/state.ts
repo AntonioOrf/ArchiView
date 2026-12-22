@@ -21,12 +21,14 @@ window.leggiDatiArchivio = async function() {
 window.strutturaPerBase = function(db) {
     return structuredClone({
         tipiDocumento: db.tipiDocumento || [], vocabolari: db.vocabolari || {},
-        tagsAnagrafica: db.tagsAnagrafica || {}, authority: db.authority || {}
+        tagsAnagrafica: db.tagsAnagrafica || {}, authority: db.authority || {},
+        deletedIds: db.deletedIds || [], deletedCartelle: db.deletedCartelle || [], deletedTipi: db.deletedTipi || []
     });
 };
 
-window.salvaBase = function() {
-    return window.apiBrowser.salvaDatiBase({ v: 2, schede: appData.baseObjects || {}, struttura: appData.baseStruttura });
+window.salvaBase = async function() {
+    const res = await window.apiBrowser.salvaDatiBase({ v: 2, schede: appData.baseObjects || {}, struttura: appData.baseStruttura }, window.percorsoWorkspace);
+    if (res && res.success === false) throw new Error(res.error || "Salvataggio della base fallito");
 };
 
 async function initData() {
@@ -97,11 +99,12 @@ async function initData() {
         try { await salvaTutto({ pendenti: false }); } catch (err) { console.error('[Dati] Preferenze non tolte dal DB:', err); }
     }
 
-    if (window.apiSettings) {
-        const settings = await window.apiSettings.get();
-        window.ultimoCaricamento = settings.lastSyncTime || 0;
+    const hub = window.apiBrowser ? await window.apiBrowser.loadHubConfig() : null;
+    if (hub) {
+        window.ultimoCaricamento = hub.lastLoadedAt || 0;
     } else {
-        window.ultimoCaricamento = 0;
+        const ora = window.apiSettings ? (await window.apiSettings.get()).lastSyncTime : 0;
+        window.ultimoCaricamento = (ora && typeof ora === 'object' ? ora[window.percorsoWorkspace || ''] : ora) || 0;
     }
 
     if (!appData.baseObjects) appData.baseObjects = {};
@@ -113,6 +116,14 @@ async function initData() {
         }
     }
 }
+
+window.registraUltimoCaricamento = async function(ora) {
+    window.ultimoCaricamento = ora;
+    if (!window.apiSettings) return;
+    const { lastSyncTime } = await window.apiSettings.get();
+    const perArchivio = lastSyncTime && typeof lastSyncTime === 'object' ? lastSyncTime : {};
+    await window.apiSettings.patch({ lastSyncTime: { ...perArchivio, [window.percorsoWorkspace || '']: ora } });
+};
 
 window.impostaModifichePendenti = function(stato) {
     if (window.statoCloud) window.statoCloud.pendenti = !!stato;
@@ -204,6 +215,9 @@ window.registraBaseInviata = async function(inviate, strutturaInviata) {
         if (window.apiBrowser) await window.salvaBase();
     } catch (err) {
         console.error("Errore nel salvataggio della base dopo l'invio:", err);
+        if (typeof mostraMessaggio === 'function') {
+            mostraMessaggio(window.t('msg_base_non_salvata', 'Modifiche inviate, ma il riferimento per il prossimo confronto non è stato salvato su questo PC: alla prossima sincronizzazione potresti rivedere conflitti già risolti.'), 'warning');
+        }
     }
 };
 
@@ -215,7 +229,7 @@ async function eseguiSalvataggio(pendenti = true, dopoCommit = false) {
     if (motivo) throw new Error("Stato in memoria non valido: " + motivo + ". Salvataggio annullato.");
 
     const payload = JSON.stringify(window.databasePerDisco(appData));
-    const res = await window.apiBrowser.salvaDati(payload);
+    const res = await window.apiBrowser.salvaDati(payload, window.percorsoWorkspace);
     if (res && res.success === false) throw new Error(res.error || "Salvataggio fallito");
     window.ultimoSalvataggio = Date.now();
     if (typeof window.aggiornaBarraStato === 'function') window.aggiornaBarraStato();
@@ -259,6 +273,7 @@ window.flushSalvataggio = function() {
 window.ripristinaDatabase = async function(dbSnapshot) {
     if (!dbSnapshot || typeof dbSnapshot !== 'object') throw new Error('Snapshot non valido');
     const esito = window.Model.migraDatabase(dbSnapshot);
+    if (esito.futuro && !window.schemaDalFuturo) throw new Error(testoSchemaFuturo());
     const nuovo = esito.db;
     if (!window.Model.databaseValido(nuovo)) throw new Error(window.Model.motivoNonValido(nuovo) || 'Snapshot non valido');
 
@@ -300,174 +315,133 @@ window.ripristinaDatabase = async function(dbSnapshot) {
     return { schede: appData.manoscritti.length, eliminate: tombstone.size };
 };
 
-window.ricaricaDatiDaDisco = async function() {
-    const dati = await window.leggiDatiArchivio();
-    if (!dati) throw new Error('Database illeggibile dopo la scrittura.');
-    const { baseObjects, baseHashes, baseStruttura } = appData;
-    appData = window.Model.migraDatabase(dati).db;
-    appData.baseObjects = baseObjects;
-    appData.baseHashes = baseHashes;
-    appData.baseStruttura = baseStruttura;
-    await window.Store.commit();
-};
+const testoSchemaFuturo = () => window.t('msg_schema_futuro', 'Questi dati vengono da una versione più recente di ArchiView: non è stato cambiato nulla. Aggiorna ArchiView e riprova.');
+
+let codaFusioni: Promise<any> = Promise.resolve();
 
 window.sincronizzaEUnisciDati = async function(nuovoDati, { aggiornaBase = true } = {}) {
     if (!nuovoDati) return;
-
-    if (window.Model) nuovoDati = window.Model.migraDatabase(nuovoDati).db;
-
-    return new Promise((resolve) => {
-        const loadedAt = window.ultimoCaricamento || 0;
-        let conflitti: any[] = [];
-        if (typeof window.rilevaConflitti === 'function') {
-            conflitti = window.rilevaConflitti(appData.manoscritti, nuovoDati.manoscritti, loadedAt,
-                appData.baseHashes || {}, appData.baseObjects || {});
-        }
-        
-        const eseguiMergeFinale = async (resolvedCards = []) => {
-            const esito = window.Model.fondiDatabase(appData, nuovoDati, resolvedCards);
-            for (const m of esito.daRicomporre) window.ricomponiTrascrizioneFusa(m);
-
-            const mergedManoscritti = esito.schede;
-            const deletionsList = esito.eliminateDalRemoto;
-            const localDeletionsToPush = esito.eliminateInLocale;
-            const tombstoneDaTogliere = new Set();
-
-            const applicaStruttura = () => {
-                appData.cartelle = esito.cartelle;
-                appData.deletedCartelle = esito.deletedCartelle;
-                for (const k of ['tagsAnagrafica', 'vocabolari', 'authority']) {
-                    if (Object.keys(esito[k]).length || appData[k]) appData[k] = esito[k];
-                }
-                appData.tipiDocumento = esito.tipiDocumento;
-                appData.deletedTipi = esito.deletedTipi;
-                if (tombstoneDaTogliere.size && appData.deletedIds) {
-                    appData.deletedIds = appData.deletedIds.filter(x => !tombstoneDaTogliere.has(x));
-                }
-            };
-
-            const concludiMerge = async (manoscrittiFinali) => {
-                applicaStruttura();
-                const tombstoneSet = new Set([...(appData.deletedIds || []), ...(nuovoDati.deletedIds || [])]);
-                appData.deletedIds = Array.from(tombstoneSet);
-                
-                appData.manoscritti = manoscrittiFinali;
-                
-                if (aggiornaBase) {
-                    appData.baseHashes = {};
-                    appData.baseObjects = {};
-                    if (typeof window.getRecordHash === 'function') {
-                        (nuovoDati.manoscritti || []).forEach(m => {
-                            appData.baseHashes[m.id] = window.getRecordHash(m);
-                            appData.baseObjects![m.id] = structuredClone(m);
-                        });
-                    }
-                    appData.baseStruttura = window.strutturaPerBase(nuovoDati);
-                }
-                if (esito.tipiInConflitto.length && typeof mostraMessaggio === 'function') {
-                    mostraMessaggio(window.t('msg_tipi_in_conflitto', 'Modelli cambiati anche da un collega, tenuta la tua versione: ') + esito.tipiInConflitto.join(', '), 'warning');
-                }
-                let salvato = true;
-                if (window.apiBrowser) {
-                    try {
-                        await salvaTutto({ pendenti: false });
-                        if (aggiornaBase) await window.salvaBase();
-                    } catch (err) {
-                        salvato = false;
-                        console.error("Errore nel salvataggio dopo la sincronizzazione:", err);
-                        if (typeof mostraMessaggio === 'function') {
-                            mostraMessaggio(window.t("msg_errore_salvataggio", "Errore nel salvataggio dei dati: ") + (err.message || err), "error");
-                        }
-                    }
-                }
-                
-                if (typeof normalizzaCartelle === 'function') normalizzaCartelle();
-                if (typeof renderSidebar === 'function') renderSidebar();
-                if (typeof renderMain === 'function') renderMain();
-                
-                const vTrasc = document.getElementById('view-trascrizione');
-                const isTrascrizioneOpen = vTrasc && !vTrasc.classList.contains('hidden-tab');
-                
-                const idInTrascrizione = document.getElementById('trascrizione-id')?.value;
-                if (isTrascrizioneOpen && idInTrascrizione && !window.trascrizioneNonSalvata) {
-                    const checkEsiste = appData.manoscritti.some(x => String(x.id) === String(idInTrascrizione));
-                    if (checkEsiste) {
-                        if (typeof apriTrascrizione === 'function') apriTrascrizione(idInTrascrizione);
-                    } else {
-                        mostraMessaggio(window.t("msg_il_documento_corrente_sta", "Il documento corrente è stato eliminato da un altro utente."), "warning");
-                        switchTab('list');
-                    }
-                } else if (isTrascrizioneOpen && window.trascrizioneNonSalvata) {
-                    window.riallineaCartaTrascrizione?.();
-                }
-                resolve(salvato);
-            };
-
-            const processDeletions = async () => {
-                if (deletionsList.length > 0 && typeof window.apriDeletionConflictModal === 'function') {
-                    if (typeof window.toggleSyncProgress === 'function') window.toggleSyncProgress(false);
-                    window.apriDeletionConflictModal(deletionsList, (resolutions) => {
-                        if (!resolutions) {
-                            resolve(false);
-                            return;
-                        }
-                        deletionsList.forEach(card => {
-                            if (resolutions[card.id] === 'keep') {
-                                card.lastModified = Date.now();
-                                mergedManoscritti.push(card);
-                                if (nuovoDati.deletedIds) nuovoDati.deletedIds = nuovoDati.deletedIds.filter(id => id !== card.id);
-                            }
-                        });
-                        concludiMerge(mergedManoscritti);
-                    });
-                } else {
-                    concludiMerge(mergedManoscritti);
-                }
-            };
-            
-            if (localDeletionsToPush.length > 0 && typeof window.chiediConfermaBloccante === 'function') {
-                if (typeof window.toggleSyncProgress === 'function') window.toggleSyncProgress(false);
-                const count = localDeletionsToPush.length;
-                const msg = count > 1 
-                    ? window.t("confirm_delete_multiple_cloud", "Hai eliminato {var0} record dal tuo archivio. Sei sicuro di volerli cancellare definitivamente anche dal cloud condiviso?").replace("{var0}", String(count)) 
-                    : window.t("confirm_delete_single_cloud", "Hai eliminato un record dal tuo archivio. Sei sicuro di volerlo cancellare definitivamente anche dal cloud condiviso?");
-                
-                window.chiediConfermaBloccante(msg, window.t('btn_delete_from_cloud', 'Elimina anche dal cloud')).then((conferma) => {
-                    if (conferma) {
-                        localDeletionsToPush.forEach(card => {
-                            if (!nuovoDati.deletedIds) nuovoDati.deletedIds = [];
-                            if (!nuovoDati.deletedIds.includes(card.id)) nuovoDati.deletedIds.push(card.id);
-                        });
-                    } else {
-                        localDeletionsToPush.forEach(card => {
-                            mergedManoscritti.push(card);
-                            tombstoneDaTogliere.add(card.id);
-                        });
-                    }
-                    if (typeof window.toggleSyncProgress === 'function') window.toggleSyncProgress(true, 'sync_in_progress');
-                    processDeletions();
-                });
-            } else {
-                processDeletions();
-            }
-
-        };
-        
-        if (conflitti && conflitti.length > 0) {
-            if (typeof window.toggleSyncProgress === 'function') window.toggleSyncProgress(false);
-            if (typeof window.apriMergeConflictModal === 'function') {
-                window.apriMergeConflictModal(conflitti, (resolvedCards) => {
-                    if (resolvedCards) {
-                        eseguiMergeFinale(resolvedCards);
-                    } else {
-                        resolve(false);
-                    }
-                });
-            } else {
-                eseguiMergeFinale();
-            }
-        } else {
-            eseguiMergeFinale();
-        }
-    });
+    const { db, futuro } = window.Model.migraDatabase(nuovoDati);
+    if (futuro && aggiornaBase) {
+        mostraMessaggio(testoSchemaFuturo(), 'warning');
+        return false;
+    }
+    nuovoDati = db;
+    const base = { baseObjects: appData.baseObjects, baseHashes: appData.baseHashes, baseStruttura: appData.baseStruttura };
+    const fusione = codaFusioni.then(() => fondiInMemoria(nuovoDati, aggiornaBase, base));
+    codaFusioni = fusione.catch(() => {});
+    return fusione;
 };
+
+async function fondiInMemoria(nuovoDati, aggiornaBase, base) {
+    const progresso = (attivo) => {
+        if (typeof window.toggleSyncProgress === 'function') window.toggleSyncProgress(attivo, attivo ? 'sync_in_progress' : undefined);
+    };
+
+    let conflitti: any[] = [];
+    if (typeof window.rilevaConflitti === 'function') {
+        conflitti = window.rilevaConflitti(appData.manoscritti, nuovoDati.manoscritti, window.ultimoCaricamento || 0,
+            base.baseHashes || {}, base.baseObjects || {});
+    }
+
+    let risolte: any = [];
+    if (conflitti && conflitti.length > 0) {
+        progresso(false);
+        if (typeof window.apriMergeConflictModal === 'function') {
+            risolte = await new Promise(r => window.apriMergeConflictModal(conflitti, r));
+            if (!risolte) return false;
+        }
+    }
+
+    const esito = window.Model.fondiDatabase({ ...appData, ...base }, nuovoDati, risolte);
+    for (const m of esito.daRicomporre) window.ricomponiTrascrizioneFusa(m);
+
+    const manoscritti = esito.schede;
+    const tenute = new Set();
+    const tieni = (card) => {
+        manoscritti.push(card);
+        tenute.add(card.id);
+    };
+
+    if (esito.eliminateInLocale.length > 0 && typeof window.chiediConfermaBloccante === 'function') {
+        progresso(false);
+        const count = esito.eliminateInLocale.length;
+        const msg = count > 1
+            ? window.t("confirm_delete_multiple_cloud", "Hai eliminato {var0} record dal tuo archivio. Sei sicuro di volerli cancellare definitivamente anche dal cloud condiviso?").replace("{var0}", String(count))
+            : window.t("confirm_delete_single_cloud", "Hai eliminato un record dal tuo archivio. Sei sicuro di volerlo cancellare definitivamente anche dal cloud condiviso?");
+        const conferma = await window.chiediConfermaBloccante(msg, window.t('btn_delete_from_cloud', 'Elimina anche dal cloud'));
+        if (!conferma) esito.eliminateInLocale.forEach(tieni);
+        progresso(true);
+    }
+
+    if (esito.eliminateDalRemoto.length > 0 && typeof window.apriDeletionConflictModal === 'function') {
+        progresso(false);
+        const scelte: any = await new Promise(r => window.apriDeletionConflictModal(esito.eliminateDalRemoto, r));
+        if (!scelte) return false;
+        esito.eliminateDalRemoto.forEach(card => {
+            if (scelte[card.id] === 'keep') {
+                card.lastModified = Date.now();
+                tieni(card);
+            }
+        });
+    }
+
+    appData.cartelle = esito.cartelle;
+    appData.deletedCartelle = esito.deletedCartelle;
+    for (const k of ['tagsAnagrafica', 'vocabolari', 'authority']) {
+        if (Object.keys(esito[k]).length || appData[k]) appData[k] = esito[k];
+    }
+    appData.tipiDocumento = esito.tipiDocumento;
+    appData.deletedTipi = esito.deletedTipi;
+    appData.deletedIds = esito.deletedIds.filter(id => !tenute.has(id));
+    appData.manoscritti = manoscritti;
+
+    if (aggiornaBase) {
+        appData.baseHashes = {};
+        appData.baseObjects = {};
+        if (typeof window.getRecordHash === 'function') {
+            (nuovoDati.manoscritti || []).forEach(m => {
+                appData.baseHashes[m.id] = window.getRecordHash(m);
+                appData.baseObjects![m.id] = structuredClone(m);
+            });
+        }
+        appData.baseStruttura = window.strutturaPerBase(nuovoDati);
+    }
+    if (esito.tipiInConflitto.length && typeof mostraMessaggio === 'function') {
+        mostraMessaggio(window.t('msg_tipi_in_conflitto', 'Modelli cambiati anche da un collega, tenuta la tua versione: ') + esito.tipiInConflitto.join(', '), 'warning');
+    }
+    let salvato = true;
+    if (window.apiBrowser) {
+        try {
+            await salvaTutto({ pendenti: false });
+            if (aggiornaBase) await window.salvaBase();
+        } catch (err) {
+            salvato = false;
+            console.error("Errore nel salvataggio dopo la sincronizzazione:", err);
+            if (typeof mostraMessaggio === 'function') {
+                mostraMessaggio(window.t("msg_errore_salvataggio", "Errore nel salvataggio dei dati: ") + (err.message || err), "error");
+            }
+        }
+    }
+
+    if (typeof normalizzaCartelle === 'function') normalizzaCartelle();
+    if (typeof renderSidebar === 'function') renderSidebar();
+    if (typeof renderMain === 'function') renderMain();
+
+    const vTrasc = document.getElementById('view-trascrizione');
+    const isTrascrizioneOpen = vTrasc && !vTrasc.classList.contains('hidden-tab');
+
+    const idInTrascrizione = (document.getElementById('trascrizione-id') as HTMLInputElement | null)?.value;
+    if (isTrascrizioneOpen && idInTrascrizione && !window.trascrizioneNonSalvata) {
+        const checkEsiste = appData.manoscritti.some(x => String(x.id) === String(idInTrascrizione));
+        if (checkEsiste) {
+            if (typeof apriTrascrizione === 'function') apriTrascrizione(idInTrascrizione);
+        } else {
+            mostraMessaggio(window.t("msg_il_documento_corrente_sta", "Il documento corrente è stato eliminato da un altro utente."), "warning");
+            switchTab('list');
+        }
+    } else if (isTrascrizioneOpen && window.trascrizioneNonSalvata) {
+        window.riallineaCartaTrascrizione?.();
+    }
+    return salvato;
+}

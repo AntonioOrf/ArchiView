@@ -105,9 +105,8 @@ window.riceviModificheHub = async function(isSilent = false) {
                 mostraMessaggio(window.t("msg_attenzione_rilevati_confl", "Attenzione: rilevati conflitti di sincronizzazione dal server. Clicca 'Ricevi' per risolverli."), "warning");
                 return false;
             }
-            const locali = new Set((appData.manoscritti || []).map(m => m.id));
-            const remoti = new Set((esterniDati.manoscritti || []).map(m => m.id));
-            if ((esterniDati.deletedIds || []).some(id => locali.has(id)) || (appData.deletedIds || []).some(id => remoti.has(id))) {
+            const esito = window.Model.fondiDatabase(appData, esterniDati);
+            if (esito.eliminateDalRemoto.length || esito.eliminateInLocale.length) {
                 mostraMessaggio(window.t("msg_attenzione_alcuni_file_so", "Attenzione: alcuni file sono stati eliminati sul server. Clicca 'Ricevi' per verificare."), "warning");
                 return false;
             }
@@ -121,7 +120,6 @@ window.riceviModificheHub = async function(isSilent = false) {
         window.hubConfig.version = serverVersion;
         window.hubConfig.lastLoadedAt = Date.now();
         window.ultimoCaricamento = window.hubConfig.lastLoadedAt;
-        if (window.apiSettings) await window.apiSettings.patch({ lastSyncTime: window.ultimoCaricamento });
         await window.apiBrowser.saveHubConfig(window.hubConfig);
         window.pulisciModificheInEntrataHub();
         window.sincronizzaAllegatiHub(isSilent);
@@ -143,7 +141,6 @@ window.controllaModificheHub = async function(manual = false) {
     if (!window.hubConfig) return;
     try {
         const localVersion = window.hubConfig.version;
-        const loadedAt = window.hubConfig.lastLoadedAt || 0;
 
         const res = await window.apiBrowser.hubPull(typeof localVersion === 'number' ? localVersion : undefined);
 
@@ -164,8 +161,8 @@ window.controllaModificheHub = async function(manual = false) {
             return;
         }
 
-        const remote = data.database || {};
-        window.incomingChanges = (remote.manoscritti || []).filter(m => (m.lastModified || 0) > loadedAt);
+        const remote = window.Model.migraDatabase(data.database || {}).db;
+        window.incomingChanges = window.schedeCambiate(remote.manoscritti, appData.baseHashes, appData.manoscritti);
         window.incomingAuthor = window.t("hub_generic_author", "Collaboratore");
 
         window.incomingStructuralChanges = window.riepilogoInArrivo(appData, remote, window.incomingAuthor);

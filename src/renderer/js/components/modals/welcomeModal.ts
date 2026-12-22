@@ -374,9 +374,6 @@
             );
             if (basePath) {
                 (document.getElementById('welcome-join-folder-path') as HTMLInputElement).value = basePath;
-                if (window.apiSettings) {
-                    await window.apiSettings.patch({ lastVaultBasePath: basePath });
-                }
             }
         }
     };
@@ -423,6 +420,7 @@
 
         if (window.welcomeHubInvite) {
             if (!basePath) { mostraMessaggio(window.t("msg_seleziona_percorso", "Seleziona una posizione locale per l'archivio."), "warning"); return; }
+            if (!(await window.preparaCambioArchivio())) return;
             const btnH = document.getElementById('btn-join-connect') as HTMLButtonElement;
             if (btnH) { btnH.disabled = true; btnH.textContent = '...'; }
             try {
@@ -456,6 +454,7 @@
             );
             return;
         }
+        if (!(await window.preparaCambioArchivio())) return;
 
         const btn = document.getElementById('btn-join-connect') as HTMLButtonElement;
         if (btn) { btn.disabled = true; btn.textContent = '...'; }
@@ -492,9 +491,7 @@
             if (window.apiBrowser && window.apiBrowser.selectBaseDirectory) {
                 const basePath = await window.apiBrowser.selectBaseDirectory(window.t("dialog_select_folder", "Seleziona la posizione per la nuova cartella"));
                 if (basePath) {
-                    if (window.apiSettings) {
-                        await window.apiSettings.patch({ lastVaultBasePath: basePath });
-                    }
+                    if (!(await window.preparaCambioArchivio())) return;
                     const driveConfig = vaultId ? { isSharedVault: true, sharedVaultId: vaultId } : null;
                     const success = await window.apiBrowser.cloneWorkspaceHub(basePath, defaultName, driveConfig, driveData.database);
                     if (success) {
@@ -516,9 +513,6 @@
             const basePath = await window.apiBrowser.selectBaseDirectory(window.t("dialog_select_folder", "Seleziona la posizione per la nuova cartella"));
             if (basePath) {
                 document.getElementById('welcome-new-folder-path').value = basePath;
-                if (window.apiSettings) {
-                    await window.apiSettings.patch({ lastVaultBasePath: basePath });
-                }
             }
         }
     };
@@ -528,7 +522,8 @@
         const name = document.getElementById('welcome-new-folder-name').value.trim();
         const basePath = document.getElementById('welcome-new-folder-path').value.trim();
         if (!name || !basePath) return;
-        
+        if (!(await window.preparaCambioArchivio())) return;
+
         if (btn) {
             btn.disabled = true;
             btn.innerHTML = window.sanitizeHTML(`<i data-lucide="loader-2" class="w-4 h-4 mr-2 animate-spin"></i> ${window.t("btn_creating", "Creating…")}`);
@@ -630,6 +625,7 @@
             } else {
                 riga.onclick = async () => {
                     try {
+                        if (!(await window.preparaCambioArchivio())) return;
                         if (!(await window.apiBrowser.openRecentWorkspace(percorso))) window.archivioRecenteNonTrovato(percorso);
                     } catch (e) {
                         mostraMessaggio(window.t('msg_errore', 'Errore: ') + e.message, 'error');

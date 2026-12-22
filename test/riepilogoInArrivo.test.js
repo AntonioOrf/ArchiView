@@ -51,4 +51,22 @@ const etichette = (voci) => voci.map(v => v.label);
   console.log('✅ Test 5: autore assente.');
 }
 
+{
+  const locale = { deletedIds: [], deletedCartelle: [], baseStruttura: { deletedIds: ['r1'], deletedCartelle: ['Z'] } };
+  assert.deepStrictEqual(riepilogo(locale, { deletedIds: ['r1'], deletedCartelle: ['Z'] }, 'Maria'), []);
+  console.log('✅ Test 6: un ripristino locale non si legge come eliminazione in arrivo.');
+}
+
+{
+  window.Model = require('../out/shared/model.js');
+  const scheda = (id, segnatura, lastModified = 1) => ({ id, segnatura, lastModified });
+  const base = { a: window.getRecordHash(scheda('a', 'A')), b: window.getRecordHash(scheda('b', 'B')) };
+  const ids = (l) => l.map(m => m.id);
+  const schede = [scheda('a', 'A', 9999), scheda('b', 'B2', 0), scheda('c', 'C')];
+  assert.deepStrictEqual(ids(window.schedeCambiate(schede, base)), ['b', 'c']);
+  assert.deepStrictEqual(ids(window.schedeCambiate(schede, base, [scheda('b', 'B2', 5)])), ['c']);
+  assert.deepStrictEqual(ids(window.schedeCambiate(schede, undefined)), ['a', 'b', 'c']);
+  console.log('✅ Test 7: schede cambiate rispetto alla base, senza orologi.');
+}
+
 console.log('Tutti i test riepilogoInArrivo passati con successo!');

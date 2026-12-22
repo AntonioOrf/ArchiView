@@ -363,6 +363,29 @@ test.describe('Conflitti di merge (dati iniettati)', () => {
     expect(pushed.vocabolari['voc-x'].valori).toEqual(['pergamena']);
   });
 
+  for (const ripristinata of [true, false]) {
+    test(`Hub, ricezione silenziosa: ${ripristinata ? 'una scheda ripristinata dal collega entra da sola' : 'una scheda eliminata qui ferma e avvisa'}`, async ({ page, electronApp, userDataDir }) => {
+      await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Merge');
+      await simulaHub(electronApp, { manoscritti: [{ id: 'rip-1', segnatura: 'Tornata', cartella: '', lastModified: 2000 }], cartelle: [], deletedIds: [] });
+
+      const esito = await page.evaluate(async (inBase) => {
+        const w = window as any;
+        w.appData.manoscritti = [];
+        w.appData.deletedIds = ['rip-1'];
+        w.appData.baseObjects = {};
+        w.appData.baseHashes = {};
+        w.appData.baseStruttura = { deletedIds: inBase ? ['rip-1'] : [] };
+        w.hubConfig = { version: 3, lastLoadedAt: 9000 };
+        const ok = await w.riceviModificheHub(true);
+        return { ok, ids: w.appData.manoscritti.map((m: any) => m.id), tombstone: w.appData.deletedIds, version: w.hubConfig.version };
+      }, ripristinata);
+
+      expect(esito).toEqual(ripristinata
+        ? { ok: true, ids: ['rip-1'], tombstone: [], version: 4 }
+        : { ok: false, ids: [], tombstone: ['rip-1'], version: 3 });
+    });
+  }
+
   test('Hub: ripristinare una versione rifirma le schede e mette i tombstone', async ({ page, electronApp, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Merge');
     await electronApp.evaluate(({ ipcMain }: any) => {
@@ -617,6 +640,38 @@ test.describe('Conflitti di merge (dati iniettati)', () => {
       const p1 = scelta === 'local' ? 'mia' : 'sua';
       expect(esito.carte).toEqual([['p1.jpg', p1], ['p3.jpg', 'tre'], ['p4.jpg', 'quattro']]);
       expect(esito.campi).toEqual([['c1', p1], ['c3', 'tre'], ['c4', 'quattro']]);
+    });
+  }
+
+  for (const [scelta, atteso] of [['local', 'T2'], ['external', 'T']]) {
+    test(`MG2: trascrizione derivata da un lato solo, scegliendo «${scelta}» la carta contiene ${atteso}`, async ({ page, userDataDir }) => {
+      await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Merge');
+
+      await page.evaluate(() => {
+        const w = window as any;
+        const scheda = (trascrizione: string, carta?: string) => {
+          const a: any = { nome: 'p1.jpg', tipo: 'image' };
+          if (carta) a.trascrizione = carta;
+          return { id: 'mg2', segnatura: 'MG2', cartella: '', lastModified: 1000, allegati: [a], trascrizione };
+        };
+        const base = scheda('<p>T</p>');
+        w.appData.manoscritti = [scheda('<p>T2</p>')];
+        w.appData.baseObjects = { mg2: base };
+        w.appData.baseHashes = { mg2: w.getRecordHash(base) };
+        w.__e2eFine = w.sincronizzaEUnisciDati({ manoscritti: [scheda('<p>T</p>', '<p>T</p>')], cartelle: [] });
+      });
+
+      await page.locator(`button[data-resolve-campo="trascrizione"][data-resolve-scelta="${scelta}"]`).click();
+      await page.locator('#btn-resolve-all').click();
+      await expect(page.locator('#merge-conflict-modal')).toBeHidden();
+
+      const esito = await page.evaluate(async () => {
+        const w = window as any;
+        await w.__e2eFine;
+        const m = w.appData.manoscritti.find((x: any) => x.id === 'mg2');
+        return { carta: m.allegati[0].trascrizione, scheda: m.trascrizione };
+      });
+      expect(esito).toEqual({ carta: `<p>${atteso}</p>`, scheda: `<p>${atteso}</p>` });
     });
   }
 

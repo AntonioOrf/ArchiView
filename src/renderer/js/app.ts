@@ -68,8 +68,48 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 });
 
+async function chiediUscita() {
+    if (window.moduloInTrascrizione()) await window.salvaSchedaTrascrizioneOra();
+    if (window.svuotaFinestraStaccata) await window.svuotaFinestraStaccata();
+    if (window.trascrizioneNonSalvata) return window.chiediUscitaTrascrizione();
+    if (window.isFormDirty && (window.moduloInTrascrizione() || !document.getElementById('view-add')?.classList.contains('hidden-tab'))) {
+        return new Promise((risolvi) => {
+            window.mostraBottomConfirm(window.t('unsaved_prompt', 'Ci sono modifiche non salvate alla scheda. Sei sicuro di voler uscire perdendo le modifiche?'),
+                () => risolvi(true), null, () => risolvi(false));
+        });
+    }
+    return true;
+}
+
+window.gestisciChiusura = async function() {
+    try {
+        if (!(await chiediUscita())) return;
+    } catch (e) {
+        console.error("Errore nei controlli di chiusura:", e);
+    }
+    try {
+        await window.flushSalvataggio();
+    } catch (e) {
+        console.error("Errore nel salvataggio di chiusura:", e);
+    }
+    window.apiBrowser.confirmClose();
+};
+
+window.preparaCambioArchivio = async function() {
+    try {
+        if (!(await chiediUscita())) return false;
+        await window.flushSalvataggio();
+        return true;
+    } catch (e) {
+        console.error("Archivio non cambiato, salvataggio di quello aperto non riuscito:", e);
+        mostraMessaggio(window.t("msg_errore_salvataggio", "Errore nel salvataggio dei dati: ") + (e.message || e), "error");
+        return false;
+    }
+};
+
 window.selezionaCartellaIniziale = async function() {
     if (window.apiBrowser && window.apiBrowser.changeWorkspace) {
+        if (!(await window.preparaCambioArchivio())) return;
         const newPath = await window.apiBrowser.changeWorkspace();
         if (newPath) {
             document.getElementById('welcome-modal').classList.add('hidden-tab');
@@ -209,27 +249,6 @@ async function avviaApp() {
         window.trascrizioneNonSalvata = true;
     });
 
-        window.gestisciChiusura = async () => {
-            if (typeof window.flushSalvataggio === 'function') {
-                try { await window.flushSalvataggio(); } catch (e) { console.error("Errore nel flush di chiusura:", e); }
-            }
-            if (window.moduloInTrascrizione()) await window.salvaSchedaTrascrizioneOra();
-            if (window.svuotaFinestraStaccata) await window.svuotaFinestraStaccata();
-            const isEditingRecord = window.isFormDirty && (window.moduloInTrascrizione() || !document.getElementById('view-add')?.classList.contains('hidden-tab'));
-            
-            if (window.trascrizioneNonSalvata) {
-                window.isClosingApp = true;
-                const modal = document.getElementById('unsaved-modal');
-                if (modal) modal.classList.remove('hidden-tab');
-            } else if (isEditingRecord && window.mostraBottomConfirm) {
-                window.mostraBottomConfirm(window.t('unsaved_prompt') || "Ci sono modifiche non salvate alla scheda. Sei sicuro di voler uscire perdendo le modifiche?", () => {
-                    window.apiBrowser.confirmClose();
-                });
-            } else {
-                window.apiBrowser.confirmClose();
-            }
-        };
-    
 
     const resizer = document.getElementById('trascrizione-resizer');
     const pannelloTesto = document.getElementById('trascrizione-editor-panel');

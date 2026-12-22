@@ -236,12 +236,25 @@
         btnApply.disabled = irrisolti > 0;
     }
 
+    function portaTrascrizioneSuCarta(c, risolta) {
+        const scelta = resolvedFields[c.id].get('trascrizione');
+        if (!scelta || !window.Model.trascrizioneDerivata(risolta)) return;
+        if (window.Model.trascrizioneDerivata(scelta === 'local' ? c.localCard : c.externalCard)) return;
+        risolta.allegati = structuredClone(risolta.allegati);
+        const carte = risolta.allegati;
+        const prima = c.baseCard?.trascrizione;
+        let i = prima ? carte.findIndex(a => a && a.trascrizione === prima) : -1;
+        if (i < 0) i = carte.findIndex(a => a && window.trascrizioneHaTesto(a.trascrizione));
+        window.scriviTrascrizioneAllegato(risolta, Math.max(i, 0), risolta.trascrizione || '');
+    }
+
     window.concludiRisoluzioneConflitti = function() {
         document.getElementById('merge-conflict-modal').classList.add('hidden-tab');
         
         const resolvedCards = [];
         
         activeConflicts.forEach(c => {
+            portaTrascrizioneSuCarta(c, resolutions[c.id]);
             const resolvedCard = window.ricomponiTrascrizioneFusa(resolutions[c.id]);
             resolvedCard.lastModified = Date.now();
             resolvedCards.push(resolvedCard);

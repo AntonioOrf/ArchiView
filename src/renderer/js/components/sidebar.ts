@@ -718,8 +718,7 @@ window.renderSourceControl = function() {
 
     list.innerHTML = window.sanitizeHTML('');
     
-    const loadedAt = window.ultimoCaricamento || 0;
-    const modificati = appData.manoscritti.filter(m => (m.lastModified || 0) > loadedAt);
+    const modificati = window.schedeCambiate(appData.manoscritti, appData.baseHashes);
     const incoming = window.incomingChanges || [];
 
     const hasIncomingUpdates = !!window.modificheInEntrata;
@@ -777,7 +776,7 @@ window.renderSourceControl = function() {
     }
 
     const renderItem = (m, isIncoming) => {
-        const isNew = m.lastModified === m.createdAt || (!m.createdAt && m.lastModified > loadedAt);
+        const isNew = !appData.baseHashes?.[m.id];
         let iconLetter = isNew ? 'A' : 'M';
         let colorClass = isNew ? 'testo-successo' : 'testo-avviso';
         
@@ -1037,6 +1036,7 @@ window.archivioRecenteNonTrovato = function(percorso) {
 
     document.getElementById('btn-vault-locate').onclick = async () => {
         try {
+            if (!(await window.preparaCambioArchivio())) return;
             const esito = await window.apiBrowser.ricollegaArchivioRecente(percorso, window.t('dialog_cerca_cartella_archivio', 'Seleziona la nuova cartella dell\'archivio'));
             if (esito?.ok) modal.remove();
             else if (esito?.motivo === 'non-archivio') mostraErrore(window.t('msg_cartella_non_archivio', 'La cartella scelta non contiene un archivio ArchiView.'));
@@ -1073,6 +1073,7 @@ window.aggiornaListaVault = async function() {
                     
                     if (!isCurrent) {
                         divContainer.onclick = async () => {
+                            if (!(await window.preparaCambioArchivio())) return;
                             if (!(await window.apiBrowser.openRecentWorkspace(path))) window.archivioRecenteNonTrovato(path);
                         };
                     } else {

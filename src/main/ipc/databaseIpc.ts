@@ -9,6 +9,8 @@ import { scriviAtomico } from '../scritturaAtomica';
 
 let watcher: import('fs').FSWatcher | null = null;
 let watcherDebounceTimer: NodeJS.Timeout | undefined;
+let riaggancioTimer: NodeJS.Timeout | undefined;
+const RIAGGANCIO_MS = 2000;
 
 const MAX_NOTI = 4;
 const contenutiNoti: string[] = [];
@@ -43,24 +45,50 @@ async function verificaCambiamentoEsterno(percorso: string) {
   }
 }
 
-function startWatcher() {
-  if (watcher) {
-    try {
-      watcher.close();
-    } catch (e) {}
-    watcher = null;
-  }
+function chiudiWatcher() {
+  clearTimeout(riaggancioTimer);
+  if (!watcher) return;
+  try {
+    watcher.close();
+  } catch (e) {}
+  watcher = null;
+}
 
-  if (!state.dataFilePath || !fs.existsSync(state.dataFilePath)) return;
+function riagganciaQuandoTorna(percorso: string) {
+  clearTimeout(riaggancioTimer);
+  riaggancioTimer = setTimeout(async () => {
+    const presente = await fsp.access(percorso).then(() => true, () => false);
+    if (percorso !== state.dataFilePath || watcher) return;
+    if (!presente) { riagganciaQuandoTorna(percorso); return; }
+    startWatcher();
+    void verificaCambiamentoEsterno(percorso);
+  }, RIAGGANCIO_MS);
+}
+
+function startWatcher() {
+  chiudiWatcher();
+  if (!state.dataFilePath) return;
 
   const percorso = state.dataFilePath;
+  if (!fs.existsSync(percorso)) { riagganciaQuandoTorna(percorso); return; }
+
+  let sostituito = false;
   try {
-    watcher = fs.watch(percorso, (event) => {
-      if (event === 'change') {
-        clearTimeout(watcherDebounceTimer);
-        watcherDebounceTimer = setTimeout(() => { void verificaCambiamentoEsterno(percorso); }, 150);
-      }
+    const attuale = fs.watch(percorso, (event) => {
+      if (event === 'rename') sostituito = true;
+      clearTimeout(watcherDebounceTimer);
+      watcherDebounceTimer = setTimeout(() => {
+        if (sostituito && watcher === attuale) startWatcher();
+        void verificaCambiamentoEsterno(percorso);
+      }, 150);
     });
+    attuale.on('error', (error) => {
+      if (watcher !== attuale) return;
+      console.error("Errore del watcher del database, riaggancio in corso:", error);
+      chiudiWatcher();
+      riagganciaQuandoTorna(percorso);
+    });
+    watcher = attuale;
   } catch (error) {
     console.error("Errore fs.watch database:", error);
   }
@@ -70,6 +98,12 @@ function isValidSerializedDatabase(json) {
   if (typeof json !== 'string' || json.length < 2) return false;
   if (json.charCodeAt(0) !== 123 || json.charCodeAt(json.length - 1) !== 125) return false;
   return /"manoscritti"\s*:\s*\[/.test(json) && /"cartelle"\s*:\s*\[/.test(json);
+}
+
+function verificaArchivioAperto(percorsoArchivio) {
+  if (percorsoArchivio !== state.workspacePath) {
+    throw new Error("L'archivio aperto è cambiato: salvataggio di quello precedente rifiutato.");
+  }
 }
 
 function setupDatabaseIpc() {
@@ -87,9 +121,10 @@ function setupDatabaseIpc() {
     return null;
   });
 
-  ipcMain.handle('salva-dati', async (event, dati) => {
+  ipcMain.handle('salva-dati', async (event, dati, percorsoArchivio) => {
     try {
       if (!state.dataFilePath) throw new Error("Percorso file dati non impostato");
+      verificaArchivioAperto(percorsoArchivio);
 
       if (!isValidSerializedDatabase(dati)) {
         throw new Error("Dati JSON corrotti. Salvataggio interrotto per prevenire la corruzione del database.");
@@ -128,9 +163,10 @@ function setupDatabaseIpc() {
     return null;
   });
 
-  ipcMain.handle('salva-dati-base', async (event, dati) => {
+  ipcMain.handle('salva-dati-base', async (event, dati, percorsoArchivio) => {
     try {
       if (!state.workspacePath) throw new Error("Workspace non impostato");
+      verificaArchivioAperto(percorsoArchivio);
       const basePath = path.join(state.workspacePath, '.archiview-base.json');
       await scriviAtomico(basePath, JSON.stringify(dati));
       return { success: true };

@@ -2,6 +2,15 @@ window.getRecordHash = function(record) {
     return window.Model.improntaRecord(record);
 };
 
+window.schedeCambiate = function(schede, baseHashes, altre: any[] = []) {
+    const base = baseHashes || {};
+    const perId = new Map(altre.map(m => [m.id, window.getRecordHash(m)]));
+    return (schede || []).filter(m => {
+        const impronta = window.getRecordHash(m);
+        return impronta !== base[m.id] && impronta !== perId.get(m.id);
+    });
+};
+
 window.rilevaConflitti = function(locali, esterni, loadedAt, baseHashes = {}, baseObjects = {}) {
     const localMap = new Map<string, any>((locali || []).map(m => [m.id, m]));
     const externalMap = new Map<string, any>((esterni || []).map(m => [m.id, m]));
@@ -66,7 +75,8 @@ window.riepilogoInArrivo = function(locale, remoto, autore) {
         ? t('incoming_types', '{var0} modelli') : t('incoming_type', '1 modello')).replace('{var0}', String(tipi)) });
 
     const chi = autore || t('hub_generic_author', 'Collaboratore');
-    const cartelleTolte = nuove(remoto.deletedCartelle, locale.deletedCartelle);
+    const base = locale.baseStruttura || {};
+    const cartelleTolte = nuove(remoto.deletedCartelle, [...(locale.deletedCartelle || []), ...(base.deletedCartelle || [])]);
     for (const c of cartelleTolte.slice(0, MAX)) {
         voci.push({ icon: 'folder-minus', label: t('incoming_folder_deleted', 'Cartella eliminata: {var0} (da {var1})')
             .replace('{var0}', c.split('/').pop() || c).replace('{var1}', chi) });
@@ -74,7 +84,7 @@ window.riepilogoInArrivo = function(locale, remoto, autore) {
     if (cartelleTolte.length > MAX) voci.push({ icon: 'more-horizontal', label: t('incoming_folders_deleted_more', '… e altre {var0} cartelle eliminate')
         .replace('{var0}', String(cartelleTolte.length - MAX)) });
 
-    const schedeTolte = nuove(remoto.deletedIds, locale.deletedIds);
+    const schedeTolte = nuove(remoto.deletedIds, [...(locale.deletedIds || []), ...(base.deletedIds || [])]);
     const perId = new Map<string, any>((locale.manoscritti || []).map(m => [m.id, m]));
     for (const id of schedeTolte.slice(0, MAX)) {
         const m = perId.get(id);

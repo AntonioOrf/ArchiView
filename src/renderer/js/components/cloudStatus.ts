@@ -15,8 +15,7 @@ function _contaInEntrata() {
 
 function _contaPendenti() {
     if (typeof appData === 'undefined' || !appData.manoscritti) return 0;
-    const loadedAt = window.ultimoCaricamento || 0;
-    return appData.manoscritti.filter(m => (m.lastModified || 0) > loadedAt).length;
+    return window.schedeCambiate(appData.manoscritti, appData.baseHashes).length;
 }
 
 window.calcolaStatoCloud = function() {

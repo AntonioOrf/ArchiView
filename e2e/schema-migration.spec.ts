@@ -206,6 +206,40 @@ test.describe('Schema versionato e migrazioni', () => {
       await closeAppSafe(app2);
     }
   });
+
+  test('MG10: dati in arrivo da uno schema futuro non si uniscono', async ({ page, userDataDir }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Schema');
+    const esito = await page.evaluate(async () => {
+      const w = window as any;
+      w.appData.manoscritti.push({ id: 'qui-1', segnatura: 'Q', cartella: '', lastModified: 1 });
+      await w.Store.commit();
+      const prima = JSON.stringify(w.appData.manoscritti);
+      const unito = await w.sincronizzaEUnisciDati({ schemaVersion: w.Model.SCHEMA_VERSION + 5, manoscritti: [{ id: 'futura-1', segnatura: 'F' }], cartelle: [], tipiDocumento: [] });
+      return { unito, prima, dopo: JSON.stringify(w.appData.manoscritti) };
+    });
+    expect(esito.dopo).toBe(esito.prima);
+    expect(esito.unito).toBe(false);
+    await expect(page.locator('#toast-container > *').filter({ hasText: 'Aggiorna ArchiView' })).toBeVisible();
+  });
+
+  test('MG10: uno snapshot di uno schema futuro non si ripristina', async ({ page, userDataDir }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Schema');
+    const esito = await page.evaluate(async () => {
+      const w = window as any;
+      w.appData.manoscritti.push({ id: 'qui-1', segnatura: 'Q', cartella: '', lastModified: 1 });
+      await w.Store.commit();
+      const prima = JSON.stringify(w.appData.manoscritti);
+      let rifiutato = false;
+      try {
+        await w.ripristinaDatabase({ schemaVersion: w.Model.SCHEMA_VERSION + 5, manoscritti: [{ id: 'futura-1', segnatura: 'F' }], cartelle: [], tipiDocumento: [] });
+      } catch {
+        rifiutato = true;
+      }
+      return { rifiutato, prima, dopo: JSON.stringify(w.appData.manoscritti) };
+    });
+    expect(esito.rifiutato).toBe(true);
+    expect(esito.dopo).toBe(esito.prima);
+  });
 });
 
 async function closeAppSafe(app) {

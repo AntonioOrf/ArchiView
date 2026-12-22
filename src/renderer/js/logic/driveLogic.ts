@@ -1,5 +1,6 @@
 window.testoErroreDrive = function(e) {
     const testo = e && e.message ? e.message : String(e);
+    if (testo.includes('ACCESSO_ANNULLATO')) return window.t('err_drive_accesso_annullato', "Accesso a Google annullato: è partito un altro accesso o ti sei disconnesso.");
     if (testo.includes('ACCESSO_SCADUTO')) return window.t('err_drive_accesso_scaduto', "L'accesso a Google non è stato completato nel browser entro 5 minuti. Riprova.");
     if (testo.includes('DRIVE_PIENO')) return window.t('err_drive_pieno', "Spazio Google Drive esaurito: libera spazio sul Drive e sincronizza di nuovo.");
     if (testo.includes('BACKUP_ALTRO_ACCOUNT')) return window.t('err_backup_altro_account', "La cartella di questo backup non è sul Drive dell'account Google collegato. Torna all'account di prima, oppure collega o crea un backup su questo account.");
@@ -119,9 +120,9 @@ window.controllaModificheInEntrata = async function(manual = false) {
                 try {
                     const peekData = await apiCloud.pull();
                     if (peekData && peekData.database && peekData.database.manoscritti) {
-                        const loadedAt = window.ultimoCaricamento || 0;
-                        window.incomingChanges = peekData.database.manoscritti.filter(m => (m.lastModified || 0) > loadedAt);
-                        
+                        const remoto = window.Model.migraDatabase(peekData.database).db;
+                        window.incomingChanges = window.schedeCambiate(remoto.manoscritti, appData.baseHashes, appData.manoscritti);
+
                         const utente = peekData.lastModifyingUser;
                         const author = utente
                             ? (utente.displayName || utente.emailAddress || window.t('incoming_author_unknown', 'Sconosciuto'))
@@ -234,6 +235,7 @@ window.loginCloud = async function(provider, forceLocal = false) {
             if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_autenticazione_completata", 'Accesso effettuato.'), "success");
         } catch (e) {
             console.error(e);
+            if (String(e?.message).includes('ACCESSO_ANNULLATO')) return;
             if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_errore_durante_l_autentic", "Errore durante l'autenticazione"), "error");
         }
     }
@@ -420,7 +422,7 @@ async function scaricaUnisciCarica(apiCloud, silent) {
 function testoAllegatiMancanti(esito) {
     const mancanti: string[] = esito && Array.isArray(esito.mancanti) ? esito.mancanti : [];
     if (!mancanti.length) return null;
-    return window.t('msg_allegati_drive_mancanti', "{var0} allegato/i non scaricabile/i da Drive (blocchi mancanti o danneggiati): ").replace('{var0}', String(mancanti.length))
+    return window.t('msg_allegati_drive_mancanti', "{var0} allegato/i non scaricabile/i da Drive (non ancora caricati, oppure con blocchi mancanti o danneggiati): ").replace('{var0}', String(mancanti.length))
         + mancanti.slice(0, 3).join(', ') + (mancanti.length > 3 ? '…' : '');
 }
 
@@ -428,7 +430,15 @@ async function caricaDopoMerge(apiCloud, driveData, silent) {
     if (typeof window.flushSalvataggio === 'function') await window.flushSalvataggio();
     const inviate = structuredClone(appData.manoscritti);
     const strutturaInviata = window.strutturaPerBase(appData);
-    const newSyncTime = await apiCloud.sync(driveData ? driveData.driveModifiedTime : null);
+    const eranoPendenti = !!window.statoCloud?.pendenti;
+    window.impostaModifichePendenti?.(false);
+    let newSyncTime;
+    try {
+        newSyncTime = await apiCloud.sync(driveData ? driveData.driveModifiedTime : null);
+    } catch (e) {
+        if (eranoPendenti) window.impostaModifichePendenti?.(true);
+        throw e;
+    }
     await window.registraBaseInviata(inviate, strutturaInviata);
 
     let erroreAllegati: string | null = null;
@@ -447,7 +457,6 @@ async function caricaDopoMerge(apiCloud, driveData, silent) {
     await registraSyncAvvenuta(typeof newSyncTime === 'number'
         ? newSyncTime
         : (driveData && driveData.driveModifiedTime) || Date.now());
-    if (typeof window.impostaModifichePendenti === 'function') window.impostaModifichePendenti(false);
     if (erroreAllegati) window.impostaErroreCloud(erroreAllegati);
     else window.azzeraErroreCloud();
     if (window.driveStatus) window.driveStatus.isAuthenticated = true;
@@ -455,10 +464,7 @@ async function caricaDopoMerge(apiCloud, driveData, silent) {
 }
 
 async function registraSyncAvvenuta(ora) {
-    window.ultimoCaricamento = ora;
-    if (window.apiSettings) {
-        await window.apiSettings.patch({ lastSyncTime: window.ultimoCaricamento });
-    }
+    await window.registraUltimoCaricamento(ora);
     if (typeof window.impostaModificheInEntrata === 'function') window.impostaModificheInEntrata(false);
     window.incomingChanges = [];
     window.incomingStructuralChanges = [];

@@ -470,7 +470,7 @@ window.cambiaCartellaLavoro = async function() {
         window.chiudiImpostazioni();
         await mostraWelcomeModal();
     } else if (window.apiBrowser && window.apiBrowser.changeWorkspace) {
-        await window.apiBrowser.changeWorkspace(window.t('modal_new_folder'));
+        if (await window.preparaCambioArchivio()) await window.apiBrowser.changeWorkspace(window.t('modal_new_folder'));
     }
 }
 

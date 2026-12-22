@@ -34,6 +34,7 @@ window.avviaTutorial = async function () {
                 window.mostraBottomConfirm(
                     window.t('tutorial_offri_archivio', "L'archivio è vuoto. Vuoi caricare l'Archivio Tutorial preimpostato (con file PDF e schede d'esempio) per seguire al meglio la guida?"),
                     async () => {
+                        if (!(await window.preparaCambioArchivio())) return;
                         localStorage.setItem('startTutorialOnBoot', 'true');
                         try {
                             const res = await window.apiBrowser.loadTutorialWorkspace();
