@@ -20,6 +20,24 @@ async function leggiLotto(c: CartelleScanner, id: unknown): Promise<any> {
   return esito.lotto;
 }
 
+async function assegnato(c: CartelleScanner, id: string): Promise<boolean> {
+  if (!c.assegnati) return false;
+  try {
+    await fsp.access(path.join(c.assegnati, id));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function cancellaAssegnato(c: CartelleScanner, id: string): Promise<void> {
+  try {
+    await fsp.rm(cartellaLotto(c, id), { recursive: true, force: true });
+  } catch (e: any) {
+    console.warn('[scanner] lotto assegnato non ancora cancellato, riprovo al prossimo elenco:', id, e && e.message);
+  }
+}
+
 async function elencaArrivo(c: CartelleScanner): Promise<any[]> {
   let nomi: string[];
   try {
@@ -30,6 +48,10 @@ async function elencaArrivo(c: CartelleScanner): Promise<any[]> {
   }
   const out: any[] = [];
   for (const id of nomi.filter((n: string) => ScannerLotto.idValido(n)).sort()) {
+    if (await assegnato(c, id)) {
+      await cancellaAssegnato(c, id);
+      continue;
+    }
     try {
       out.push(await leggiLotto(c, id));
     } catch (e: any) {
@@ -150,10 +172,10 @@ async function unisciInPdf(c: CartelleScanner, id: unknown, schedaId: unknown, c
 }
 
 async function togliDaArrivo(c: CartelleScanner, id: unknown): Promise<void> {
-  const dir = cartellaLotto(c, id);
+  cartellaLotto(c, id);
   await fsp.mkdir(c.assegnati, { recursive: true });
   await fsp.writeFile(path.join(c.assegnati, id as string), '');
-  await fsp.rm(dir, { recursive: true, force: true });
+  await cancellaAssegnato(c, id as string);
 }
 
 export { elencaArrivo, percorsoPagina, copiaInAllegati, unisciInPdf, togliDaArrivo };

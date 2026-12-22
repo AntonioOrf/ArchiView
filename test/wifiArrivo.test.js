@@ -128,5 +128,39 @@ function richiesta(porta, metodo, percorso, corpo, token) {
     }
   }
 
+  {
+    const p = await avviaServerWifi({
+      ...o,
+      cartellaArrivo: path.join(base, 'arrivo3'),
+      cartellaStaging: path.join(base, 'staging3'),
+      cartellaTemp: path.join(base, 'tmp-wifi3'),
+      maxLotti: 2,
+      maxByte: 1000
+    });
+    const metti = (id, file, corpo) => richiesta(p.porta, 'PUT', `/lotti/${id}/${file}`, corpo, p.token).then(r => r.stato);
+    try {
+      const [uno, due, tre] = ['20261222-100000-unoo', '20261222-100000-duee', '20261222-100000-tree'];
+      const foto = Buffer.alloc(400, 1);
+      const man = Buffer.from(JSON.stringify({
+        formato: 'archiview-scanner/lotto', versione: 1, id: uno, creatoIl: '2026-12-22T10:00:00+01:00',
+        destinazione: { tipo: 'nessuna' }, pagine: [{ file: 'p0001.jpg', sha256: sha(foto), byte: foto.length, modalita: 'raffica' }]
+      }));
+      assert.strictEqual(await metti(uno, 'p0001.jpg', foto), 204);
+      assert.strictEqual(await metti(uno, 'p0001.jpg', foto), 204);
+      assert.strictEqual(await metti(due, 'p0001.jpg', foto), 204);
+      assert.strictEqual(await metti(tre, 'p0001.jpg', Buffer.from('x')), 507);
+      assert.ok(!fs.existsSync(path.join(base, 'staging3', tre)));
+      assert.strictEqual(await metti(due, 'p0002.jpg', foto), 507);
+      assert.ok(!fs.existsSync(path.join(base, 'staging3', due, 'p0002.jpg')));
+      assert.ok(man.length > 200);
+      assert.strictEqual(await metti(uno, 'lotto.json', man), 201);
+      assert.strictEqual(await metti(tre, 'p0001.jpg', foto), 204);
+      const insieme = await Promise.all(['p0002.jpg', 'p0003.jpg', 'p0004.jpg'].map(f => metti(tre, f, Buffer.alloc(150, 2))));
+      assert.deepStrictEqual(insieme.sort(), [204, 507, 507]);
+    } finally {
+      await p.ferma();
+    }
+  }
+
   console.log('✓ wifiArrivo: token, URL, verifica e arrivo');
 })().catch(e => { console.error(e); process.exit(1); });

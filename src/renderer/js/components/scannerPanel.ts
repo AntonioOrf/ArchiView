@@ -82,10 +82,10 @@ async function _scControllaDrive(scarica) {
         return null;
     }
     if (!r || !r.success) { console.warn('[scanner] controllo di Drive non riuscito:', r && r.error); return null; }
-    if (r.importati > 0) await window.disegnaScansioni();
-    _scDrive = { collegato: !!r.collegato, qui: r.qui || [], altri: r.altri || [], ora: new Date() };
+    _scDrive = { collegato: !!r.collegato, qui: r.qui || [], altri: r.altri || [], nonRicevuti: r.nonRicevuti || [], ora: new Date() };
     _scDisegnaDrive();
-    if (scarica && _scDrive.collegato && _scDrive.qui.length) await window.riceviScansioni();
+    if (r.importati > 0 || document.querySelector('#scan-lista .scan-vuoto')) await window.disegnaScansioni();
+    if (scarica && _scDrive.collegato && _scDrive.qui.length) await window.riceviScansioni(false);
     return _scDrive;
 }
 
@@ -103,6 +103,7 @@ function _scDisegnaDrive() {
         }
     }
 
+    _scDisegnaNonRicevuti();
     const box = document.getElementById('scan-altri');
     const lista = document.getElementById('scan-altri-lista');
     if (!box || !lista) return;
@@ -155,9 +156,59 @@ function _scDisegnaDrive() {
     }));
 }
 
+function _scNomeLotto(id) {
+    const m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)\d\d-[0-9a-z]{4}$/.exec(id);
+    if (!m) return id;
+    const quando = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).toLocaleString([], { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return _scT('scan_rejected_name', 'Scansione del {var0}').replace('{var0}', quando);
+}
+
+function _scMotivoRifiuto(codice) {
+    if (codice === 'sha256_diverso' || codice === 'byte_diversi') return _scT('scan_rejected_damaged', 'Una pagina è danneggiata');
+    if (codice === 'pagina_non_scaricata') return _scT('scan_rejected_missing', 'Manca una pagina');
+    if (codice === 'id_non_valido' || codice === 'id_diverso') return _scT('scan_rejected_folder', 'Cartella copiata o rinominata su Drive');
+    if (codice === 'versione_futura') return _scT('scan_rejected_version', 'Serve una versione più recente di ArchiView');
+    return _scT('scan_rejected_data', 'Dati della scansione non leggibili');
+}
+
+function _scDisegnaNonRicevuti() {
+    const box = document.getElementById('scan-rifiutati');
+    const lista = document.getElementById('scan-rifiutati-lista');
+    if (!box || !lista) return;
+    const voci = (_scDrive && _scDrive.nonRicevuti) || [];
+    box.classList.toggle('hidden-tab', !voci.length);
+    document.getElementById('scan-rifiutati-titolo').textContent = _scT('scan_rejected_title', 'Non ricevuti · {var0}').replace('{var0}', String(voci.length));
+    lista.replaceChildren(...voci.map(v => {
+        const nome = _scNomeLotto(v.id);
+        const riga = _scEl('li', 'scan-riga');
+        const testo = _scEl('div', 'scan-riga-testo');
+        testo.append(_scEl('div', 'scan-serif', nome), _scEl('div', 'scan-sotto', _scMotivoRifiuto(v.codice)));
+        const btn = _scEl('button', 'btn btn-danger-ghost', _scT('scan_discard', 'Scarta')) as HTMLButtonElement;
+        btn.type = 'button';
+        btn.setAttribute('aria-label', _scT('scan_rejected_discard', 'Scarta «{var0}»').replace('{var0}', nome));
+        btn.onclick = () => _scScartaDaDrive(v.id, nome);
+        riga.append(testo, btn);
+        return riga;
+    }));
+}
+
+function _scScartaDaDrive(id, nome) {
+    const msg = _scT('scan_rejected_confirm', 'Scartare «{var0}»? Le pagine non sono in nessuna scheda e il telefono potrebbe averle già cancellate: vanno nel cestino di Drive, che le elimina dopo 30 giorni.').replace('{var0}', nome);
+    window.mostraBottomConfirm(msg, async () => {
+        try {
+            const r = await window.apiScanner.scartaDaDrive(id);
+            if (!r || !r.success) throw new Error(r && r.error);
+        } catch (e) {
+            console.error('[scanner] lotto non scartato da Drive:', id, e);
+            mostraMessaggio(_scErrore(e && e.message), 'error');
+        }
+        await _scControllaDrive(false);
+    });
+}
+
 async function _scApriArchivio(percorso) {
     try {
-        await window.salvaTutto();
+        if (!(await window.preparaCambioArchivio())) return;
         if (!(await window.apiBrowser.openRecentWorkspace(percorso))) window.archivioRecenteNonTrovato(percorso);
     } catch (e) {
         console.error('[scanner] archivio non aperto:', percorso, e);
@@ -169,7 +220,7 @@ async function _scCreaArchivio(nome) {
     try {
         const base = await window.apiBrowser.selectBaseDirectory(_scT('dialog_select_folder', 'Seleziona la posizione per la nuova cartella'));
         if (!base) return;
-        await window.salvaTutto();
+        if (!(await window.preparaCambioArchivio())) return;
         if (!await window.apiBrowser.createWorkspaceInPath(base, nome, { autoStartTrasformaPersonale: true })) throw new Error('archivio_non_creato');
     } catch (e) {
         console.error('[scanner] archivio non creato:', nome, e);
@@ -222,7 +273,7 @@ window.attivaWifiScansioni = async function(ricorda?) {
     }
 };
 
-window.riceviScansioni = async function() {
+window.riceviScansioni = async function(riprova = true) {
     if (_scOccupato) return;
     _scOccupato = true;
     const btn = document.getElementById('scan-ricevi') as HTMLButtonElement;
@@ -230,7 +281,7 @@ window.riceviScansioni = async function() {
     _scStato(_scT('scan_receiving', 'Ricezione in corso…'));
     _scInRicezione(true);
     try {
-        const r = await window.apiScanner.riceviDaDrive();
+        const r = await window.apiScanner.riceviDaDrive(riprova);
         if (!r || !r.success) { _scStato(_scErrore(r && r.error)); return; }
         const parti = [];
         if (r.inCaricamento.length) parti.push(_scT('scan_uploading', 'Ancora in caricamento dal telefono: {var0}.').replace('{var0}', String(r.inCaricamento.length)));
@@ -307,7 +358,7 @@ window.disegnaScansioni = async function() {
     _scAggiornaNumero(r.lotti.reduce((s, l) => s + (l.pagine ? l.pagine.length : 0), 0));
     if (titolo) titolo.textContent = _scT('scan_to_sort', 'Da smistare · {var0}').replace('{var0}', String(r.lotti.length));
     if (!r.lotti.length) {
-        const niente = !_scImportate.size && !(_scDrive && _scDrive.altri.length);
+        const niente = !_scImportate.size && !(_scDrive && (_scDrive.altri.length || _scDrive.nonRicevuti.length));
         lista.appendChild(_scEl('p', 'scan-vuoto scan-sotto', niente
             ? _scT('scan_empty', 'Nessuna scansione dal telefono. Sul telefono: ArchiScanner → scegli questo archivio e scansiona; le pagine arrivano qui da sole.')
             : _scT('scan_empty_sort', 'Niente da smistare.')));
@@ -717,7 +768,7 @@ window.controllaScansioniAllApertura = async function(periodico = false) {
         console.warn('[scanner] impostazioni non lette:', e);
     }
     if (drive.qui.length && s.scannerImportaSempre === true) {
-        if (periodico) window.riceviScansioni();
+        if (periodico) window.riceviScansioni(false);
         else window.apriScansioni();
         return;
     }
@@ -760,6 +811,11 @@ window.controllaScansioniAllApertura = async function(periodico = false) {
                     <h4 id="scan-da-smistare-titolo" class="scan-sezione-titolo" data-i18n="scan_to_sort_title">Da smistare</h4>
                     <div id="scan-lista" class="scan-lista"></div>
                 </section>
+                <section id="scan-rifiutati" class="scan-sezione hidden-tab" aria-labelledby="scan-rifiutati-titolo">
+                    <h4 id="scan-rifiutati-titolo" class="scan-sezione-titolo"></h4>
+                    <p class="scan-sotto" data-i18n="scan_rejected_hint">Restano su Drive. «Controlla di nuovo» li ritenta. Prima di scartarli verifica di avere ancora le pagine: di solito il telefono le cancella dopo l'invio.</p>
+                    <ul id="scan-rifiutati-lista" class="scan-righe"></ul>
+                </section>
                 <section id="scan-altri" class="scan-sezione hidden-tab" aria-labelledby="scan-altri-titolo">
                     <h4 id="scan-altri-titolo" class="scan-sezione-titolo" data-i18n="scan_other_title">Per altri archivi · restano su Drive</h4>
                     <ul id="scan-altri-lista" class="scan-righe"></ul>
@@ -773,7 +829,7 @@ window.controllaScansioniAllApertura = async function(periodico = false) {
                             <li data-i18n="scan_wifi_step2">Scegli «Wi-Fi al PC»: si apre la fotocamera.</li>
                             <li data-i18n="scan_wifi_step3">Inquadra questo codice, poi tocca «Invia».</li>
                         </ol>
-                        <p id="scan-wifi-info" class="modello-suggerimento" data-i18n="scan_wifi_info">Telefono e computer sulla stessa rete Wi-Fi, non sui dati mobili. Il codice cambia ogni volta che riattivi il Wi-Fi qui.</p>
+                        <p id="scan-wifi-info" class="modello-suggerimento" data-i18n="scan_wifi_info">Telefono e computer sulla stessa rete Wi-Fi, non sui dati mobili. Il telefono si abbina una volta sola: se poi non trova il computer, inquadra di nuovo il codice. La ricezione resta accesa anche a pannello chiuso e si riattiva da sola con ArchiView, finché non premi «Ferma il Wi-Fi».</p>
                     </div>
                 </div>
             </div>

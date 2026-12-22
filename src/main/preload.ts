@@ -142,13 +142,14 @@ const apiAuthority = {
 contextBridge.exposeInMainWorld('apiAuthority', apiAuthority);
 
 const apiScanner = {
-    riceviDaDrive: () => ipcRenderer.invoke('scanner-ricevi-drive'),
+    riceviDaDrive: (riprova) => ipcRenderer.invoke('scanner-ricevi-drive', riprova === true),
     elenca: () => ipcRenderer.invoke('scanner-elenca'),
     miniatura: (id, file) => ipcRenderer.invoke('scanner-miniatura', id, file),
     assegna: (id, schedaId, opzioni) => ipcRenderer.invoke('scanner-assegna', id, schedaId, opzioni),
     togli: (id) => ipcRenderer.invoke('scanner-togli', id),
     pubblicaSchede: (schede, cartelle) => ipcRenderer.invoke('scanner-pubblica-schede', schede, cartelle),
     controllaDrive: () => ipcRenderer.invoke('scanner-controlla-drive'),
+    scartaDaDrive: (id) => ipcRenderer.invoke('scanner-scarta-drive', id),
     importaParcheggio: (nome) => ipcRenderer.invoke('scanner-parcheggio-importa', nome),
     avviaWifi: () => ipcRenderer.invoke('scanner-wifi-avvia'),
     fermaWifi: () => ipcRenderer.invoke('scanner-wifi-ferma'),

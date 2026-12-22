@@ -333,6 +333,68 @@ test.describe('Scanner — scansioni in arrivo', () => {
     expect(await page.locator('#scanner-modal').evaluate(el => getComputedStyle(el).pointerEvents)).toBe('none');
   });
 
+  test('SC5 — la ricezione automatica salta i lotti rifiutati, «Controlla di nuovo» li ritenta', async ({ page, electronApp, userDataDir }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Scanner');
+    const esito = await driveFinto(electronApp);
+    await electronApp.evaluate(({ ipcMain }: any) => {
+      (globalThis as any).__riprova = [];
+      ipcMain.removeHandler('scanner-ricevi-drive');
+      ipcMain.handle('scanner-ricevi-drive', (_e: any, riprova: any) => {
+        (globalThis as any).__riprova.push(riprova);
+        return { success: true, ricevuti: [], inCaricamento: [], falliti: [] };
+      });
+    });
+    const riprova = () => electronApp.evaluate(() => (globalThis as any).__riprova);
+    await esito({ collegato: true, qui: [{ id: 'a1', pagine: 1, destinazione: { tipo: 'nessuna' } }], altri: [] });
+    await page.locator('#btn-scansioni').click();
+    await expect.poll(riprova).toEqual([false]);
+    await expect(page.locator('#scan-ricevi')).toBeEnabled();
+    await page.locator('#scan-ricevi').click();
+    await expect.poll(riprova).toEqual([false, true]);
+  });
+
+  test('SC5 — i lotti rifiutati si vedono nel pannello e si scartano solo dopo conferma', async ({ page, electronApp, userDataDir }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Scanner');
+    const esito = await driveFinto(electronApp);
+    await electronApp.evaluate(({ ipcMain }: any) => {
+      (globalThis as any).__scartati = [];
+      ipcMain.removeHandler('scanner-scarta-drive');
+      ipcMain.handle('scanner-scarta-drive', (_e: any, id: string) => {
+        (globalThis as any).__scartati.push(id);
+        const e = (globalThis as any).__esito;
+        e.nonRicevuti = e.nonRicevuti.filter((n: any) => n.id !== id);
+        return { success: true };
+      });
+    });
+    const scartati = () => electronApp.evaluate(() => (globalThis as any).__scartati);
+    await esito({ collegato: true, qui: [], altri: [], nonRicevuti: [
+      { id: '20261005-143022-k3f9', codice: 'sha256_diverso' },
+      { id: 'Copia di <b>x</b>', codice: 'id_non_valido' }
+    ] });
+    await page.locator('#btn-scansioni').click();
+    const box = page.locator('#scan-rifiutati');
+    await expect(box.locator('h4')).toHaveText('Non ricevuti · 2');
+    await expect(page.locator('#scan-lista')).toHaveText('Niente da smistare.');
+    const rotto = box.locator('li').filter({ hasText: 'Una pagina è danneggiata' });
+    await expect(rotto).toContainText('Scansione del 05/10/2026');
+    await expect(box.locator('li').nth(1)).toContainText('Copia di <b>x</b>');
+
+    await rotto.getByRole('button', { name: /^Scarta/ }).click();
+    const conferma = page.locator('#bottom-confirm-banner');
+    await expect(conferma).toContainText('cestino di Drive');
+    await conferma.getByRole('button', { name: 'Annulla' }).click();
+    await expect(conferma).toBeHidden();
+    expect(await scartati()).toEqual([]);
+
+    await rotto.getByRole('button', { name: /^Scarta/ }).click();
+    await conferma.getByRole('button', { name: 'Sì, procedi' }).click();
+    await expect(box.locator('h4')).toHaveText('Non ricevuti · 1');
+    expect(await scartati()).toEqual(['20261005-143022-k3f9']);
+    await box.locator('li').getByRole('button', { name: /^Scarta/ }).click();
+    await conferma.getByRole('button', { name: 'Sì, procedi' }).click();
+    await expect(box).toBeHidden();
+  });
+
   test('Wi-Fi diretto: il QR compare, il server risponde solo col token, resta acceso a pannello chiuso e dopo il ricaricamento sulla stessa porta, si spegne con «Ferma il Wi-Fi»', async ({ page, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Scanner');
     await page.locator('#btn-scansioni').click();

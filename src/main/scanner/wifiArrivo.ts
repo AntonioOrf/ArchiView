@@ -8,6 +8,9 @@ import { pipeline } from 'stream/promises';
 const ScannerLotto = require('../../shared/scannerLotto');
 import { riceviLotti, sorgenteCartella, MAX_BYTE_MANIFEST } from './arrivoLotti';
 
+const MAX_LOTTI_STAGING = 20;
+const MAX_BYTE_STAGING = 10 * 1024 * 1024 * 1024;
+
 export interface OpzioniWifi {
   cartellaArrivo: string;
   cartellaTemp: string;
@@ -16,6 +19,8 @@ export interface OpzioniWifi {
   archivio: string;
   token?: string;
   porta?: number;
+  maxLotti?: number;
+  maxByte?: number;
   parcheggio?: { cartella: string; temp: string };
   onLotto?: (id: string, parcheggiato: boolean) => void;
 }
@@ -62,6 +67,16 @@ function tokenValido(header: unknown, token: string): boolean {
 async function avviaServerWifi(o: OpzioniWifi): Promise<ServerWifi> {
   const token = typeof o.token === 'string' && /^[0-9a-f]{64}$/.test(o.token) ? o.token : crypto.randomBytes(32).toString('hex');
   let catena: Promise<any> = Promise.resolve();
+  const maxLotti = o.maxLotti ?? MAX_LOTTI_STAGING;
+  const maxByte = o.maxByte ?? MAX_BYTE_STAGING;
+  const staging = new Map<string, Map<string, number>>();
+  let byteInVolo = 0;
+
+  function byteOccupati(): number {
+    let totale = byteInVolo;
+    for (const pagine of staging.values()) for (const b of pagine.values()) totale += b;
+    return totale;
+  }
 
   async function ricevi(id: string): Promise<{ stato: number; corpo?: any }> {
     let esito = await riceviLotti({
@@ -105,20 +120,30 @@ async function avviaServerWifi(o: OpzioniWifi): Promise<ServerWifi> {
     if (!Number.isInteger(byte) || byte < 1) return rispondi(res, 411);
     if (byte > tetto) return rispondi(res, 413);
 
+    if (!staging.has(id) && staging.size >= maxLotti) return rispondi(res, 507);
+    if (!manifest && byteOccupati() + byte > maxByte) return rispondi(res, 507);
+
+    const pagine = staging.get(id) || new Map<string, number>();
+    staging.set(id, pagine);
+    byteInVolo += byte;
     const dir = path.join(o.cartellaStaging, id);
-    await fsp.mkdir(dir, { recursive: true });
     const parziale = path.join(dir, file + '.' + crypto.randomBytes(4).toString('hex') + '.part');
     try {
+      await fsp.mkdir(dir, { recursive: true });
       await pipeline(req, fs.createWriteStream(parziale));
       const st = await fsp.stat(parziale);
       if (st.size !== byte) throw new Error('corpo_troncato');
       await fsp.rename(parziale, path.join(dir, file));
+      pagine.set(file, byte);
     } catch (e) {
       await fsp.rm(parziale, { force: true }).catch(() => {});
       throw e;
+    } finally {
+      byteInVolo -= byte;
     }
     if (!manifest) return rispondi(res, 204);
     const esito = await (catena = catena.catch(() => {}).then(() => ricevi(id)));
+    if (!fs.existsSync(dir)) staging.delete(id);
     return rispondi(res, esito.stato, esito.corpo);
   }
 

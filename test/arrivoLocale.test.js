@@ -191,5 +191,26 @@ function preparaArrivo(id, etichette, testi, note) {
     assert.deepStrictEqual(chiamate.rimossi, [id]);
   }
 
+  {
+    const { c } = preparaArrivo(id, ['1r']);
+    const dir = path.join(c.arrivo, id);
+    assert.deepStrictEqual((await arrivo.elencaArrivo({ arrivo: c.arrivo, assegnati: '' })).map(l => l.id), [id]);
+    const fsp = require('fs/promises');
+    const rmVero = fsp.rm;
+    const avvisoVero = console.warn;
+    fsp.rm = async () => { throw Object.assign(new Error('occupato'), { code: 'EBUSY' }); };
+    console.warn = () => {};
+    try {
+      await arrivo.togliDaArrivo(c, id);
+      assert.ok(fs.existsSync(dir));
+      assert.deepStrictEqual(await arrivo.elencaArrivo(c), []);
+    } finally {
+      fsp.rm = rmVero;
+      console.warn = avvisoVero;
+    }
+    assert.deepStrictEqual(await arrivo.elencaArrivo(c), []);
+    assert.ok(!fs.existsSync(dir));
+  }
+
   console.log('✓ arrivoLocale: elenco, copia, PDF, registro');
 })().catch(e => { console.error(e); process.exit(1); });

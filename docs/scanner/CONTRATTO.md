@@ -132,8 +132,9 @@ scartate.
 - Un lotto **con** `archivio` lo riceve solo l'archivio aperto con quel nome di cartella.
   Il confronto è esatto ma ignora il suffisso `_ArchiView` (`ScannerLotto.nomeArchivio`): la
   sincronizzazione lo aggiunge alla cartella su Drive e il ripristino lo porta nella cartella
-  locale. Gli altri lo lasciano sul canale (`altroArchivio` nell'esito; via Wi-Fi
-  `422` con codice `altro_archivio`).
+  locale. Su Drive gli altri lo lasciano sul canale (`altroArchivio` nell'esito). Via Wi-Fi il
+  desktop lo accetta e lo parcheggia sul PC, con risposta `201` e corpo `{"parcheggiato":true}`:
+  entra da solo quando si apre l'archivio giusto, oppure a mano in quello aperto.
 - Ricevuto da quell'archivio, un lotto con `archivio` si importa da solo: `esistente` → pagine
   aggiunte alla scheda (se esiste ancora); `nuova` con `schedaId` → scheda creata o, se c'è già,
   pagine aggiunte. Gli altri restano nel pannello "Dal telefono", da smistare.
@@ -173,8 +174,8 @@ Errori della **ricezione** (desktop, `src/main/scanner/arrivoLotti.ts`), per lot
 `id_non_valido` (nome di cartella) · `id_duplicato` · `manifest_non_leggibile` ·
 `manifest_troppo_grande` · `manifest_non_json` · `manifest_non_valido` (dettaglio: gli
 errori del validatore) · `id_diverso` · `pagina_non_scaricata` · `byte_diversi` ·
-`sha256_diverso` · `errore_locale` · `altro_archivio` (solo Wi-Fi; via Drive il lotto resta
-sul canale ed è contato in `altroArchivio`).
+`sha256_diverso` · `errore_locale` · `altro_archivio` (via Drive il lotto resta sul canale ed è
+contato in `altroArchivio`; via Wi-Fi si parcheggia, e il codice esce solo se il parcheggio fallisce).
 
 ## 4. Canali
 
@@ -197,7 +198,9 @@ ArchiView/
   rinomina in `<archivio>/.archiview/scanner/arrivo/<id>/`; **solo dopo** sposta la
   cartella del lotto nel cestino di Drive. Un lotto già presente in locale non si
   riscarica: si cestina soltanto. Un lotto che fallisce non blocca gli altri e resta su
-  Drive.
+  Drive. Se l'errore è definitivo (manifest non valido, `id` sbagliato, pagina assente o
+  diversa), la ricezione automatica non lo riscarica: lo ritentano «Controlla di nuovo» e una
+  versione nuova del desktop.
 
 - **Registro:** un lotto assegnato a una scheda o scartato lascia un file vuoto
   `.archiview/scanner/assegnati/<id>`; se la sua cartella è rimasta su Drive (cestino
@@ -245,14 +248,22 @@ dal database. Codice: `da_vedere_non_valido`.
 Codici: `archivio_non_valido` · `schede_non_valide` · `scheda_non_valida` ·
 `scheda_id_non_valido` · `cartelle_non_valide` · `cartella_non_valida` (più quelli comuni del §3).
 
-### 4.2 Wi-Fi diretto (futuro, Fase 7)
+### 4.2 Wi-Fi diretto
 
-- Il desktop ascolta sulla rete locale **solo** mentre la finestra "Ricevi dal telefono" è
-  aperta.
-- QR: `archiview-scanner://abbina?h=<ip>&p=<porta>&t=<token monouso>`.
-- `PUT /lotti/<id>/<file>` per ogni pagina, poi `PUT /lotti/<id>/lotto.json`, che risponde
-  `201` solo se il lotto è valido e completo. `Authorization: Bearer <token>`; il token
-  scade alla chiusura della finestra.
+- Il desktop ascolta sulla rete locale da quando si accende la ricezione nel pannello "Dal
+  telefono" finché non si preme «Ferma il Wi-Fi»: resta attivo a pannello chiuso e si riaccende
+  da solo all'apertura di un archivio.
+- QR: `archiview-scanner://abbina?h=<ip>&p=<porta>&t=<token>`. Token e porta sono permanenti: il
+  telefono si abbina una volta sola. Cambiano solo se il desktop perde l'abbinamento salvato o
+  trova la porta occupata; se cambia l'indirizzo del PC il codice va inquadrato di nuovo.
+- Traffico HTTP in chiaro: rischio accettato, vale solo per la rete locale.
+- `Authorization: Bearer <token>` su ogni richiesta; senza, `401`.
+- `GET /ping` → `200 {"archivio":"<nome>"}`.
+- `PUT /lotti/<id>/<file>` per ogni pagina (`204`), poi `PUT /lotti/<id>/lotto.json`, che risponde
+  `201` solo se il lotto è valido e completo (`{"parcheggiato":true}` se è per un altro archivio,
+  §2.5), altrimenti `422 {"falliti":[…]}` coi codici del §3.
+- Altre risposte: `400` nome non valido, `411` senza `Content-Length`, `413` file oltre il limite,
+  `507` troppi lotti a metà sul PC (20 lotti o 10 GB; si liberano riavviando la ricezione).
 - La ricezione usa la stessa logica del canale Drive.
 
 ## 5. Storia delle versioni

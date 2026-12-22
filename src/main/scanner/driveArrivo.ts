@@ -33,6 +33,24 @@ async function cartellaLotti(): Promise<string> {
   return withDriveRetry(() => getOrCreateFolder(CARTELLA_LOTTI, arrivo));
 }
 
+async function cestinaCartelle(ids: string[]): Promise<void> {
+  if (!driveState.drive) throw new Error('drive_non_autenticato');
+  let errore: unknown;
+  for (const fileId of ids) {
+    try {
+      await withDriveRetry(() => driveState.drive.files.update({
+        fileId,
+        requestBody: { trashed: true },
+        supportsAllDrives: true
+      }));
+    } catch (e: any) {
+      if (e && (e.code === 404 || e.status === 404)) continue;
+      errore = errore || e;
+    }
+  }
+  if (errore) throw errore;
+}
+
 async function creaSorgenteDrive() {
   if (!driveState.drive) throw new Error('drive_non_autenticato');
   const idLotti = await cartellaLotti();
@@ -50,6 +68,8 @@ async function creaSorgenteDrive() {
   }
 
   return {
+    cartelleDi: (id: string): string[] => cartelle.get(id)?.tutte || [],
+
     async elenca() {
       const sottocartelle = await elencaTutti(`'${idLotti}' in parents and mimeType='${MIME_CARTELLA}' and trashed=false`, 'id, name');
       cartelle.clear();
@@ -87,34 +107,22 @@ async function creaSorgenteDrive() {
     async rimuovi(id: string): Promise<void> {
       const gruppo = cartelle.get(id);
       if (!gruppo) throw new Error('lotto_sconosciuto');
-      let errore: unknown;
-      for (const fileId of gruppo.tutte) {
-        try {
-          await withDriveRetry(() => driveState.drive.files.update({
-            fileId,
-            requestBody: { trashed: true },
-            supportsAllDrives: true
-          }));
-        } catch (e) {
-          errore = errore || e;
-        }
-      }
-      if (errore) throw errore;
+      await cestinaCartelle(gruppo.tutte);
     }
   };
 }
 
-async function manifestSuDrive(maxByte: number): Promise<string[]> {
+async function manifestSuDrive(maxByte: number): Promise<{ testo: string; cartelle: string[] }[]> {
   if (!driveState.drive) throw new Error('drive_non_autenticato');
-  const manifest = await elencaTutti(`name='${escapeDriveQuery('lotto.json')}' and trashed=false`, 'id, size');
-  const testi: string[] = [];
+  const manifest = await elencaTutti(`name='${escapeDriveQuery('lotto.json')}' and trashed=false`, 'id, size, parents');
+  const testi: { testo: string; cartelle: string[] }[] = [];
   for (const m of manifest) {
-    if (Number(m.size) > maxByte) continue;
+    if (Number(m.size) > maxByte) { testi.push({ testo: '', cartelle: m.parents || [] }); continue; }
     const res = await withDriveRetry(() => driveState.drive.files.get(
       { fileId: m.id, alt: 'media', supportsAllDrives: true },
       { responseType: 'arraybuffer' }
     ));
-    testi.push(Buffer.from(res.data).toString('utf8'));
+    testi.push({ testo: Buffer.from(res.data).toString('utf8'), cartelle: m.parents || [] });
   }
   return testi;
 }
@@ -138,4 +146,4 @@ async function pubblicaConfig(nome: string, testo: string): Promise<void> {
   }
 }
 
-export { creaSorgenteDrive, pubblicaConfig, manifestSuDrive, CARTELLA_ARRIVO, CARTELLA_LOTTI };
+export { creaSorgenteDrive, cestinaCartelle, pubblicaConfig, manifestSuDrive, CARTELLA_ARRIVO, CARTELLA_LOTTI };
