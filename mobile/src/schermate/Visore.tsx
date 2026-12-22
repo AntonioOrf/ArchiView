@@ -102,7 +102,7 @@ export function Visore(p: Props) {
                 <View style={{ flex: 1, gap: spazio.xs }}>
                   <Testo variante="aiuto">{t('Carta')}</Testo>
                   <TextInput
-                    accessibilityLabel={t('Etichetta di {nome}', { nome })} value={pg.etichetta || ''} onChangeText={s => p.onEtichetta!(i, s)}
+                    accessibilityLabel={t('Etichetta di {nome}', { nome })} value={pg.etichetta || ''} onChangeText={s => p.onEtichetta!(i, s)} editable={!p.occupato}
                     placeholder={t('Es. 12v')} placeholderTextColor={c.textPlaceholder} maxLength={ScannerLotto.LIMITI.etichetta} selectionColor={c.primary}
                     style={[tipo.mono, { minHeight: TOCCO, paddingHorizontal: spazio.md, color: c.textMain, backgroundColor: c.bgPanel, borderWidth: 1, borderColor: c.borderInput, borderRadius: raggio.md }]}
                   />
@@ -112,7 +112,7 @@ export function Visore(p: Props) {
                 <View style={{ flex: 2, gap: spazio.xs }}>
                   <Testo variante="aiuto">{t('Nota')}</Testo>
                   <TextInput
-                    accessibilityLabel={t('Nota di {nome}', { nome })} value={pg.nota || ''} onChangeText={s => p.onNota!(i, s)}
+                    accessibilityLabel={t('Nota di {nome}', { nome })} value={pg.nota || ''} onChangeText={s => p.onNota!(i, s)} editable={!p.occupato}
                     placeholder={t('Es. rifilata, macchia')} placeholderTextColor={c.textPlaceholder} maxLength={ScannerLotto.LIMITI.notaPagina} selectionColor={c.primary}
                     style={[tipo.voce, { minHeight: TOCCO, paddingHorizontal: spazio.md, color: c.textMain, backgroundColor: c.bgPanel, borderWidth: 1, borderColor: c.borderInput, borderRadius: raggio.md }]}
                   />

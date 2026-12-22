@@ -17,6 +17,10 @@ test('errori della coda: frasi leggibili, mai il testo grezzo', () => {
     ['wifi_422: {"falliti":["altro_archivio"]}', /rifiutato le pagine/],
     ['lotto_non_valido: pagina_sha256@pagine[0]', /bug/],
     ['dimensione_diversa: p0001.jpg 10/20', /incompleta/],
+    ['impronta_diversa: p0001.jpg', /incompleta/],
+    ['drive_403: {"error":{"errors":[{"reason":"userRateLimitExceeded","message":"Quota exceeded"}]}}', /non risponde/],
+    ['timeout_rete', /Senza rete/],
+    ['wifi_rete: timeout_rete', /Computer non raggiungibile/],
     ['Network request failed', /Senza rete/],
     ['qualcosa di strano', /Invio non riuscito/]
   ];

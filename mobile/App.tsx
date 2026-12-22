@@ -23,7 +23,7 @@ import { fileDellaPagina, importaOcrPagina, spostaPagine, aggiungiPagina, chiudi
 import { statDa } from './src/statistiche';
 import { pulisciMiniature } from './src/miniature';
 import { inviaStatistiche, svuota as svuotaStatistiche } from './src/statisticheInvio';
-import { aggiornaArchivi, aggiornaElenco, archiviCreati, archiviLocali, benvenutoFatto, controllaArrivi, elencoLocale, leggiImpostazioni, leggiInvii, lottoInInvio, reteAdatta, salvaImpostazioni, salvaSchedeNuove, schedeNuove, segnaArchivioCreato, segnaBenvenuto, svuotaCoda, type EventoCoda, type Impostazioni as ImpostazioniApp } from './src/coda';
+import { aggiornaArchivi, aggiornaElenco, archiviCreati, archiviLocali, benvenutoFatto, controllaArrivi, elencoLocale, leggiImpostazioni, leggiInvii, lottoInInvio, primaDellInvio, reteAdatta, salvaImpostazioni, salvaSchedeNuove, schedeNuove, segnaArchivioCreato, segnaBenvenuto, soloSulTelefono, svuotaCacheAccount, svuotaCoda, type EventoCoda, type Impostazioni as ImpostazioniApp } from './src/coda';
 import { alternaCartella, chiaveDestinazione, destinazioneDi, percorsoLeggibile, portatoreNota, type SchedaScelta } from './src/scelta';
 import { prossimaEtichetta } from './src/etichette';
 import { Abbina } from './src/Abbina';
@@ -46,7 +46,8 @@ import { Invio } from './src/schermate/Invio';
 import { sezioniInvio } from './src/sezioniInvio';
 import { Scanner } from './src/schermate/Scanner';
 import type { PaginaScattata } from './src/scanner/lavora';
-import { cancellaScattate } from './src/scanner/cancella';
+import { avvisaNonSalvate, cancellaScattate } from './src/scanner/cancella';
+import { conOriginale } from './src/scanner/lavora';
 import { precaricaModelliBordi } from './src/scanner/useModelloBordi';
 import type { Angoli } from './src/scanner/bordi';
 import { Nuovo } from './src/schermate/Nuovo';
@@ -81,6 +82,8 @@ function sceltaDelLotto(b: Pick<Bozza, 'id' | 'titolo' | 'nota' | 'destinazione'
 type ExtraPagina = (i: number) => { larghezza?: number; altezza?: number; etichetta?: string; nota?: string; doppia?: Pagina['doppia']; originale?: string; angoli?: Angoli; filtro?: Filtro | null; stat?: StatPagina };
 
 const ORDINE_RIGA = ['caricamento', 'telefono', 'drive', 'arrivato'];
+
+const staPartendo = (id: string) => lottoInInvio() === id;
 
 const chiaveScelta = (s: SchedaScelta) => (s.tipo === 'smistare' ? '' : s.id);
 
@@ -136,9 +139,13 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
   const via = impostazioni.via ?? (abbinamento ? 'wifi' : 'drive');
   const wifi = reteAdatta(rete, true);
   const [elencoChiesto, setElencoChiesto] = useState<string>();
+  const uscite = useRef(0);
   const ricaricaArchivi = async () => {
+    const prima = uscite.current;
     try {
-      setArchivi((await aggiornaArchivi()).tutti);
+      const { tutti } = await aggiornaArchivi();
+      if (prima === uscite.current) setArchivi(tutti);
+      else svuotaCacheAccount();
       return true;
     } catch (e) {
       console.warn('[app] archivi non aggiornati', e);
@@ -155,8 +162,10 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     if (!utente || !rete.isConnected || !archivio) return;
     const nome = archivio.nome;
     let attuale = true;
+    const prima = uscite.current;
     aggiornaElenco(nome, wifi)
       .then(e => {
+        if (prima !== uscite.current) svuotaCacheAccount();
         if (!attuale) return;
         setElenco(e);
         const i = leggiImpostazioni();
@@ -204,6 +213,16 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
   const giroSeguito = useRef(false);
   const evento = useCallback((e: EventoCoda) => {
     osservaInvio.current?.(e);
+    if (e.tipo === 'rinominato') {
+      const rinomina = <T extends { lotto: string }>(x: T | null) => (x?.lotto === e.da ? { ...x, lotto: e.a } : x);
+      ricarica();
+      setErrori(({ [e.da]: _, ...resto }) => resto);
+      setInvio(p => (p?.id === e.da ? { ...p, id: e.a } : p));
+      setDaDividere(rinomina);
+      setDaRitagliare(rinomina);
+      setRifaiScanner(r => (r?.b.id === e.da ? { ...r, b: { ...r.b, id: e.a } } : r));
+      return;
+    }
     if (e.tipo === 'lotto') { setInvio(p => ({ id: e.id, ...e.avanzamento, da: p?.id === e.id ? p.da : new Date().toISOString() })); return; }
     setInvio(null);
     if (e.tipo === 'inviato') {
@@ -243,11 +262,13 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
   const attendePc = driveOk && !!rete.isConnected && !!email && daControllare(invii, email);
   useEffect(() => {
     if (!attendePc || !email) return;
-    const controlla = () => controllaArrivi(email).then(setInvii).catch(e => console.warn('[app] arrivi sul computer non controllati', e));
+    let attuale = true;
+    const prima = uscite.current;
+    const controlla = () => controllaArrivi(email).then(i => { if (prima !== uscite.current) svuotaCacheAccount(); if (attuale) setInvii(i); }).catch(e => console.warn('[app] arrivi sul computer non controllati', e));
     controlla();
     // ponytail: controllo ogni minuto solo con l'app aperta; se costa troppo in batteria, allungare l'intervallo.
     const timer = setInterval(controlla, 60_000);
-    return () => clearInterval(timer);
+    return () => { attuale = false; clearInterval(timer); };
   }, [attendePc, email]);
 
   const inviaWifi = useCallback(async () => {
@@ -347,12 +368,12 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
   }, [rete]);
 
   const copia = useCallback(async () => {
-    if (!driveOk || !impostazioni.copiaDocumenti || !wifi || copiaInCorso.current) return;
+    if (!email || !driveOk || !impostazioni.copiaDocumenti || !wifi || copiaInCorso.current) return;
     copiaInCorso.current = true;
-    try { await copiaDocumenti(); }
+    try { await copiaDocumenti(email); }
     catch (e) { console.warn('[app] copia dei Documenti non riuscita, riprovo più tardi', e); }
     finally { copiaInCorso.current = false; }
-  }, [driveOk, impostazioni.copiaDocumenti, wifi]);
+  }, [email, driveOk, impostazioni.copiaDocumenti, wifi]);
 
   const statisticheInCorso = useRef(false);
   const statistiche = useCallback(async () => {
@@ -386,7 +407,8 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     return () => s.remove();
   }, [benvenuto, documenti, fotoLibera, daDividere, daRitagliare, abbinando, visore, sceltaCartella, scheda, vista]);
 
-  async function esegui(etichetta: string, fn: () => Promise<void> | void) {
+  const esegui = (etichetta: string, fn: () => Promise<void> | void) => primaDellInvio(eseguiOra(etichetta, fn));
+  async function eseguiOra(etichetta: string, fn: () => Promise<void> | void) {
     setOccupato(etichetta);
     try {
       await fn();
@@ -486,7 +508,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
    */
   const smistareInAttesa = (titolo: string, nota: string) => {
     for (const l of delArchivio) {
-      if (l.stato !== 'in_coda' || l.destinazione.tipo !== 'nessuna' || l.id === invio?.id) continue;
+      if (l.stato !== 'in_coda' || l.destinazione.tipo !== 'nessuna' || staPartendo(l.id)) continue;
       try {
         aggiorna(salvaBozza({ ...l, titolo: titolo.trim() || undefined, nota: nota.trim() || undefined }));
       } catch (e) {
@@ -504,7 +526,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     const tutte = schedeNuove().map(n => (n.id === s.id ? { ...n, segnatura, cartella, nota } : n));
     salvaSchedeNuove(tutte);
     setNuove(tutte);
-    const inViaggio = lottoInInvio() ?? invio?.id;
+    const inViaggio = lottoInInvio() ?? undefined;
     const nonInviati = lottiNonInviati(s.id);
     const note = portatoreNota(nonInviati, inViaggio, nota);
     for (const l of nonInviati) {
@@ -520,7 +542,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
   });
 
   const togliSchedaNuova = (id: string) => {
-    for (const l of lotti) if (l.destinazione.tipo === 'nuova' && l.destinazione.schedaId === id && l.stato !== 'inviato' && l.id !== invio?.id) eliminaLotto(l);
+    for (const l of lotti) if (l.destinazione.tipo === 'nuova' && l.destinazione.schedaId === id && l.stato !== 'inviato' && !staPartendo(l.id)) eliminaLotto(l);
     const tutte = schedeNuove().filter(n => n.id !== id);
     salvaSchedeNuove(tutte);
     setNuove(tutte);
@@ -554,7 +576,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
   const salvaPagine = async (s: SchedaScelta, uris: string[], modalita: Modalita, precedenti: Pagina[], extra?: ExtraPagina) => {
     if (!archivio) return;
     const notaNuova = s.tipo === 'nuova'
-      ? portatoreNota([...lottiNonInviati(s.id), { id: '' }], lottoInInvio() ?? invio?.id, schedeNuove().find(n => n.id === s.id)?.nota).get('')
+      ? portatoreNota([...lottiNonInviati(s.id), { id: '' }], lottoInInvio() ?? undefined, schedeNuove().find(n => n.id === s.id)?.nota).get('')
       : undefined;
     let b = nuovoLotto(destinazioneDi(s), {
       archivio: archivio.nome,
@@ -579,12 +601,22 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
       try {
         await salvaPagine(s, pagine.map(p => p.filtrata ?? p.pagina), 'documento', precedenti, i => {
           const p = pagine[i];
-          return { larghezza: p.larghezza, altezza: p.altezza, stat: statDa(p), ...(p.originale !== p.pagina ? { originale: p.originale, angoli: p.angoli ?? undefined, filtro: p.filtrata ? p.filtro : null } : {}) };
+          return { larghezza: p.larghezza, altezza: p.altezza, stat: statDa(p), ...conOriginale(p) };
         });
-      } finally {
         cancellaScattate(pagine);
+      } catch (e) {
+        const rimaste = pagine.filter(p => new File(p.filtrata ?? p.pagina).exists);
+        cancellaScattate(pagine.filter(p => !rimaste.includes(p)));
+        if (!rimaste.length) throw e;
+        ricarica();
+        avvisaNonSalvate(rimaste.length, e, () => fineScannerProprio(s, giaSalvate(s, precedenti), rimaste), () => cancellaScattate(rimaste));
       }
     });
+  };
+
+  const giaSalvate = (s: SchedaScelta, precedenti: Pagina[]) => {
+    const salvate = elencaLotti().filter(l => (!l.archivio || l.archivio === archivio?.nome) && chiaveDestinazione(l.destinazione) === chiaveScelta(s)).flatMap(l => l.pagine);
+    return salvate.length ? salvate : precedenti;
   };
 
   const fineFotoLibera = (s: SchedaScelta, uris: string[], precedenti: Pagina[]) => {
@@ -592,8 +624,13 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     if (!uris.length) return;
     esegui(t('Foto libera'), async () => {
       try { await salvaPagine(s, uris, 'grezza', precedenti); }
-      finally {
-        for (const u of uris) { try { const f = new File(u); if (f.exists) f.delete(); } catch (e) { console.warn('[app] foto temporanea non eliminata', u, e); } }
+      catch (e) {
+        const rimaste = uris.filter(u => new File(u).exists);
+        if (!rimaste.length) throw e;
+        ricarica();
+        avvisaNonSalvate(rimaste.length, e, () => fineFotoLibera(s, rimaste, giaSalvate(s, precedenti)), () => {
+          for (const u of rimaste) { try { const f = new File(u); if (f.exists) f.delete(); } catch (e2) { console.warn('[app] foto temporanea non eliminata', u, e2); } }
+        });
       }
     });
   };
@@ -639,11 +676,14 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
       .catch(e => console.warn('[app] nitidezza non misurata', b.id, e));
   };
 
-  /** ponytail: `invio` si accende alla prima pagina caricata; una modifica in quell'istante vale
-   * dal giro dopo (pagina tolta → invio fallito e ripetuto). Se dà fastidio: segnale "in partenza" dalla coda.
-   */
+  const bloccato = (id: string) => {
+    if (!staPartendo(id)) return false;
+    avviso(t('Invio in corso'), t('Queste pagine stanno partendo: aspetta la fine dell\'invio.'));
+    return true;
+  };
+
   const modifica = (b: Bozza, fn: () => Bozza | Promise<Bozza>) => {
-    if (invio?.id === b.id) { avviso(t('Invio in corso'), t('Queste pagine stanno partendo: aspetta la fine dell\'invio.')); return; }
+    if (bloccato(b.id)) return;
     return esegui(t('Modifica'), async () => {
       const nb = await fn();
       if (nb.pagine.length) aggiorna(conModificate(b, nb)); else scarta(nb);
@@ -666,7 +706,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
   );
 
   const rifai = (b: Bozza, p: Pagina) => {
-    if (invio?.id === b.id) return modifica(b, () => b);
+    if (bloccato(b.id)) return;
     return esegui(t('Scansione'), async () => {
       if (!await prontoAScansionare()) return;
       setRifaiScanner({ b, p, n: b.pagine.findIndex(x => x.file === p.file) + 1 });
@@ -677,9 +717,10 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     setRifaiScanner(null);
     const x = pagine[0];
     if (!x) return;
+    if (bloccato(b.id)) return cancellaScattate([x]);
     modifica(b, async () => {
       try {
-        const nb = await sostituisciPagina(b, p.file, x.filtrata ?? x.pagina, undefined, false, statDa(x, true));
+        const nb = await sostituisciPagina(b, p.file, x.filtrata ?? x.pagina, undefined, false, statDa(x, true), conOriginale(x));
         setTimeout(() => misuraSfocate(nb, [p.file]), 0);
         return nb;
       } finally {
@@ -735,6 +776,29 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
 
   const vaiImpostazioni = { etichetta: t('Impostazioni'), icona: SlidersHorizontal, onPress: () => { setScheda(null); setVista('impostazioni'); } };
   const accedere = () => esegui(t('Accesso'), async () => setUtente(await accedi()));
+
+  const esciDavvero = () => esegui(t('Uscita'), async () => {
+    if (lottoInInvio()) return avviso(t('Invio in corso'), t('Queste pagine stanno partendo: aspetta la fine dell\'invio.'));
+    await esci();
+    uscite.current++;
+    azzeraCartelle();
+    svuotaCacheAccount();
+    setUtente(null);
+    setElenco(null);
+    setElencoChiesto(undefined);
+    setArchivi(archiviLocali());
+    setNuove(schedeNuove());
+    setInvii(leggiInvii());
+    setErrori({});
+    setScheda(null);
+  });
+  const onEsci = () => {
+    if (lottoInInvio() || !soloSulTelefono()) return esciDavvero();
+    avviso(t('Uscire dall\'account?'), t('Le schede e gli archivi creati sul telefono e non ancora arrivati al PC si perdono dall\'elenco. Le pagine in attesa restano.'), [
+      { text: t('Annulla'), style: 'cancel' },
+      { text: t('Esci'), style: 'destructive', onPress: esciDavvero }
+    ]);
+  };
 
   if (benvenuto) {
     return (
@@ -848,7 +912,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
         <Impostazioni
           email={utente?.email}
           onAccedi={accedere}
-          onEsci={() => esegui(t('Uscita'), async () => { await esci(); azzeraCartelle(); setUtente(null); })}
+          onEsci={onEsci}
           dopoInvio={impostazioni.dopoInvio}
           onDopoInvio={d => {
             cambiaImpostazioni({ ...impostazioni, dopoInvio: d });
@@ -856,7 +920,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
             ricarica();
           }}
           copiaDocumenti={!!impostazioni.copiaDocumenti}
-          ultimaCopia={statoCopia().ultima}
+          ultimaCopia={statoCopia(utente?.email).ultima}
           onCopiaDocumenti={v => cambiaImpostazioni({ ...impostazioni, copiaDocumenti: v })}
           aiutaScanner={!!impostazioni.aiutaScanner}
           idAnonimo={impostazioni.idAnonimo}
@@ -945,7 +1009,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     const traccia = sueTracce.find(l => !l.arrivatoIl) ?? sueTracce[0];
     const percorso: Percorso | undefined = mioInvio && invio ? { stato: 'caricamento', partitoIl: invio.da, fatte: invio.fatte, totali: invio.totali }
       : traccia && { stato: traccia.arrivatoIl ? 'arrivato' : 'drive', partitoIl: traccia.partitoIl, arrivatoIl: traccia.arrivatoIl };
-    const cartellaCambiabile = scheda.tipo === 'nuova' && !inviati.length && !suoi.some(l => l.id === invio?.id)
+    const cartellaCambiabile = scheda.tipo === 'nuova' && !inviati.length && !suoi.some(l => staPartendo(l.id))
       && !nuove.find(n => n.id === scheda.id)?.partita && !elenco?.schede.some(s => s.id === scheda.id);
 
     if (fotoLibera) {
@@ -968,7 +1032,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     }
 
     const sorgenti = [
-      ...daInviare.flatMap(b => b.pagine.map(pg => ({ b, pg, stato: invio?.id === b.id ? 'invio' as const : undefined }))),
+      ...daInviare.flatMap(b => b.pagine.map(pg => ({ b, pg, stato: staPartendo(b.id) ? 'invio' as const : undefined }))),
       ...inviati.flatMap(b => b.pagine.map(pg => ({ b, pg, stato: 'inviata' as const })))
     ];
     const pagineVisore: PaginaVisore[] = sorgenti.map(({ b, pg, stato }) => ({
@@ -979,7 +1043,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
       const scelte = voci.filter(x => x.b.stato === 'inviato');
       if (!scelte.length) return;
       if (scelte.some(x => inViaggioIds.has(x.b.id))) return avviso(t('In viaggio'), t('Queste pagine stanno ancora arrivando sul PC.'));
-      if (scelte.some(x => x.b.id === invio?.id)) return avviso(t('Invio in corso'), t('Queste pagine stanno partendo: aspetta la fine dell\'invio.'));
+      if (scelte.some(x => bloccato(x.b.id))) return;
       esegui(t('Rimando'), async () => {
         const perLotto = new Map<string, { b: Bozza; pg: Pagina }[]>();
         for (const x of scelte) perLotto.set(x.b.id, [...(perLotto.get(x.b.id) ?? []), x]);
@@ -1016,7 +1080,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
               for (const x of scelte) perLotto.set(x.b.id, [...(perLotto.get(x.b.id) ?? []), x.pg.file]);
               for (const [id, file] of perLotto) {
                 let b = lotti.find(l => l.id === id);
-                if (!b || invio?.id === id) continue;
+                if (!b || bloccato(id)) continue;
                 for (const f of file) b = rimuoviPagina(b, f);
                 if (b.pagine.length) aggiorna(b); else scarta(b);
               }
@@ -1031,7 +1095,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
       esegui(t('Riordino'), async () => {
         for (const b of daInviare) if (b.stato === 'in_coda') salvaBozza({ ...b, stato: 'aperto' });
         try {
-          if (daInviare.some(b => b.id === lottoInInvio())) throw new Error(t('Invio in corso: riprova tra poco.'));
+          if (daInviare.some(b => staPartendo(b.id))) throw new Error(t('Invio in corso: riprova tra poco.'));
           const { resta, tolti } = await riordinaLotti(nuove);
           setLotti(ls => ls.filter(l => !tolti.some(x => x.id === l.id)).map(l => (l.id === resta.id ? resta : l)));
         } catch (e) {
@@ -1045,7 +1109,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
       const pagine: DaEsportare['pagine'] = [];
       for (const x of sorgenti) {
         let b = correnti.get(x.b.id) ?? x.b;
-        if (ricercabile && x.stato !== 'invio') {
+        if (ricercabile && !staPartendo(x.b.id)) {
           b = await riconosciPagina(b, x.pg.file);
           correnti.set(b.id, b);
           aggiorna(b);
@@ -1066,6 +1130,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
           { text: t('Annulla'), style: 'cancel' },
           {
             text: t('Separa'), onPress: () => esegui(t('Separazione'), async () => {
+              if (voci.some(v => bloccato(v.b.id))) return;
               const cartella = scheda.tipo === 'nuova' ? scheda.cartella : scheda.tipo === 'esistente' ? elenco?.schede.find(s => s.id === scheda.id)?.cartella : undefined;
               const nota = scheda.tipo === 'nuova' ? scheda.nota : undefined;
               const scelta = smistare ? scheda : registraScheda(nome, nota ?? '', cartella ?? '');
@@ -1105,12 +1170,20 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
         const correnti = new Map<string, Bozza>();
         const testi: (string | undefined)[] = [];
         for (const x of sulTelefono) {
-          const b = await riconosciPagina(correnti.get(x.b.id) ?? x.b, x.pg.file);
-          correnti.set(x.b.id, b);
-          aggiorna(b);
+          let b = correnti.get(x.b.id) ?? x.b;
+          if (!staPartendo(b.id)) {
+            b = await riconosciPagina(b, x.pg.file);
+            correnti.set(x.b.id, b);
+            aggiorna(b);
+          }
           testi.push(testoOcrPagina(b, x.pg) ?? undefined);
         }
         return testoDiPiuPagine(testi);
+      };
+      const scrivi = (i: number, scrittura: (b: Bozza, file: string) => Bozza) => {
+        const { b, pg } = sorgenti[i];
+        if (staPartendo(b.id)) return setLotti(ls => [...ls]);
+        aggiorna(conModificate(b, scrittura(b, pg.file)));
       };
       return (
         <Schermo>
@@ -1128,6 +1201,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
               onTutte: f => esegui(t('Filtro'), async () => {
                 const correnti = new Map<string, Bozza>();
                 for (const x of sulTelefono) {
+                  if (staPartendo(x.b.id)) throw new Error(t('Invio in corso: riprova tra poco.'));
                   const b = await impostaFiltroPagina(correnti.get(x.b.id) ?? x.b, x.pg.file, f);
                   correnti.set(x.b.id, b);
                   aggiorna(b);
@@ -1147,14 +1221,14 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
             }}
             onTesto={i => {
               const x = sorgenti[i];
-              if (x.stato === 'invio') return;
+              if (bloccato(x.b.id)) return;
               setTesto(i);
               esegui(t('Riconoscimento del testo'), async () => {
                 try { aggiorna(await riconosciPagina(x.b, x.pg.file)); } catch (e) { setTesto(null); throw e; }
               });
             }}
-            onEtichetta={(i, t) => aggiorna(conModificate(sorgenti[i].b, etichettaPagina(sorgenti[i].b, sorgenti[i].pg.file, t)))}
-            onNota={(i, t) => aggiorna(conModificate(sorgenti[i].b, notaPagina(sorgenti[i].b, sorgenti[i].pg.file, t)))}
+            onEtichetta={(i, s) => scrivi(i, (b, file) => etichettaPagina(b, file, s))}
+            onNota={(i, s) => scrivi(i, (b, file) => notaPagina(b, file, s))}
             onRimanda={i => rimanda([sorgenti[i]])}
             onRuota={su((b, p) => modifica(b, () => ruotaPagina(b, p.file)))}
             onRitaglia={su((b, p) => setDaRitagliare({ lotto: b.id, file: p.file }))}
@@ -1197,7 +1271,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
           onTogliInviate={() => togliInviati(inviati)}
           onRimandaInviate={() => rimanda(inviati.filter(b => !inViaggioIds.has(b.id)).flatMap(b => b.pagine.map(pg => ({ b, pg }))))}
           onRimandaPagine={indici => rimanda(indici.map(i => sorgenti[i]).filter(Boolean))}
-          inInvio={invio?.id}
+          inInvio={lottoInInvio() ?? undefined}
           percorso={percorso}
           primoInvio={primoInvio}
           suDrive={sueTracce.filter(l => !l.arrivatoIl).map(l => l.id)}
@@ -1214,7 +1288,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
           onFotoLibera={() => esegui(t('Foto libera'), async () => { if (await prontoAScansionare()) setFotoLibera(true); })}
           onCondividi={sorgenti.length ? () => setFoglio(true) : undefined}
           onEliminaPagine={eliminaPagine}
-          onRiordina={suoi.some(l => l.id === invio?.id) ? undefined : riordinaPagine}
+          onRiordina={suoi.some(l => staPartendo(l.id)) ? undefined : riordinaPagine}
           rinominabile={cartellaCambiabile}
           notaScheda={scheda.tipo === 'nuova' ? { testo: nuove.find(n => n.id === scheda.id)?.nota || '', partita: !cartellaCambiabile } : undefined}
           onModifica={scheda.tipo === 'nuova' ? m => aggiornaSchedaNuova(scheda, m) : undefined}

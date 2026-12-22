@@ -112,6 +112,21 @@ export function nuovoLotto(destinazione: Destinazione = { tipo: 'nessuna' }, ext
   return salvaBozza(b);
 }
 
+/** ponytail: se l'app muore fra la rinomina e la scrittura, il lotto finisce fra quelli da
+ * recuperare: le foto restano, titolo, destinazione ed etichette no.
+ */
+export function rinominaLotto(b: Bozza): Bozza {
+  const id = ScannerLotto.nuovoId(new Date(), suffissoCasuale());
+  const cartella = cartellaLotto(b.id);
+  cartella.rename(id);
+  try {
+    return salvaBozza({ ...b, id });
+  } catch (e) {
+    cartella.rename(b.id);
+    throw e;
+  }
+}
+
 export function chiudiAperti(): void {
   for (const b of elencaLotti()) {
     if (b.stato !== 'aperto') continue;
@@ -164,23 +179,32 @@ export async function aggiungiPagina(b: Bozza, uriSorgente: string, modalita: Mo
   const nome = prossimoNome(b);
   const dest = new File(cartellaLotto(b.id), nome);
   if (dest.exists) dest.delete();
-  if (extra?.sposta) new File(uriSorgente).moveSync(dest);
-  else await new File(uriSorgente).copy(dest);
-  if (extra?.originale) {
-    const o = fileOriginale(b, nome);
-    if (o.exists) o.delete();
-    new File(extra.originale).moveSync(o);
+  const spostati: [string, string][] = [];
+  const muovi = (da: string, a: File) => { new File(da).moveSync(a); spostati.push([a.uri, da]); };
+  try {
+    if (extra?.sposta) muovi(uriSorgente, dest);
+    else await new File(uriSorgente).copy(dest);
+    if (extra?.originale) {
+      const o = fileOriginale(b, nome);
+      if (o.exists) o.delete();
+      muovi(extra.originale, o);
+    }
+    const pagina: Pagina = { file: nome, ...(await impronta(dest)), modalita };
+    if (extra?.larghezza) pagina.larghezza = Math.round(extra.larghezza);
+    if (extra?.altezza) pagina.altezza = Math.round(extra.altezza);
+    if (extra?.etichetta?.trim()) pagina.etichetta = extra.etichetta.trim();
+    if (extra?.nota?.trim()) pagina.nota = extra.nota.trim();
+    if (extra?.doppia) pagina.doppia = extra.doppia;
+    const angoli = extra?.originale && extra.angoli ? { ...b.angoli, [nome]: extra.angoli } : b.angoli;
+    const filtri = extra?.originale && extra.filtro ? { ...b.filtri, [nome]: extra.filtro } : b.filtri;
+    const nb = { ...b, ...(angoli ? { angoli } : {}), ...(filtri ? { filtri } : {}), pagine: [...b.pagine, pagina] };
+    return salvaBozza(extra?.stat ? conStat(nb, nome, extra.stat) : nb);
+  } catch (e) {
+    for (const [ora, prima] of spostati) {
+      try { new File(ora).moveSync(new File(prima)); } catch (e2) { console.warn('[lotti] file non rimesso al suo posto', prima, e2); }
+    }
+    throw e;
   }
-  const pagina: Pagina = { file: nome, ...(await impronta(dest)), modalita };
-  if (extra?.larghezza) pagina.larghezza = Math.round(extra.larghezza);
-  if (extra?.altezza) pagina.altezza = Math.round(extra.altezza);
-  if (extra?.etichetta?.trim()) pagina.etichetta = extra.etichetta.trim();
-  if (extra?.nota?.trim()) pagina.nota = extra.nota.trim();
-  if (extra?.doppia) pagina.doppia = extra.doppia;
-  const angoli = extra?.originale && extra.angoli ? { ...b.angoli, [nome]: extra.angoli } : b.angoli;
-  const filtri = extra?.originale && extra.filtro ? { ...b.filtri, [nome]: extra.filtro } : b.filtri;
-  const nb = { ...b, ...(angoli ? { angoli } : {}), ...(filtri ? { filtri } : {}), pagine: [...b.pagine, pagina] };
-  return salvaBozza(extra?.stat ? conStat(nb, nome, extra.stat) : nb);
 }
 
 export async function riordinaLotti(ordine: { b: Bozza; pg: Pagina }[]): Promise<{ resta: Bozza; tolti: Bozza[] }> {
@@ -308,11 +332,20 @@ export async function dividiPagina(b: Bozza, file: string, frazione: number): Pr
   return finale;
 }
 
-export async function sostituisciPagina(b: Bozza, file: string, uriNuova: string, dim?: { larghezza: number; altezza: number }, tieniOriginale = false, stat?: StatPagina | null): Promise<Bozza> {
+export async function sostituisciPagina(b: Bozza, file: string, uriNuova: string, dim?: { larghezza: number; altezza: number }, tieniOriginale = false, stat?: StatPagina | null, nuovo?: { originale?: string; angoli?: Angoli; filtro?: Filtro | null }): Promise<Bozza> {
   const vecchia = b.pagine.find(p => p.file === file);
   if (!vecchia) throw new Error('pagina_assente');
   await rimpiazzaFile(fileDellaPagina(b, file), uriNuova);
   if (!tieniOriginale) b = senzaOriginale(b, file);
+  if (nuovo?.originale) {
+    try {
+      new File(nuovo.originale).moveSync(fileOriginale(b, file));
+      if (nuovo.angoli) b = { ...b, angoli: { ...b.angoli, [file]: nuovo.angoli } };
+      if (nuovo.filtro) b = { ...b, filtri: { ...b.filtri, [file]: nuovo.filtro } };
+    } catch (e) {
+      console.warn('[lotti] originale della pagina nuova non tenuto', file, e);
+    }
+  }
   const { larghezza: _l, altezza: _a, ...resto } = vecchia;
   const pagina: Pagina = { ...resto, ...(await impronta(fileDellaPagina(b, file))) };
   if (dim) { pagina.larghezza = Math.round(dim.larghezza); pagina.altezza = Math.round(dim.altezza); }

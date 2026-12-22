@@ -58,3 +58,12 @@ test('giro d\'invio: avanzamento sulla coda intera, esito', async () => {
   g = passoGiro(g, { tipo: 'errore', id: 'b', messaggio: 'rete' });
   assert.deepEqual([fatteGiro(g), g.inviati, g.inviate, g.errore], [5, 1, 3, 'rete']);
 });
+
+test('giro d\'invio: un lotto rinominato tiene le sue pagine', async () => {
+  const { inizioGiro, passoGiro, fatteGiro } = await import('../src/invii.ts');
+  let g = inizioGiro([{ id: 'a', pagine: 3 }]);
+  g = passoGiro(g, { tipo: 'rinominato', da: 'a', a: 'z' });
+  assert.deepEqual(g.pagine, { z: 3 });
+  g = passoGiro(g, { tipo: 'inviato', id: 'z' });
+  assert.deepEqual([fatteGiro(g), g.inviate], [3, 3]);
+});

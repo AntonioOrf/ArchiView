@@ -36,6 +36,11 @@ export function filiDi(p: PaginaScattata): string[] {
   return [...new Set([p.pagina, p.originale, ...(p.filtrata ? [p.filtrata] : [])])];
 }
 
+export function conOriginale(p: PaginaScattata): { originale?: string; angoli?: Angoli; filtro?: Filtro | null } {
+  if (p.originale === (p.filtrata ?? p.pagina)) return {};
+  return { originale: p.originale, angoli: p.angoli ?? undefined, filtro: p.filtrata ? p.filtro : null };
+}
+
 export async function ritagliaScattata(d: Pick<DipLavora, 'raddrizza' | 'filtra'>, cancella: (uri: string) => void, p: PaginaScattata, q: Angoli): Promise<PaginaScattata> {
   const r = await d.raddrizza(p.originale, q);
   const { filtrata: _f, ...base } = p;

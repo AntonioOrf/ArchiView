@@ -1,9 +1,10 @@
 import { File, Paths } from 'expo-file-system';
+import * as Crypto from 'expo-crypto';
 import { NetworkStateType, type NetworkState } from 'expo-network';
 import { creaDatabase, elencaArchivi, inviaLotto, lottiSuDrive, scaricaConfig, type Avanzamento } from './drive';
 import { arrivati, daControllare, NESSUN_INVIO, recenti, registra, type Invii } from './invii';
 import { ScannerLotto, type ConfigScanner } from './contratto';
-import { elencaLotti, fileDellaPagina, manifest, segnaInviato, type Bozza } from './lotti';
+import { elencaLotti, fileDellaPagina, leggiLotti, manifest, rinominaLotto, segnaInviato, type Bozza } from './lotti';
 import { DOPO_INVIO_PREDEFINITO, type DopoInvio } from './pagine';
 import { leggiJson, scriviJson } from './fileJson';
 import { recordDelLotto } from './statistiche';
@@ -189,10 +190,54 @@ function tracciaInvio(b: Bozza, account: string | undefined, arrivato: boolean, 
 export async function controllaArrivi(account: string): Promise<Invii> {
   const s = leggiInvii();
   if (!daControllare(s, account)) return s;
-  const dopo = arrivati(s, await lottiSuDrive(), account, new Date());
+  const suDrive = await lottiSuDrive();
+  if (!suDrive) return s;
+  const dopo = arrivati(s, suDrive, account, new Date());
   scriviJson(fileInvii(), dopo);
   return dopo;
 }
+
+const CACHE_ACCOUNT = /^(schede(-.*)?|archivi|archivi-creati|invii)\.json(\.tmp)?$/;
+
+export function svuotaCacheAccount(): void {
+  for (const f of Paths.document.list()) {
+    if (!(f instanceof File) || !CACHE_ACCOUNT.test(f.name)) continue;
+    try { f.delete(); } catch (e) { console.warn('[coda] cache dell’account non cancellata', f.name, e); }
+  }
+}
+
+export const soloSulTelefono = () => schedeNuove().some(s => !s.partita) || archiviCreati().length > 0;
+
+const fileConsegne = () => new File(Paths.document, 'consegne.json');
+
+function leggiConsegne(): Record<string, string> {
+  try {
+    const v = leggiJson(fileConsegne());
+    return v && typeof v === 'object' ? (v as Record<string, string>) : {};
+  } catch (e) {
+    console.warn('[coda] consegne illeggibili', e);
+    return {};
+  }
+}
+
+function cambiaConsegne(cambia: (c: Record<string, string>) => void): void {
+  try {
+    const c = leggiConsegne();
+    const prima = JSON.stringify(c);
+    cambia(c);
+    if (JSON.stringify(c) !== prima) scriviJson(fileConsegne(), c);
+  } catch (e) {
+    console.warn('[coda] consegne non aggiornate', e);
+  }
+}
+
+function togliConsegneOrfane(c: Record<string, string>): void {
+  const { lotti, rotti } = leggiLotti();
+  const vivi = new Set([...lotti.map(l => l.id), ...rotti]);
+  for (const id of Object.keys(c)) if (!vivi.has(id)) delete c[id];
+}
+
+const improntaConsegna = (dati: unknown) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, JSON.stringify(dati));
 
 export function reteAdatta(rete: NetworkState, soloWifi: boolean): boolean {
   if (!rete.isConnected || rete.isInternetReachable === false) return false;
@@ -203,6 +248,7 @@ export function reteAdatta(rete: NetworkState, soloWifi: boolean): boolean {
 export type EventoCoda =
   | { tipo: 'lotto'; id: string; avanzamento: Avanzamento }
   | { tipo: 'inviato'; id: string }
+  | { tipo: 'rinominato'; da: string; a: string }
   | { tipo: 'errore'; id: string; messaggio: string };
 
 let inCorso = false;
@@ -210,18 +256,44 @@ let corrente: string | null = null;
 
 export const lottoInInvio = () => corrente;
 
+const lavori = new Set<Promise<void>>();
+
+export function primaDellInvio(lavoro: Promise<void>): Promise<void> {
+  lavori.add(lavoro);
+  return lavoro.finally(() => { lavori.delete(lavoro); });
+}
+
 export async function svuotaCoda(dispositivo: string, evento: (e: EventoCoda) => void, invia: (...x: Parameters<typeof inviaLotto>) => Promise<void | { parcheggiato?: boolean }> = inviaLotto): Promise<boolean> {
   if (inCorso) return false;
   inCorso = true;
   try {
     const tentati = new Set<string>();
+    cambiaConsegne(togliConsegneOrfane);
     for (;;) {
-      const b = elencaLotti().find(l => l.stato === 'in_coda' && !tentati.has(l.id));
+      while (lavori.size) await Promise.allSettled(lavori);
+      let b = elencaLotti().find(l => l.stato === 'in_coda' && !tentati.has(l.id))!;
       if (!b) break;
       tentati.add(b.id);
       corrente = b.id;
       try {
-        const esito = await invia(manifest(b, dispositivo), nome => fileDellaPagina(b, nome), a => evento({ tipo: 'lotto', id: b.id, avanzamento: a }));
+        let lotto = manifest(b, dispositivo);
+        let impronta = await improntaConsegna(lotto);
+        const consegnata = leggiConsegne()[b.id];
+        if (consegnata && consegnata !== impronta) {
+          const da = b.id;
+          b = rinominaLotto(b);
+          tentati.add(b.id);
+          corrente = b.id;
+          cambiaConsegne(c => { delete c[da]; });
+          evento({ tipo: 'rinominato', da, a: b.id });
+          lotto = manifest(b, dispositivo);
+          impronta = await improntaConsegna(lotto);
+        }
+        const esito = await invia(lotto, nome => fileDellaPagina(b, nome), a => {
+          if (a.fatte === a.totali) cambiaConsegne(c => { c[b.id] = impronta; });
+          evento({ tipo: 'lotto', id: b.id, avanzamento: a });
+        });
+        cambiaConsegne(c => { delete c[b.id]; });
         const imp = leggiImpostazioni();
         segnaInviato(b, imp.dopoInvio);
         tracciaInvio(b, imp.account, invia !== inviaLotto, !!esito?.parcheggiato);

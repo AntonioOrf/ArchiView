@@ -18,57 +18,87 @@ export class ErroreDrive extends Error {
 }
 
 const attendi = (ms: number) => new Promise(r => setTimeout(r, ms));
-const ritentabile = (stato: number) => stato === 429 || stato >= 500;
+const ritentabile = (stato: number, corpo: string) => stato === 429 || stato >= 500 || (stato === 403 && /\b(userR|r)ateLimitExceeded\b/.test(corpo));
 const escape = (s: string) => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
-async function chiama(fn: (token: string) => Promise<Response>): Promise<Response> {
+export const tempoPer = (byte = 0) => 60_000 + Math.ceil(byte / 20);
+
+export async function conScadenza<T>(ms: number, fn: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controllo = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const scaduta = new Promise<never>((_, rifiuta) => {
+    timer = setTimeout(() => { rifiuta(new Error('timeout_rete')); controllo.abort(); }, ms);
+  });
+  try {
+    return await Promise.race([fn(controllo.signal), scaduta]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+type Esito<T> = { guasto: unknown } | { valore: T } | { stato: number; corpo: string };
+
+async function chiama<T>(fn: (token: string, signal: AbortSignal) => Promise<Response>, leggi: (res: Response) => T | Promise<T>, byte = 0): Promise<T> {
   let rinnovato = false;
   let ritardo = 1000;
   for (let tentativo = 1; ; tentativo++) {
     const token = await tokenDrive();
-    let res: Response;
-    try {
-      res = await fn(token);
-    } catch (e) {
-      if (tentativo >= TENTATIVI) throw e;
+    const r = await conScadenza<Esito<T>>(tempoPer(byte), async signal => {
+      let res: Response;
+      try {
+        res = await fn(token, signal);
+      } catch (e) {
+        return { guasto: e };
+      }
+      if (res.ok) return { valore: await leggi(res) };
+      return { stato: res.status, corpo: await res.text().catch(() => '') };
+    });
+    if ('valore' in r) return r.valore;
+    if ('guasto' in r) {
+      if (tentativo >= TENTATIVI) throw r.guasto;
       await attendi(ritardo); ritardo *= 2;
       continue;
     }
-    if (res.status === 401 && !rinnovato) { rinnovato = true; await scartaToken(token); continue; }
-    if (ritentabile(res.status) && tentativo < TENTATIVI) { await attendi(ritardo); ritardo *= 2; continue; }
-    if (!res.ok) throw new ErroreDrive(`drive_${res.status}: ${await res.text().catch(() => '')}`, res.status);
-    return res;
+    if (r.stato === 401 && !rinnovato) { rinnovato = true; await scartaToken(token); continue; }
+    if (ritentabile(r.stato, r.corpo) && tentativo < TENTATIVI) { await attendi(ritardo); ritardo *= 2; continue; }
+    throw new ErroreDrive(`drive_${r.stato}: ${r.corpo}`, r.stato);
   }
 }
 
-type FileDrive = { id: string; name: string; size?: string; modifiedTime?: string; md5Checksum?: string };
+type FileDrive = { id: string; name: string; size?: string; modifiedTime?: string; md5Checksum?: string; sha256Checksum?: string };
 
 async function elenca(q: string, orderBy?: string): Promise<FileDrive[]> {
   const out: FileDrive[] = [];
   let pageToken = '';
   do {
-    const params = new URLSearchParams({ q, fields: 'nextPageToken,files(id,name,size,modifiedTime,md5Checksum)', pageSize: '1000', spaces: 'drive' });
+    const params = new URLSearchParams({ q, fields: 'nextPageToken,files(id,name,size,modifiedTime,md5Checksum,sha256Checksum)', pageSize: '1000', spaces: 'drive' });
     if (orderBy) params.set('orderBy', orderBy);
     if (pageToken) params.set('pageToken', pageToken);
-    const res = await chiama(t => fetch(`${API}/files?${params}`, { headers: { Authorization: `Bearer ${t}` } }));
-    const json = await res.json();
+    const json = await chiama(
+      (t, signal) => fetch(`${API}/files?${params}`, { headers: { Authorization: `Bearer ${t}` }, signal }),
+      res => res.json()
+    );
     out.push(...(json.files || []));
     pageToken = json.nextPageToken || '';
   } while (pageToken);
   return out;
 }
 
+async function cercaCartella(nome: string, padre: string | null): Promise<string | null> {
+  const q = `name='${escape(nome)}' and mimeType='${MIME_CARTELLA}' and trashed=false and ` + (padre ? `'${padre}' in parents` : `'me' in owners`);
+  return (await elenca(q, 'createdTime'))[0]?.id ?? null;
+}
+
 async function cartella(nome: string, padre: string | null): Promise<string> {
-  let q = `name='${escape(nome)}' and mimeType='${MIME_CARTELLA}' and trashed=false`;
-  if (padre) q += ` and '${padre}' in parents`;
-  const trovate = await elenca(q);
-  if (trovate.length) return trovate[0].id;
-  const res = await chiama(t => fetch(`${API}/files?fields=id`, {
+  const trovata = await cercaCartella(nome, padre);
+  if (trovata) return trovata;
+  const creata = await chiama((t, signal) => fetch(`${API}/files?fields=id`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: nome, mimeType: MIME_CARTELLA, parents: padre ? [padre] : undefined })
-  }));
-  return (await res.json()).id;
+    body: JSON.stringify({ name: nome, mimeType: MIME_CARTELLA, parents: padre ? [padre] : undefined }),
+    signal
+  }), res => res.json());
+  return creata.id;
 }
 
 let cacheLotti: string | null = null;
@@ -87,12 +117,12 @@ async function cartellaLotti(): Promise<string> {
 }
 
 async function elimina(id: string): Promise<void> {
-  await chiama(t => fetch(`${API}/files/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${t}` } }));
+  await chiama((t, signal) => fetch(`${API}/files/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${t}` }, signal }), () => {});
 }
 
-async function caricaPagina(locale: File, nome: string, cartellaId: string, byte: number): Promise<number> {
+async function caricaPagina(locale: File, nome: string, cartellaId: string, byte: number): Promise<{ size: number; sha256?: string }> {
   const mime = nome.endsWith('.png') ? 'image/png' : nome.endsWith('.json') ? 'application/json' : 'image/jpeg';
-  const sessione = await chiama(t => fetch(`${UPLOAD}/files?uploadType=resumable&fields=id,size`, {
+  const url = await chiama((t, signal) => fetch(`${UPLOAD}/files?uploadType=resumable&fields=id,size,sha256Checksum`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${t}`,
@@ -100,19 +130,23 @@ async function caricaPagina(locale: File, nome: string, cartellaId: string, byte
       'X-Upload-Content-Type': mime,
       'X-Upload-Content-Length': String(byte)
     },
-    body: JSON.stringify({ name: nome, parents: [cartellaId] })
-  }));
-  const url = sessione.headers.get('location');
+    body: JSON.stringify({ name: nome, parents: [cartellaId] }),
+    signal
+  }), res => res.headers.get('location'));
   if (!url) throw new ErroreDrive('sessione_senza_location', 0);
   const token = await tokenDrive();
-  const r = await locale.upload(url, {
+  const r = await conScadenza(tempoPer(byte), signal => locale.upload(url, {
     httpMethod: 'PUT',
     uploadType: UploadType.BINARY_CONTENT,
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': mime }
-  });
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': mime },
+    signal
+  }));
   if (r.status !== 200 && r.status !== 201) throw new ErroreDrive(`upload_${r.status}: ${r.body}`, r.status);
-  return Number(JSON.parse(r.body).size);
+  const caricato = JSON.parse(r.body);
+  return { size: Number(caricato.size), sha256: caricato.sha256Checksum };
 }
+
+const stessaImpronta = (remota: string | undefined, locale: string) => !remota || remota.toLowerCase() === locale.toLowerCase();
 
 async function caricaJson(nome: string, contenuto: unknown, cartellaId: string): Promise<void> {
   const confine = 'archiview-' + Math.random().toString(36).slice(2);
@@ -122,20 +156,19 @@ async function caricaJson(nome: string, contenuto: unknown, cartellaId: string):
     `\r\n--${confine}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n` +
     JSON.stringify(contenuto, null, 2) +
     `\r\n--${confine}--`;
-  await chiama(t => fetch(`${UPLOAD}/files?uploadType=multipart&fields=id`, {
+  await chiama((t, signal) => fetch(`${UPLOAD}/files?uploadType=multipart&fields=id`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${t}`, 'Content-Type': `multipart/related; boundary=${confine}` },
-    body: corpo
-  }));
+    body: corpo,
+    signal
+  }), () => {}, corpo.length);
 }
 
 async function trovaCartella(percorso: string[]): Promise<string | null> {
   let padre: string | null = null;
   for (const nome of percorso) {
-    const q: string = `name='${escape(nome)}' and mimeType='${MIME_CARTELLA}' and trashed=false` + (padre ? ` and '${padre}' in parents` : '');
-    const trovata = (await elenca(q))[0];
-    if (!trovata) return null;
-    padre = trovata.id;
+    padre = await cercaCartella(nome, padre);
+    if (!padre) return null;
   }
   return padre;
 }
@@ -167,13 +200,17 @@ export async function creaDatabase(archivio: string): Promise<void> {
   await caricaJson('database_manoscritti.json', { cartelle: [], manoscritti: [], tipiDocumento: [] }, vault);
 }
 
-export async function lottiSuDrive(): Promise<Set<string>> {
+export async function lottiSuDrive(): Promise<Set<string> | null> {
   const id = await trovaCartella(PERCORSO);
-  if (!id) return new Set();
+  if (!id) return null;
   return new Set((await elenca(`'${id}' in parents and mimeType='${MIME_CARTELLA}' and trashed=false`)).map(f => f.name));
 }
 
-const scarica = (id: string) => chiama(t => fetch(`${API}/files/${id}?alt=media`, { headers: { Authorization: `Bearer ${t}` } }));
+const scarica = (f: FileDrive) => chiama(
+  (t, signal) => fetch(`${API}/files/${f.id}?alt=media`, { headers: { Authorization: `Bearer ${t}` }, signal }),
+  res => res.json(),
+  Number(f.size) || 0
+);
 
 /** ponytail: il database si scarica intero (trascrizioni comprese); se pesa troppo, un indice
  * leggero pubblicato dal desktop a ogni sincronizzazione.
@@ -185,8 +222,8 @@ export async function scaricaConfig(archivio: string, conDatabase = true): Promi
   const quando = (f?: FileDrive) => (f?.modifiedTime ? Date.parse(f.modifiedTime) : 0);
 
   let json: unknown;
-  if (db && quando(db) > quando(pubblicato)) json = configDaDatabase(archivio, await (await scarica(db.id)).json(), db.modifiedTime || new Date().toISOString(), ScannerLotto.daVedere);
-  else if (pubblicato) json = await (await scarica(pubblicato.id)).json();
+  if (db && quando(db) > quando(pubblicato)) json = configDaDatabase(archivio, await scarica(db), db.modifiedTime || new Date().toISOString(), ScannerLotto.daVedere);
+  else if (pubblicato) json = await scarica(pubblicato);
   else return null;
   const esito = ScannerLotto.validaConfig(json);
   if (!esito.ok) throw new Error('elenco_non_valido: ' + esito.errori.map(e => e.codice).join(', '));
@@ -216,11 +253,12 @@ async function inviaValidato(pulito: Lotto, fileDi: (nome: string) => File, avan
   let fatte = 0;
   for (const pg of pulito.pagine) {
     const omonimi = presenti.filter(f => f.name === pg.file);
-    const buono = omonimi.find(f => Number(f.size) === pg.byte);
+    const buono = omonimi.find(f => Number(f.size) === pg.byte && stessaImpronta(f.sha256Checksum, pg.sha256));
     for (const f of omonimi) if (f !== buono) await elimina(f.id);
     if (!buono) {
-      const size = await caricaPagina(fileDi(pg.file), pg.file, idCartella, pg.byte);
+      const { size, sha256 } = await caricaPagina(fileDi(pg.file), pg.file, idCartella, pg.byte);
       if (size !== pg.byte) throw new Error(`dimensione_diversa: ${pg.file} ${size}/${pg.byte}`);
+      if (!stessaImpronta(sha256, pg.sha256)) throw new Error(`impronta_diversa: ${pg.file}`);
     }
     fatte++;
     avanzamento?.({ fatte, totali: pulito.pagine.length });
@@ -260,7 +298,7 @@ async function specchiaUnaVolta(nome: string, file: FileDaCopiare[]): Promise<vo
     const buono = omonimi.find(x => x.md5Checksum === f.md5);
     for (const x of omonimi) if (x !== buono) await elimina(x.id);
     if (!buono) {
-      const size = await caricaPagina(f.file, f.nome, id, f.byte);
+      const { size } = await caricaPagina(f.file, f.nome, id, f.byte);
       if (size !== f.byte) throw new Error(`dimensione_diversa: ${f.nome} ${size}/${f.byte}`);
     }
   }
@@ -286,8 +324,10 @@ export async function elencaCopie(): Promise<CopiaDrive[]> {
   return out;
 }
 
-/** ponytail: niente nuovo tentativo su 401 a metà; la volta dopo riparte. */
+/** ponytail: niente nuovo tentativo su 401 a metà; la volta dopo riparte. La dimensione non è
+ * nota, quindi il tetto è fisso a 10 minuti: se servono file più grandi, passarla da `elencaCopie`.
+ */
 export async function scaricaIn(id: string, dest: File): Promise<void> {
   const token = await tokenDrive();
-  await File.downloadFileAsync(`${API}/files/${id}?alt=media`, dest, { headers: { Authorization: `Bearer ${token}` }, idempotent: true });
+  await conScadenza(10 * 60_000, signal => File.downloadFileAsync(`${API}/files/${id}?alt=media`, dest, { headers: { Authorization: `Bearer ${token}` }, idempotent: true, signal }));
 }

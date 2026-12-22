@@ -44,6 +44,7 @@ export type Giro = { totali: number; base: number; corrente: number; pagine: Rec
 export type PassoGiro =
   | { tipo: 'lotto'; id: string; avanzamento: { fatte: number; totali: number } }
   | { tipo: 'inviato'; id: string }
+  | { tipo: 'rinominato'; da: string; a: string }
   | { tipo: 'errore'; id: string; messaggio: string };
 
 export function inizioGiro(lotti: { id: string; pagine: number }[]): Giro {
@@ -52,6 +53,10 @@ export function inizioGiro(lotti: { id: string; pagine: number }[]): Giro {
 
 export function passoGiro(g: Giro, e: PassoGiro): Giro {
   if (e.tipo === 'lotto') return { ...g, corrente: e.avanzamento.fatte };
+  if (e.tipo === 'rinominato') {
+    const { [e.da]: n = 0, ...resto } = g.pagine;
+    return { ...g, pagine: { ...resto, [e.a]: n } };
+  }
   const pagine = g.pagine[e.id] ?? 0;
   if (e.tipo === 'inviato') return { ...g, base: g.base + pagine, corrente: 0, inviati: g.inviati + 1, inviate: g.inviate + pagine };
   return { ...g, base: g.base + pagine, corrente: 0, errore: g.errore ?? e.messaggio };

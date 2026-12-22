@@ -470,7 +470,7 @@ function Corpo({ model, titolo, singola, foto, riquadro, aggiungi, chiedi, fine,
             <Animated.View style={[{ width: 66, height: 66, borderRadius: 33, backgroundColor: '#fff' }, stileDisco]} />
           </Pressable>
           {rifacendo ? <View style={{ width: 72, height: 64 }} /> : (
-            <Pressable testID="scanner-fine" onPress={fine} disabled={foto.length === 0} accessibilityRole="button" accessibilityLabel={foto.length ? t('Fine, {n} pagine', { n: foto.length }) : t('Fine')} accessibilityState={{ disabled: foto.length === 0 }}
+            <Pressable testID="scanner-fine" onPress={() => { if (inCorso.current) return; inCorso.current = true; fine(); }} disabled={foto.length === 0} accessibilityRole="button" accessibilityLabel={foto.length ? t('Fine, {n} pagine', { n: foto.length }) : t('Fine')} accessibilityState={{ disabled: foto.length === 0 }}
               style={{ minWidth: 72, height: 64, borderRadius: 16, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: foto.length ? '#fff' : 'rgba(255,255,255,0.14)' }}>
               <Testo style={{ color: foto.length ? '#141312' : '#9c978e', fontSize: 15, fontWeight: '700' }}>{t('Fine')}</Testo>
               {foto.length > 0 && (

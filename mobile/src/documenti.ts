@@ -1,7 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Crypto from 'expo-crypto';
 import { recognizeText } from '@infinitered/react-native-mlkit-text-recognition';
-import { fileFiltrato, fileOcr, fileValido, normalizzaPagina, ocrAggiornato, prossimoFile, UUID, type Documento, type OcrPagina, type PaginaDoc } from './elencoDocumenti';
+import { fileFiltrato, fileOcr, fileValido, normalizzaPagina, ocrAggiornato, prossimoFile, ultimoNumero, UUID, type Documento, type OcrPagina, type PaginaDoc } from './elencoDocumenti';
 import type { Filtro } from './filtri';
 import { leggiJson, rimpiazzaFile, scriviJson } from './fileJson';
 import { dividiImmagine, filtrata } from './immagini';
@@ -85,8 +85,7 @@ function fileCartelle(): File {
 
 export function leggiCartelle(): string[] {
   try {
-    const f = fileCartelle();
-    const v = f.exists ? JSON.parse(f.textSync()) : [];
+    const v = leggiJson(fileCartelle());
     return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
   } catch (e) {
     console.warn('[documenti] cartelle illeggibili', e);
@@ -95,7 +94,7 @@ export function leggiCartelle(): string[] {
 }
 
 export function salvaCartelle(cartelle: string[]): void {
-  fileCartelle().writeSync(JSON.stringify([...new Set(cartelle)]));
+  scriviJson(fileCartelle(), [...new Set(cartelle)]);
 }
 
 export async function nuovoDocumento(nome: string, cartella: string, uris: string[], sposta = false): Promise<Documento | null> {
@@ -111,7 +110,7 @@ export async function aggiungiPagine(d: Documento, uris: string[], sposta = fals
   const pagine = [...d.pagine];
   try {
     for (const uri of uris) {
-      const file = prossimoFile(pagine);
+      const file = prossimoFile(pagine, d.ultimo);
       const dest = fileDoc(d, file);
       if (dest.exists) dest.delete();
       if (sposta) new File(uri).moveSync(dest);
@@ -154,7 +153,7 @@ export async function dividiPaginaDoc(d: Documento, file: string, frazione: numb
   const creati: File[] = [];
   try {
     for (const [lato, img] of [['sx', sx], ['dx', dx]] as const) {
-      const nome = prossimoFile([...d.pagine, ...nuove]);
+      const nome = prossimoFile([...d.pagine, ...nuove], d.ultimo);
       const dest = fileDoc(d, nome);
       if (dest.exists) dest.delete();
       new File(img.uri).moveSync(dest);
@@ -185,7 +184,7 @@ export async function riconosci(d: Documento, file: string): Promise<Documento> 
   if (!p) throw new Error('pagina_assente');
   if (ocrAggiornato(p) && fileDoc(d, fileOcr(file)).exists) return d;
   const { testo, parole } = daRisultato(await recognizeText(uriUscita(d, p)));
-  fileDoc(d, fileOcr(file)).writeSync(JSON.stringify({ v: p.v, parole }));
+  scriviJson(fileDoc(d, fileOcr(file)), { v: p.v, parole });
   const ocr: OcrPagina = p.ocr?.corretto ? { ...p.ocr, v: p.v } : { v: p.v, testo };
   return salvaDocumento({ ...d, pagine: d.pagine.map(x => (x.file === file ? { ...x, ocr } : x)) });
 }
@@ -196,10 +195,8 @@ export function correggiTesto(d: Documento, file: string, testo: string): Docume
 
 export function paroleOcr(d: Documento, p: PaginaDoc): Parola[] | null {
   try {
-    const f = fileDoc(d, fileOcr(p.file));
-    if (!f.exists) return null;
-    const o = JSON.parse(f.textSync()) as { v: number; parole: Parola[] };
-    return o.v === p.v && Array.isArray(o.parole) ? o.parole : null;
+    const o = leggiJson(fileDoc(d, fileOcr(p.file))) as { v: number; parole: Parola[] } | undefined;
+    return o?.v === p.v && Array.isArray(o.parole) ? o.parole : null;
   } catch (e) {
     console.warn('[documenti] parole OCR illeggibili', p.file, e);
     return null;
@@ -211,7 +208,7 @@ export function rimuoviPagina(d: Documento, file: string): Documento {
     const f = fileDoc(d, nome);
     if (f.exists) f.delete();
   }
-  return salvaDocumento({ ...d, pagine: d.pagine.filter(p => p.file !== file) });
+  return salvaDocumento({ ...d, ultimo: ultimoNumero(d.pagine, d.ultimo), pagine: d.pagine.filter(p => p.file !== file) });
 }
 
 async function copiaPagine(src: Documento, dest: Documento, pagine: PaginaDoc[]): Promise<PaginaDoc[]> {
@@ -219,7 +216,7 @@ async function copiaPagine(src: Documento, dest: Documento, pagine: PaginaDoc[])
   const copiati: File[] = [];
   try {
     for (const p of pagine) {
-      const file = prossimoFile(out);
+      const file = prossimoFile(out, dest.ultimo);
       for (const [da, a] of [[p.file, file], [fileFiltrato(p.file), fileFiltrato(file)], [fileOcr(p.file), fileOcr(file)]]) {
         const f = fileDoc(src, da);
         if (!f.exists) continue;
@@ -264,7 +261,7 @@ export async function dividiDocumento(d: Documento, da: number, nome: string): P
 export function eliminaDocumento(d: Documento): void {
   const c = cartellaDoc(d.id);
   if (c.exists) c.delete();
-  try { fileEliminati().writeSync(JSON.stringify([...new Set([...eliminati(), d.id])])); }
+  try { scriviJson(fileEliminati(), [...new Set([...eliminati(), d.id])]); }
   catch (e) { console.warn('[documenti] eliminazione non registrata per la copia', d.id, e); }
 }
 
@@ -274,18 +271,10 @@ const fileEliminati = () => new File(radice(), 'eliminati.json');
 
 export function eliminati(): string[] {
   try {
-    const f = fileEliminati();
-    const v = f.exists ? JSON.parse(f.textSync()) : [];
+    const v = leggiJson(fileEliminati());
     return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && UUID.test(x)) : [];
   } catch (e) {
     console.warn('[documenti] eliminati illeggibili', e);
     return [];
   }
-}
-
-export function eliminatiCopiati(ids: string[]): void {
-  const restano = eliminati().filter(x => !ids.includes(x));
-  const f = fileEliminati();
-  if (restano.length) f.writeSync(JSON.stringify(restano));
-  else if (f.exists) f.delete();
 }

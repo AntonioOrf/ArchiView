@@ -1,6 +1,6 @@
 import { File, UploadType } from 'expo-file-system';
 import { ScannerLotto, type Lotto } from './contratto';
-import type { Avanzamento } from './drive';
+import { conScadenza, tempoPer, type Avanzamento } from './drive';
 
 import type { Abbinamento } from './qr';
 export { leggiQr, type Abbinamento } from './qr';
@@ -9,9 +9,12 @@ const base = (a: Abbinamento) => `http://${a.host}:${a.porta}`;
 const auth = (a: Abbinamento) => ({ Authorization: `Bearer ${a.token}` });
 
 export async function verificaAbbinamento(a: Abbinamento): Promise<string> {
-  const res = await fetch(`${base(a)}/ping`, { headers: auth(a) });
-  if (!res.ok) throw new Error(`wifi_${res.status}`);
-  return (await res.json()).archivio;
+  const r = await inRete(() => conScadenza(15_000, async signal => {
+    const res = await fetch(`${base(a)}/ping`, { headers: auth(a), signal });
+    return { ok: res.ok, stato: res.status, archivio: res.ok ? (await res.json()).archivio as string : '' };
+  }));
+  if (!r.ok) throw new Error(`wifi_${r.stato}`);
+  return r.archivio;
 }
 
 export const abbinamentoPerso = (e: unknown) => /^wifi_401\b/.test(String((e as Error)?.message));
@@ -31,20 +34,26 @@ export function inviaLottoWifi(a: Abbinamento) {
     const pulito = esito.lotto;
     let fatte = 0;
     for (const pg of pulito.pagine) {
-      const r = await inRete(() => fileDi(pg.file).upload(`${base(a)}/lotti/${pulito.id}/${pg.file}`, {
+      const r = await inRete(() => conScadenza(tempoPer(pg.byte), signal => fileDi(pg.file).upload(`${base(a)}/lotti/${pulito.id}/${pg.file}`, {
         httpMethod: 'PUT',
         uploadType: UploadType.BINARY_CONTENT,
-        headers: { ...auth(a), 'Content-Type': 'application/octet-stream' }
-      }));
+        headers: { ...auth(a), 'Content-Type': 'application/octet-stream' },
+        signal
+      })));
       if (r.status !== 204) throw new Error(`wifi_${r.status}: ${pg.file}`);
       avanzamento?.({ fatte: ++fatte, totali: pulito.pagine.length });
     }
-    const res = await inRete(() => fetch(`${base(a)}/lotti/${pulito.id}/${ScannerLotto.NOME_MANIFEST}`, {
-      method: 'PUT',
-      headers: { ...auth(a), 'Content-Type': 'application/json' },
-      body: JSON.stringify(pulito)
+    const testo = JSON.stringify(pulito);
+    const res = await inRete(() => conScadenza(tempoPer(testo.length), async signal => {
+      const r = await fetch(`${base(a)}/lotti/${pulito.id}/${ScannerLotto.NOME_MANIFEST}`, {
+        method: 'PUT',
+        headers: { ...auth(a), 'Content-Type': 'application/json' },
+        body: testo,
+        signal
+      });
+      return { status: r.status, corpo: await r.text().catch(() => '') };
     }));
-    const corpo = await res.text().catch(() => '');
+    const { corpo } = res;
     if (res.status !== 201) throw new Error(`wifi_${res.status}: ${corpo}`);
     if (!corpo) return undefined;
     try {

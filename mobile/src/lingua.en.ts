@@ -599,6 +599,11 @@ export const EN: Record<string, string> = {
   '{pagine} sul telefono': '{pagine} on the phone',
   'Nessuna pagina sul telefono.': 'No pages on the phone.',
   'Pagine in «Sul telefono»': 'Pages in «On the phone»',
+  '1 pagina non salvata': '1 page not saved',
+  '{n} pagine non salvate': '{n} pages not saved',
+  '{motivo}. Sono ancora in una memoria temporanea, che l\'app svuota: riprova subito, altrimenti si perdono.': '{motivo}. They are still in temporary storage, which the app empties: try again now, or they will be lost.',
+  'Uscire dall\'account?': 'Sign out of the account?',
+  'Le schede e gli archivi creati sul telefono e non ancora arrivati al PC si perdono dall\'elenco. Le pagine in attesa restano.': 'Records and archives created on the phone that have not reached the PC yet disappear from the list. Pages waiting to be sent stay.',
   'La pagina va in «Da smistare» e parte col prossimo invio, con filtro e testo. Il documento resta qui.': 'The page goes to «To sort» and leaves with the next upload, with filter and text. The document stays here.',
   'Le {n} pagine vanno in «Da smistare» e partono col prossimo invio, con filtro e testo. Il documento resta qui.': 'The {n} pages go to «To sort» and leave with the next upload, with filter and text. The document stays here.',
 };

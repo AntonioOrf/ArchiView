@@ -1,6 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { creaCoda, filiDi, lavoraFoto, ritagliaScattata } from '../src/scanner/lavora.ts';
+import { conOriginale, creaCoda, filiDi, lavoraFoto, ritagliaScattata } from '../src/scanner/lavora.ts';
+
+test('conOriginale: l\'originale si tiene con angoli o con filtro applicato, non se la pagina è la foto stessa', async () => {
+  const liscia = await lavoraFoto(dip([], { angoli: null }), 'a.jpg');
+  assert.deepEqual(conOriginale(liscia), {});
+  assert.deepEqual(conOriginale(await lavoraFoto(dip([], { angoli: null }), 'a.jpg', 'bn')), { originale: 'a.jpg', angoli: undefined, filtro: 'bn' });
+  assert.deepEqual(conOriginale(await lavoraFoto(dip([], { angoli: null, rompiFiltro: true }), 'a.jpg', 'bn')), {});
+  assert.deepEqual(conOriginale(await lavoraFoto(dip([]), 'a.jpg')), { originale: 'a.jpg', angoli: Q, filtro: null });
+});
 
 const Q = [0, 0, 1, 0, 1, 1, 0, 1];
 

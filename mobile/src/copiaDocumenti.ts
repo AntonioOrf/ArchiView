@@ -1,17 +1,17 @@
 import { Directory, File } from 'expo-file-system';
-import { cartellaDoc, eliminati, eliminatiCopiati, elencaDocumenti, leggiCartelle, radiceDocumenti, salvaCartelle } from './documenti';
+import { cartellaDoc, eliminati, elencaDocumenti, leggiCartelle, radiceDocumenti, salvaCartelle } from './documenti';
 import { daCopiare, daRipristinare, fileValido } from './elencoDocumenti';
 import { eliminaCopia, elencaCopie, scaricaIn, specchia, type FileDaCopiare } from './drive';
 import { leggiJson, scriviJson } from './fileJson';
 
-type StatoCopia = { ultima?: string; copiati: Record<string, number> };
+type StatoCopia = { account?: string; ultima?: string; copiati: Record<string, number>; tolti?: string[] };
 
 const fileStato = () => new File(radiceDocumenti(), 'copia.json');
 
-export function statoCopia(): StatoCopia {
+export function statoCopia(account?: string): StatoCopia {
   try {
     const s = leggiJson(fileStato()) as StatoCopia | undefined;
-    return s && typeof s.copiati === 'object' && s.copiati ? s : { copiati: {} };
+    return s && typeof s.copiati === 'object' && s.copiati && (!account || s.account === account) ? s : { copiati: {} };
   } catch (e) {
     console.warn('[copia] stato illeggibile, ricopio tutto', e);
     return { copiati: {} };
@@ -29,17 +29,23 @@ function fileDi(d: Directory): FileDaCopiare[] {
   return [...foto.map(daCaricare), daCaricare(new File(d, 'documento.json'))];
 }
 
-export async function copiaDocumenti(): Promise<number> {
-  const stato = statoCopia();
+export async function copiaDocumenti(account: string): Promise<number> {
+  const stato = statoCopia(account);
   const copiati = { ...stato.copiati };
-  const salva = (ultima?: string) => scriviJson(fileStato(), { ...(ultima ? { ultima } : stato.ultima ? { ultima: stato.ultima } : {}), copiati });
+  const tolti = new Set(stato.tolti);
+  const salva = (ultima = stato.ultima) => scriviJson(fileStato(), { account, ultima, copiati, tolti: [...tolti] });
+  salva();
 
-  const tolti = eliminati();
-  for (const id of tolti) { await eliminaCopia(id); delete copiati[id]; }
-  if (tolti.length) { eliminatiCopiati(tolti); salva(); }
+  for (const id of eliminati()) {
+    if (tolti.has(id)) continue;
+    await eliminaCopia(id);
+    delete copiati[id];
+    tolti.add(id);
+    salva();
+  }
 
   const cartelle = new File(radiceDocumenti(), 'cartelle.json');
-  await specchia('', cartelle.exists ? [daCaricare(cartelle)] : []);
+  if (cartelle.exists) await specchia('', [daCaricare(cartelle)]);
 
   const ore = elencaDocumenti().map(d => ({ id: d.id, ora: new File(cartellaDoc(d.id), 'documento.json').info().modificationTime ?? 0 }));
   let n = 0;
@@ -68,7 +74,7 @@ export async function ripristinaDocumenti(): Promise<number> {
     }
   }
 
-  const qui = elencaDocumenti().map(d => d.id);
+  const qui = [...elencaDocumenti().map(d => d.id), ...eliminati()];
   let n = 0;
   for (const c of daRipristinare(copie, qui)) {
     const d = cartellaDoc(c.nome);

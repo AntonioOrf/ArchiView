@@ -16,7 +16,7 @@ export function normalizzaPagina(p: PaginaDoc): PaginaDoc {
 }
 
 export const ocrAggiornato = (p: PaginaDoc) => p.ocr?.v === p.v;
-export type Documento = { id: string; nome: string; cartella?: string; creatoIl: string; pagine: PaginaDoc[] };
+export type Documento = { id: string; nome: string; cartella?: string; creatoIl: string; pagine: PaginaDoc[]; ultimo?: number };
 
 const MESI = { it: ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'], en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] };
 const mese = (d: Date) => MESI[lingua()][d.getMonth()];
@@ -61,9 +61,12 @@ export function cartelleConConta(cartelle: string[], docs: Documento[]): { nome:
   return [...conta].map(([nome, n]) => ({ nome, conta: n })).sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
 }
 
-export function prossimoFile(pagine: PaginaDoc[]): string {
-  const max = pagine.reduce((m, p) => Math.max(m, Number(p.file.slice(1, 5)) || 0), 0);
-  return `p${String(max + 1).padStart(4, '0')}.jpg`;
+export function ultimoNumero(pagine: PaginaDoc[], ultimo = 0): number {
+  return pagine.reduce((m, p) => Math.max(m, Number(p.file.slice(1, 5)) || 0), ultimo);
+}
+
+export function prossimoFile(pagine: PaginaDoc[], ultimo = 0): string {
+  return `p${String(ultimoNumero(pagine, ultimo) + 1).padStart(4, '0')}.jpg`;
 }
 
 export function nomeSeguito(nome: string): string {

@@ -3,7 +3,7 @@ import { BackHandler } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Scanner } from './schermate/Scanner';
 import type { Modo, PaginaScattata } from './scanner/lavora';
-import { cancellaScattate } from './scanner/cancella';
+import { avvisaNonSalvate, cancellaScattate } from './scanner/cancella';
 import { avviso, notizia } from './ui/Avviso';
 import * as Clipboard from 'expo-clipboard';
 import { BarraStato } from './ui/BarraStato';
@@ -132,8 +132,16 @@ export function SezioneDocumenti({ invio, impostazioni, onCambiaArchivio, archiv
           const i = s.d.pagine.findIndex(p => p.file === s.file);
           aggiorna((await filtra(await sostituisciPagina(s.d, s.file, colori[0]), i, pagine.slice(0, 1)))!);
         }
-      } finally {
         cancellaScattate(pagine);
+      } catch (e) {
+        const rimaste = pagine.filter(p => new File(p.pagina).exists);
+        cancellaScattate(pagine.filter(p => !rimaste.includes(p)));
+        if (!rimaste.length) throw e;
+        ricarica();
+        avvisaNonSalvate(rimaste.length, e, () => {
+          const dove = s.tipo === 'nuovo' ? s : { ...s, d: elencaDocumenti().find(x => x.id === s.d.id) ?? s.d };
+          fineScansione(dove, rimaste);
+        }, () => cancellaScattate(rimaste));
       }
     });
   };
@@ -154,10 +162,19 @@ export function SezioneDocumenti({ invio, impostazioni, onCambiaArchivio, archiv
           const d = await nuovoDocumento(nomeAutomatico(new Date()), cartella || '', uris, true);
           if (d) { aggiorna(d); setAperto(d.id); }
         }
-      } finally {
-        for (const u of uris) { try { const f = new File(u); if (f.exists) f.delete(); } catch (e) { console.warn('[documenti] foto temporanea non eliminata', u, e); } }
+      } catch (e) {
+        const rimaste = uris.filter(u => new File(u).exists);
+        if (!rimaste.length) throw e;
+        ricarica();
+        avvisaNonSalvate(rimaste.length, e,
+          () => fineLibera(l.d ? { d: elencaDocumenti().find(x => x.id === l.d!.id) ?? l.d } : l, rimaste),
+          () => eliminaFoto(rimaste));
       }
     });
+  };
+
+  const eliminaFoto = (uris: string[]) => {
+    for (const u of uris) { try { const f = new File(u); if (f.exists) f.delete(); } catch (e) { console.warn('[documenti] foto temporanea non eliminata', u, e); } }
   };
 
   const altrePagine = (d: Doc) => apriScanner({ tipo: 'aggiungi', d });
