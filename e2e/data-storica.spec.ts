@@ -132,3 +132,180 @@ test.describe('Data storica fuzzy', () => {
     expect(JSON.stringify(m)).not.toContain('13010101');
   });
 });
+
+async function nuovaScheda(page, dir: string, segnatura: string) {
+  await createLocalWorkspace(page, path.join(dir, 'ws'), 'Date');
+  await page.locator('#btn-tab-add').click();
+  await page.locator('#form-tipo-documento').selectOption('imbreviature');
+  await page.locator('#form-segnatura').fill(segnatura);
+}
+
+async function salva(page) {
+  await page.locator('#btn-submit-form').click();
+  await expect(page.locator('#view-list')).toBeVisible();
+}
+
+async function riapri(page, segnatura: string) {
+  await page.evaluate((s) => {
+    // @ts-ignore
+    const m = appData.manoscritti.find(x => x.segnatura === s);
+    return (window as any).editItem(m.id);
+  }, segnatura);
+  await expect(page.locator('#form-segnatura')).toHaveValue(segnatura);
+}
+
+async function scheda(page, segnatura: string) {
+  return (await getAppData(page)).manoscritti.find((m: any) => m.segnatura === segnatura);
+}
+
+test.describe('Stili di datazione', () => {
+
+  test('la data latina si legge per esteso', async ({ page, userDataDir }) => {
+    await nuovaScheda(page, userDataDir, 'LAT-1');
+    await page.locator('#dyn-dataCronica').fill('III kalendas maii 1290');
+    await expect(page.locator('#dyn-dataCronica-riscontro')).toContainText('29 aprile 1290');
+    await page.locator('#dyn-dataCronica').fill('1290, III ind., die XV exeunte maio');
+    await expect(page.locator('#dyn-dataCronica-riscontro')).toContainText('17 maggio 1290');
+    await expect(page.locator('#dyn-dataCronica-indizione')).toHaveText('Indizione III: torna con la romana.');
+  });
+
+  test('una regione con due stili propone quello che sposta la data', async ({ page, userDataDir }) => {
+    await nuovaScheda(page, userDataDir, 'SI-1');
+    await page.locator('#dyn-dataTopica').fill('Sicilia');
+    await page.locator('#dyn-dataCronica').fill('5 febbraio 1300');
+    const riquadro = page.locator('#dyn-dataCronica-suggerimento');
+    await expect(riquadro).toContainText('In Sicilia l\'anno cominciava il 25 marzo');
+    await expect(riquadro).toContainText('5 febbraio 1301');
+    await page.locator('#dyn-dataCronica').fill('26 dicembre 1300');
+    await expect(riquadro).toContainText('In Sicilia l\'anno cominciava il 25 dicembre dell\'anno prima');
+    await expect(riquadro).toContainText('26 dicembre 1299');
+  });
+
+  test('la città suggerisce lo stile e la scelta resta salvata', async ({ page, userDataDir }) => {
+    await nuovaScheda(page, userDataDir, 'FI-1');
+    await page.locator('#dyn-dataTopica').fill('Firenze');
+    await page.locator('#dyn-dataCronica').fill('5 febbraio 1290, indizione IV');
+    const riquadro = page.locator('#dyn-dataCronica-suggerimento');
+    await expect(riquadro).toContainText('Cappelli 1930, p. 13');
+    await expect(riquadro).toContainText('L\'indizione IV lo conferma: il 5 febbraio 1290 sarebbe la III.');
+    await expect(page.locator('#dyn-dataCronica-indizione')).toHaveText('');
+
+    await riquadro.getByRole('button', { name: 'Usa lo stile fiorentino' }).click();
+    await expect(page.locator('#dyn-dataCronica-stile')).toHaveValue('fiorentino');
+    await expect(page.locator('#dyn-dataCronica-stile')).toBeFocused();
+    await expect(page.locator('#dyn-dataCronica-riscontro')).toContainText('5 febbraio 1291');
+    await expect(riquadro).toBeHidden();
+    await salva(page);
+
+    await riapri(page, 'FI-1');
+    await expect(page.locator('#dyn-dataCronica-stile')).toHaveValue('fiorentino');
+    const m = await scheda(page, 'FI-1');
+    expect(m.stiliData).toEqual({ dataCronica: 'fiorentino' });
+    expect(m.dataCronica).toBe('5 febbraio 1290, indizione IV');
+  });
+
+  test('lasciare la data com\'è non fa tornare il riquadro', async ({ page, userDataDir }) => {
+    await nuovaScheda(page, userDataDir, 'FI-2');
+    await page.locator('#dyn-dataTopica').fill('Firenze');
+    await page.locator('#dyn-dataCronica').fill('5 febbraio 1290');
+    await page.getByRole('button', { name: 'Lascia la data com\'è' }).click();
+    await expect(page.locator('#dyn-dataCronica-suggerimento')).toBeHidden();
+    await salva(page);
+    await riapri(page, 'FI-2');
+    await expect(page.locator('#dyn-dataCronica-stile')).toHaveValue('moderno');
+    await expect(page.locator('#dyn-dataCronica-suggerimento')).toBeHidden();
+  });
+
+  test('lo stile della cartella cambia ordine, barra e modulo, e si annulla', async ({ page, userDataDir }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Date');
+    await page.evaluate(() => {
+      // @ts-ignore
+      appData.cartelle.push('Imbreviature');
+      (window as any).cartelleEspanse.add('');
+    });
+    await seed(page, [
+      { segnatura: 'GEN', cartella: 'Imbreviature', dataCronica: '5 febbraio 1290' },
+      { segnatura: 'DIC', cartella: 'Imbreviature', dataCronica: '30 dicembre 1290' }
+    ]);
+    const riga = page.locator('#folder-list .sidebar-row', { hasText: 'Imbreviature' });
+    await riga.click();
+    await page.evaluate(() => (window as any).impostaOrdinamento('dataCronica', 'asc'));
+    expect(await segnature(page)).toEqual(['GEN', 'DIC']);
+
+    await riga.click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Stile di datazione…' }).click();
+    await expect(page.locator('#stile-cartella-impatto')).toHaveText('Nessuna scheda cambia data.');
+    await page.locator('#stile-cartella-select').selectOption('fiorentino');
+    await expect(page.locator('#stile-cartella-impatto')).toContainText('1 scheda su 2 cambia data');
+    await page.locator('#stile-cartella-applica').click();
+    await expect(page.locator('#stile-cartella-modal')).toBeHidden();
+
+    await expect(riga.locator('.sidebar-stile')).toHaveText('fiorentino');
+    await expect.poll(() => segnature(page)).toEqual(['DIC', 'GEN']);
+
+    await riapri(page, 'GEN');
+    await expect(page.locator('#dyn-dataCronica-stile')).toHaveValue('fiorentino');
+    await expect(page.locator('#dyn-dataCronica-ereditato')).toHaveText('dalla cartella');
+    await expect(page.locator('#dyn-dataCronica-stile option[value=""]')).toHaveCount(0);
+
+    await page.evaluate(() => (window as any).gestoreAnnullamento.annullaUltimaAzione());
+    await expect(riga.locator('.sidebar-stile')).toHaveCount(0);
+    await expect(page.locator('#dyn-dataCronica-ereditato')).toHaveText('');
+    await expect(page.locator('#dyn-dataCronica-stile')).toHaveValue('');
+    await expect.poll(() => segnature(page)).toEqual(['GEN', 'DIC']);
+  });
+
+  test('un\'indizione che non torna avvisa', async ({ page, userDataDir }) => {
+    await nuovaScheda(page, userDataDir, 'IND-1');
+    await page.locator('#dyn-dataCronica').fill('12 maggio 1340, indizione X');
+    const riga = page.locator('#dyn-dataCronica-indizione');
+    await expect(riga).toContainText('ci si aspetta VIII (VII in altri usi)');
+    await expect(riga).toHaveClass(/non-letta/);
+  });
+
+  test('salvare senza toccare la data non crea stiliData', async ({ page, userDataDir }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Date');
+    await seed(page, [{ segnatura: 'Z-1', dataCronica: '5 febbraio 1290' }]);
+    await riapri(page, 'Z-1');
+    await page.locator('#form-segnatura').fill('Z-2');
+    await salva(page);
+    const m = await scheda(page, 'Z-2');
+    expect(Object.keys(m)).not.toContain('stiliData');
+  });
+
+  test('cambiare modello nel modulo non perde lo stile', async ({ page, userDataDir }) => {
+    await nuovaScheda(page, userDataDir, 'MOD-1');
+    await page.locator('#dyn-dataCronica').fill('5 febbraio 1290');
+    await page.locator('#dyn-dataCronica-stile').selectOption('pisano');
+    await page.locator('#form-tipo-documento').selectOption('atti');
+    await expect(page.locator('#dyn-dataCronica-stile')).toHaveValue('pisano');
+    await salva(page);
+    expect((await scheda(page, 'MOD-1')).stiliData).toEqual({ dataCronica: 'pisano' });
+  });
+
+  test('passare a un modello senza quella data conserva data e stile', async ({ page, userDataDir }) => {
+    await nuovaScheda(page, userDataDir, 'MOD-2');
+    await page.locator('#dyn-dataCronica').fill('5 febbraio 1290');
+    await page.locator('#dyn-dataCronica-stile').selectOption('pisano');
+    await salva(page);
+    await page.evaluate(() => {
+      // @ts-ignore
+      appData.tipiDocumento.push({ id: 'senza_data', nome: 'Senza data', campi: ['Notaio'] });
+      return (window as any).Store.commit();
+    });
+    await riapri(page, 'MOD-2');
+    await page.locator('#form-tipo-documento').selectOption('senza_data');
+    await expect(page.locator('#dyn-dataCronica')).toHaveCount(0);
+    await salva(page);
+    const m = await scheda(page, 'MOD-2');
+    expect(m.dataCronica).toBe('5 febbraio 1290');
+    expect(m.stiliData).toEqual({ dataCronica: 'pisano' });
+  });
+
+  test('in tabella un anno solo mostra i due anni che copre', async ({ page, userDataDir }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Date');
+    await seed(page, [{ segnatura: 'ANNO', dataCronica: '1290', stiliData: { dataCronica: 'pisano' } }]);
+    await page.locator('#btn-vista-tabella').click();
+    await expect(page.locator('#manoscritti-table .cella-nota-data')).toHaveText('1289–1290 · pisano');
+  });
+});

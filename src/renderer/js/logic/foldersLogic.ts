@@ -90,7 +90,8 @@ window.eliminaCartellaDaSidebar = async function(pathDaEliminare) {
         for (let fd of foldersToDel) {
              if (!appData.deletedCartelle.includes(fd)) appData.deletedCartelle.push(fd);
         }
-        
+        const stiliTolti = window.Model.togliStiliCartella(appData, pathDaEliminare);
+
         if (window.cartellaAttuale === pathDaEliminare || window.cartellaAttuale.startsWith(prefix)) {
             window.cartellaAttuale = '';
             if (typeof switchTab === 'function') switchTab('list');
@@ -106,6 +107,8 @@ window.eliminaCartellaDaSidebar = async function(pathDaEliminare) {
             if (appData.deletedCartelle) {
                 appData.deletedCartelle = appData.deletedCartelle.filter(c => !cartelleDaEliminare.includes(c));
             }
+
+            for (const [c, stile] of Object.entries<string>(stiliTolti)) window.Model.impostaStileCartella(appData, c, stile);
 
             if (haManoscritti) {
                 window.Store.togliTombstone(recordSalvati.map(r => r.id));
@@ -177,6 +180,8 @@ window.applicaRinominaCartella = async function(vecchioPath, nuovoPath) {
         }
         return nuovoC;
     });
+
+    window.Model.rinominaStiliCartella(appData, vecchioPath, nuovoPath);
 
     appData.manoscritti.forEach(m => {
         if (m.cartella === vecchioPath) {

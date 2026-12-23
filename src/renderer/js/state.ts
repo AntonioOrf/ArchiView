@@ -22,7 +22,8 @@ window.strutturaPerBase = function(db) {
     return structuredClone({
         tipiDocumento: db.tipiDocumento || [], vocabolari: db.vocabolari || {},
         tagsAnagrafica: db.tagsAnagrafica || {}, authority: db.authority || {},
-        deletedIds: db.deletedIds || [], deletedCartelle: db.deletedCartelle || [], deletedTipi: db.deletedTipi || []
+        deletedIds: db.deletedIds || [], deletedCartelle: db.deletedCartelle || [], deletedTipi: db.deletedTipi || [],
+        stiliCartelle: db.stiliCartelle || {}
     });
 };
 
@@ -388,7 +389,7 @@ async function fondiInMemoria(nuovoDati, aggiornaBase, base) {
 
     appData.cartelle = esito.cartelle;
     appData.deletedCartelle = esito.deletedCartelle;
-    for (const k of ['tagsAnagrafica', 'vocabolari', 'authority']) {
+    for (const k of ['tagsAnagrafica', 'vocabolari', 'authority', 'stiliCartelle']) {
         if (Object.keys(esito[k]).length || appData[k]) appData[k] = esito[k];
     }
     appData.tipiDocumento = esito.tipiDocumento;

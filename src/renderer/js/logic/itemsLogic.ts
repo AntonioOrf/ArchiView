@@ -97,7 +97,8 @@ function leggiModulo(definizioni, valori) {
     window.Model.scriviCampiPropri(modulo, window.campiPropriForm(), tipo);
     window.Model.scriviOrdineCampi(modulo, window.ordineCampiForm(), window.ordineNaturaleCampiForm());
     if (typeof window.rimandiEsterniForm === 'function') window.Model.scriviRimandiEsterni(modulo, window.rimandiEsterniForm());
-    for (const k of ['relazioni', 'campiPropri', 'ordineCampi', 'rimandiEsterni']) {
+    if (typeof window.stiliDelForm === 'function') modulo.stiliData = window.stiliDelForm();
+    for (const k of ['relazioni', 'campiPropri', 'ordineCampi', 'rimandiEsterni', 'stiliData']) {
         if (!Object.prototype.hasOwnProperty.call(modulo, k)) modulo[k] = undefined;
     }
     return modulo;
@@ -120,7 +121,8 @@ window.avvisaCampiContesi = function(chiavi) {
         relazioni: 'label_links',
         campiPropri: 'label_own_fields',
         ordineCampi: 'reorder_title',
-        rimandiEsterni: 'cross_links_title'
+        rimandiEsterni: 'cross_links_title',
+        stiliData: 'modal_date_style'
     };
     const etichette = chiavi.map(k => strutturali[k] ? window.t(strutturali[k]) : window.etichettaCampo(k));
     mostraMessaggio(
@@ -330,6 +332,7 @@ window.caricaSchedaNelForm = function(id) {
     if (window.scriviOrdineCampiForm) window.scriviOrdineCampiForm(window.Model.ordineCampi(m));
     if (window.riordinoCampiAttivo && window.chiudiRiordinoCampi) window.chiudiRiordinoCampi(true);
     if (window.azzeraMemoriaCompilazione) window.azzeraMemoriaCompilazione();
+    if (window.caricaStiliForm) window.caricaStiliForm(m.stiliData);
     renderDynamicFields();
     
     (document.getElementById('form-segnatura') as HTMLInputElement).value = m.segnatura || '';

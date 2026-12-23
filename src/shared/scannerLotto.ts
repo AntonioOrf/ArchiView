@@ -14,7 +14,7 @@ const AVSL_FILTRI = ['migliora', 'grigi', 'bn'];
 const AVSL_CHIAVI_RISERVATE = [
   'id', 'cartella', 'tipoDocumento', 'allegati', 'allegato', 'allegatoTipo', 'lastModified',
   'modificatoDa', 'creatoDa', 'trascrizione', 'schemaVersion', 'relazioni', 'campiPropri',
-  'ordineCampi', 'provenienza', 'rimandiEsterni', 'tags', 'constructor', 'prototype'
+  'ordineCampi', 'provenienza', 'rimandiEsterni', 'stiliData', 'tags', 'constructor', 'prototype'
 ];
 
 const AVSL_LIMITI = {

@@ -211,4 +211,21 @@ assert.strictEqual(Copia.tipoCorrispondente(null, dest0.tipiDocumento), null);
   assert.strictEqual('rimandiEsterni' in m, false);
 }
 
+{
+  const tipo = { id: 't', nome: 'T', campi: ['quando', 'poi', 'vuota'], campiDef: {
+    quando: { id: 'quando', tipo: 'date' }, poi: { id: 'poi', tipo: 'date' }, vuota: { id: 'vuota', tipo: 'date' } } };
+  const stili = (ereditato, proprio, destinazioneStile) => {
+    const src = { archivio: { id: 'A', nome: 'A' }, tipo, contesto: { stileCartella: ereditato },
+      scheda: { id: 's', tipoDocumento: 't', segnatura: 'S', quando: '1300-02-01', poi: '1301-02-01', ...(proprio ? { stiliData: proprio } : {}) } };
+    const dest = { ...destinazione(), stiliCartelle: destinazioneStile ? { Rogiti: destinazioneStile } : {} };
+    return Copia.pianifica(src, dest, opzioni()).scheda;
+  };
+  assert.deepStrictEqual(stili('pisano', null, '').stiliData, { quando: 'pisano', poi: 'pisano' });
+  assert.deepStrictEqual(stili('', null, 'veneto').stiliData, { quando: 'moderno', poi: 'moderno' });
+  assert.deepStrictEqual(stili('pisano', { quando: 'veneto' }, 'veneto').stiliData, { poi: 'pisano' });
+  assert.strictEqual('stiliData' in stili('pisano', null, 'pisano'), false);
+  assert.strictEqual('stiliData' in stili('', null, ''), false);
+  assert.strictEqual('stiliData' in stili('', null, 'moderno'), false);
+}
+
 console.log('copiaScheda tests passed.');

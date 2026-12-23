@@ -320,4 +320,27 @@ const ids = (lista) => lista.map(m => m.id).sort();
   console.log('✅ Test 17: ordine dei campi a tre vie.');
 }
 
+{
+  const stili = (b, l, e, extra = {}) => Model.fondiDatabase(
+    { stiliCartelle: l, baseStruttura: { stiliCartelle: b }, ...extra }, { stiliCartelle: e }).stiliCartelle;
+  const p = { A: 'pisano' }, v = { A: 'veneto' }, f = { A: 'fiorentino' };
+  assert.deepStrictEqual(stili(p, p, v), v, 'cambia solo il remoto');
+  assert.deepStrictEqual(stili(p, v, p), v, 'cambia solo il locale');
+  assert.deepStrictEqual(stili(p, p, {}), {}, 'rimosso dal remoto');
+  assert.deepStrictEqual(stili(p, {}, p), {}, 'rimosso in locale');
+  assert.deepStrictEqual(stili(p, {}, v), {}, 'rimosso in locale e cambiato in remoto');
+  assert.deepStrictEqual(stili(p, v, {}), v, 'cambiato in locale e rimosso in remoto');
+  assert.deepStrictEqual(stili(p, v, f), v, 'conflitto: vince il locale');
+  assert.deepStrictEqual(stili(p, p, undefined), p, 'esterno senza la chiave');
+  assert.deepStrictEqual(stili(undefined, undefined, p), p, 'locale senza la chiave');
+  assert.deepStrictEqual(stili(undefined, { A: 'pisano', B: 'veneto' }, { A: 'fiorentino', C: 'nativita' }),
+    { A: 'pisano', B: 'veneto', C: 'nativita' }, 'base senza la chiave: unione');
+  assert.deepStrictEqual(stili(p, p, p, { deletedCartelle: ['A'] }), {}, 'cartella eliminata');
+  assert.deepStrictEqual(Model.fondiDatabase({}, {}).stiliCartelle, {});
+  const l = { stiliCartelle: { A: 'pisano' }, deletedCartelle: ['A'] };
+  Model.fondiDatabase(l, {});
+  assert.deepStrictEqual(l.stiliCartelle, { A: 'pisano' }, 'l\'ingresso resta intatto');
+  console.log('✅ Test 18: stili di datazione delle cartelle a tre vie.');
+}
+
 console.log('Tutti i test fondiDatabase passati con successo!');

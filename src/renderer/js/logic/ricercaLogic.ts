@@ -154,7 +154,8 @@ window.recordPassaFiltri = function(m, filtri) {
             .filter(d => d.tipo === 'date')
             .map(d => d.id);
         if (!campiData.length) return false;
-        const dentro = campiData.some(c => window.DataStorica.nelPeriodo(m[c], filtri.daAnno, filtri.aAnno));
+        const dentro = campiData.some(c => window.DataStorica.nelPeriodo(m[c], filtri.daAnno, filtri.aAnno,
+            window.Model.stileData(typeof appData !== 'undefined' ? appData : null, m, c)));
         if (!dentro) return false;
     }
 

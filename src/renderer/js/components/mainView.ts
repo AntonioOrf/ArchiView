@@ -92,7 +92,7 @@ function valoreMancante(m, campo) {
     const v = m[campo];
     if (v === null || v === undefined || String(v).trim() === '') return true;
     if (window.DataStorica && defCampoDi(m, campo).tipo === 'date') {
-        return window.DataStorica.chiaveOrdinamento(v) === null;
+        return window.DataStorica.chiaveOrdinamento(v, window.Model.stileData(appData, m, campo)) === null;
     }
     return false;
 }
@@ -107,8 +107,8 @@ function confrontaCampo(a, b, campo) {
     if (campo === 'allegati') return carteDi(a).length - carteDi(b).length;
     if (campo === 'trascrizione') return chiaveTrascrizione(a) - chiaveTrascrizione(b);
     if (campoEDataStorica(a, b, campo)) {
-        const ka = window.DataStorica.chiaveOrdinamento(a[campo]);
-        const kb = window.DataStorica.chiaveOrdinamento(b[campo]);
+        const ka = window.DataStorica.chiaveOrdinamento(a[campo], window.Model.stileData(appData, a, campo));
+        const kb = window.DataStorica.chiaveOrdinamento(b[campo], window.Model.stileData(appData, b, campo));
         if (ka === null && kb === null) return window.confrontaNaturale(a[campo], b[campo]);
         if (ka === null) return 1;
         if (kb === null) return -1;
@@ -578,7 +578,7 @@ function renderPannelloScheda() {
         }
         const testo = def.tipo === 'boolean' ? (typeof v === 'boolean' ? window.testoBooleano(v) : '') : cellaTestuale(m, def.id);
         if (!testo) continue;
-        const lettura = def.tipo === 'date' && typeof window.letturaDataBreve === 'function' ? window.letturaDataBreve(testo) : '';
+        const lettura = def.tipo === 'date' && typeof window.letturaDataBreve === 'function' ? window.letturaDataBreve(testo, window.Model.stileData(appData, m, def.id)) : '';
         campi.push({ etichetta, testo, lettura });
     }
 
@@ -626,6 +626,17 @@ function renderPannelloScheda() {
     if (window.lucide) lucide.createIcons({ nodes: [pannello] });
 }
 window.renderPannelloScheda = renderPannelloScheda;
+
+function notaData(m, campo: string, testo: string): string {
+    if (!testo || !window.DataStorica || defCampoDi(m, campo).tipo !== 'date') return '';
+    const con = window.DataStorica.analizza(testo, window.Model.stileData(appData, m, campo));
+    const moderna = window.DataStorica.analizza(testo, 'moderno');
+    if (con.da !== moderna.da || con.a !== moderna.a) {
+        const anni = [...new Set([con.da, con.a].filter(k => k !== null).map(k => window.DataStorica.annoDi(k)))];
+        return anni.join('–') + ' · ' + window.nomeStile(con.stile);
+    }
+    return con.latina && con.riconosciuta ? window.dataPerEsteso(con.da, con.a) : '';
+}
 
 function renderTabellaSchede(paginated) {
     const table = document.getElementById('manoscritti-table');
@@ -691,7 +702,8 @@ function renderTabellaSchede(paginated) {
 
         const celleCampi = visibili.map(c => {
             const testo = cellaTestuale(m, c);
-            return `<td class="cella-troncata cella-contenuto" title="${escapeHTML(testo)}">${escapeHTML(testo)}</td>`;
+            const nota = notaData(m, c, testo);
+            return `<td class="cella-troncata cella-contenuto" title="${escapeHTML(nota ? testo + ' · ' + nota : testo)}">${escapeHTML(testo)}${nota ? `<span class="cella-nota-data">${escapeHTML(nota)}</span>` : ''}</td>`;
         }).join('');
 
         tr.innerHTML = `

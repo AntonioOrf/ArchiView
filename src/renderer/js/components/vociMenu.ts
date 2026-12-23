@@ -153,6 +153,7 @@ window.vociMenuCartella = function(folderPath) {
         voci.push({ separator: true });
         voci.push({ label: window.t('menu_rename_short', 'Rinomina'), title: window.t('menu_rename_folder', 'Rinomina cartella'), icon: 'edit-2', onSelect: () => window.rinominaCartellaDaSidebar(folderPath) });
         voci.push({ label: window.t('menu_move_short', 'Sposta in…'), title: window.t('menu_move_folder', "Sposta la cartella in un'altra"), icon: 'folder-input', onSelect: () => window.apriSpostaCartella(folderPath) });
+        voci.push({ label: window.t('menu_date_style', 'Stile di datazione…'), icon: 'calendar', onSelect: () => window.apriStileCartella(folderPath) });
 
         const vociEsporta: any[] = [
             { label: window.t('menu_export_zip', 'Esporta ZIP'), title: window.t('tooltip_export_folder', 'Esporta cartella'), icon: 'upload', onSelect: () => window.esportaSpecificaCartella(folderPath) },

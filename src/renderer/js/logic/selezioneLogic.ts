@@ -209,11 +209,16 @@ window.incollaRecord = async function(targetFolderOverride) {
         const baseTarget = (targetFolder === 'ROOT' || targetFolder === '') ? nomeArchivioCopiato : `${targetFolder}/${nomeArchivioCopiato}`;
 
         const radice = window.copiedFolderPath;
+        const stiliCopiati = window.Model.copiaStiliCartella(appData, radice, baseTarget);
+        const tombe = appData.deletedCartelle;
+        if (tombe) appData.deletedCartelle = tombe.filter(c => !stiliCopiati.includes(c));
         try {
             const n = await duplicaSchede(manoscrittiDaCopiare, m => baseTarget + (m.cartella.startsWith(radice + '/') ? m.cartella.slice(radice.length) : ''));
             if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_archivio_duplicato_con_su", 'Archivio duplicato ({var0} schede).').replace("{var0}", String(n)), "success");
             window.copiedFolderPath = null;
         } catch (e) {
+            for (const c of stiliCopiati) window.Model.impostaStileCartella(appData, c, '');
+            if (tombe) appData.deletedCartelle = tombe;
             if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_errore_in_duplicazione_ar", "Errore in duplicazione archivio: ") + (e && e.message ? e.message : String(e)), "error");
         }
         return;

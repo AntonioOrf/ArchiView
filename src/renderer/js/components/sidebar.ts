@@ -99,7 +99,8 @@ function calcolaFirmaSidebar() {
         (window.alberoSecondario && window.alberoSecondario.modo) || 'nessuno',
         (window.alberoSecondario && window.alberoSecondario.campo) || '',
         (window.alberoSecondario && window.alberoSecondario.ordina) || 'segnatura',
-        String(window.carteDalTelefono ? window.carteDalTelefono.versione : 0)
+        String(window.carteDalTelefono ? window.carteDalTelefono.versione : 0),
+        JSON.stringify(appData.stiliCartelle || {})
     ];
     let righe = '';
     for (const m of (appData.manoscritti || [])) {
@@ -421,6 +422,16 @@ function renderSidebar() {
 
         riga.appendChild(spanToggle);
         riga.appendChild(testo);
+
+        const stileProprio = !isRadice && appData.stiliCartelle && appData.stiliCartelle[fullPath];
+        if (stileProprio) {
+            testo.classList.add('sidebar-nome-con-stile');
+            const segnoStile = document.createElement('span');
+            segnoStile.className = 'sidebar-stile';
+            segnoStile.textContent = window.nomeStile(stileProprio);
+            segnoStile.title = segnoStile.textContent;
+            riga.appendChild(segnoStile);
+        }
         
         const actionContainer = document.createElement('div');
         actionContainer.className = "opacity-0 group-hover:opacity-100 focus-within:opacity-100 flex items-center transition-opacity";

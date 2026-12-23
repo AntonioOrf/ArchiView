@@ -209,6 +209,7 @@ function popolaCampiDinamici(definizioni, valori) {
             el.value = String(m[campoId]);
         }
     });
+    window.aggiornaLettureDate();
 }
 window.popolaCampiDinamici = popolaCampiDinamici;
 
@@ -349,13 +350,9 @@ function renderDynamicFields() {
             el.placeholder = pStr || window.t('placeholder_data_storica', 'Es. 12 maggio 1340, c. 1340, sec. XIV in.');
             div.appendChild(el);
 
-            const riscontro = document.createElement('p');
-            riscontro.className = 'riscontro-data';
-            riscontro.id = el.id + '-riscontro';
-            div.appendChild(riscontro);
-            const aggiorna = () => window.aggiornaRiscontroData(el.id);
-            el.addEventListener('input', aggiorna);
-            aggiorna();
+            el.dataset.campoData = campoId;
+            div.appendChild(creaControlliStile(el, campoId));
+            el.addEventListener('input', () => window.aggiornaRiscontroData(el.id));
 
         } else {
             div.appendChild(label);
@@ -378,41 +375,276 @@ function renderDynamicFields() {
         container.appendChild(div);
     });
 
+    window.aggiornaLettureDate();
     if (window.lucide) lucide.createIcons({ nodes: [container] });
 }
 
+const AV_NUMERI_INDIZIONE = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV'];
+
+let _stiliForm: { [campoId: string]: string } = {};
+
+window.caricaStiliForm = function(stili) {
+    _stiliForm = { ...(stili || {}) };
+};
+
+window.stiliDelForm = function() {
+    return Object.keys(_stiliForm).length ? { ..._stiliForm } : undefined;
+};
+
+function stileCartellaForm(): string {
+    const select = document.getElementById('form-cartella') as HTMLSelectElement | null;
+    return window.Model.stileCartella(appData, select ? select.value : '');
+}
+
+window.nomeStile = function(stile) {
+    const nomi = {
+        moderno: window.t('date_style_short_moderno', 'moderno'),
+        fiorentino: window.t('date_style_short_fiorentino', 'fiorentino'),
+        pisano: window.t('date_style_short_pisano', 'pisano'),
+        veneto: window.t('date_style_short_veneto', 'veneto'),
+        nativita: window.t('date_style_short_nativita', 'della Natività'),
+        bizantino: window.t('date_style_short_bizantino', 'bizantino')
+    };
+    return nomi[stile] || stile;
+};
+
+window.opzioniStile = function() {
+    return [
+        ['moderno', window.t('date_style_moderno', 'Moderno (1 gennaio)')],
+        ['fiorentino', window.t('date_style_fiorentino', 'Fiorentino (25 marzo, dopo)')],
+        ['pisano', window.t('date_style_pisano', 'Pisano (25 marzo, prima)')],
+        ['veneto', window.t('date_style_veneto', 'Veneto (1 marzo)')],
+        ['nativita', window.t('date_style_nativita', 'Natività (25 dicembre)')],
+        ['bizantino', window.t('date_style_bizantino', 'Bizantino (1 settembre)')]
+    ];
+};
+
+function nomeMese(mese: number): string {
+    return new Intl.DateTimeFormat(window.localeAttuale(), { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2001, mese - 1, 15)));
+}
+
+function giornoPerEsteso(k: number): string {
+    return (k % 100) + ' ' + nomeMese(Math.floor(k / 100) % 100) + ' ' + Math.floor(k / 10000);
+}
+
+window.dataPerEsteso = function(da, a) {
+    const anno = (k) => (k === null ? '…' : String(window.DataStorica.annoDi(k)));
+    if (da === null || a === null) return anno(da) + '–' + anno(a);
+    if (da === a) return giornoPerEsteso(da);
+    if (da % 100 === 1 && a % 100 >= 28 && Math.floor(da / 100) === Math.floor(a / 100)) {
+        return nomeMese(Math.floor(da / 100) % 100) + ' ' + anno(da);
+    }
+    if (da % 10000 === 101 && a % 10000 === 1231) return anno(da) === anno(a) ? anno(da) : anno(da) + '–' + anno(a);
+    return giornoPerEsteso(da) + ' – ' + giornoPerEsteso(a);
+};
+
+function creaControlliStile(el: HTMLInputElement, campoId: string): HTMLElement {
+    const contenitore = document.createElement('div');
+    contenitore.className = 'data-stile';
+
+    const riga = document.createElement('div');
+    riga.className = 'data-stile-riga';
+    const etichetta = document.createElement('label');
+    etichetta.className = 'data-stile-nota';
+    etichetta.htmlFor = el.id + '-stile';
+    etichetta.textContent = window.t('date_style', 'Stile');
+    const select = document.createElement('select');
+    select.id = el.id + '-stile';
+    select.className = 'data-stile-select';
+    const ereditato = document.createElement('span');
+    ereditato.className = 'data-stile-nota';
+    ereditato.id = el.id + '-ereditato';
+    riga.append(etichetta, select, ereditato);
+
+    const riscontro = document.createElement('p');
+    riscontro.className = 'riscontro-data';
+    riscontro.id = el.id + '-riscontro';
+    riscontro.setAttribute('aria-live', 'polite');
+    const indizione = document.createElement('p');
+    indizione.className = 'riscontro-data';
+    indizione.id = el.id + '-indizione';
+    indizione.setAttribute('aria-live', 'polite');
+    const riquadro = document.createElement('div');
+    riquadro.className = 'riquadro-info riquadro-stile';
+    riquadro.id = el.id + '-suggerimento';
+    riquadro.hidden = true;
+
+    select.addEventListener('change', () => {
+        if (!select.value || select.value === stileCartellaForm()) delete _stiliForm[campoId];
+        else _stiliForm[campoId] = select.value;
+        window.aggiornaRiscontroData(el.id);
+    });
+
+    contenitore.append(riga, riscontro, indizione, riquadro);
+    return contenitore;
+}
+
+function aggiornaSelectStile(idControllo: string, campoId: string): string {
+    const select = document.getElementById(idControllo + '-stile') as HTMLSelectElement;
+    const cartella = stileCartellaForm();
+    const conVuota = !cartella;
+    if (!select.options.length || (select.options[0].value === '') !== conVuota) {
+        select.replaceChildren();
+        const voci = conVuota ? [['', window.t('date_style_none', 'Stile non indicato')]] : [];
+        for (const [valore, nome] of voci.concat(window.opzioniStile())) select.add(new Option(nome, valore));
+    }
+    const effettivo = _stiliForm[campoId] || cartella;
+    select.value = effettivo;
+    document.getElementById(idControllo + '-ereditato').textContent =
+        !_stiliForm[campoId] && cartella ? window.t('date_style_inherited', 'dalla cartella') : '';
+    return effettivo;
+}
+
+function scriviTesto(el: HTMLElement, testo: string, avviso: boolean) {
+    if (el.textContent !== testo) el.textContent = testo;
+    el.classList.toggle('non-letta', avviso);
+}
+
+function mostraSuggerimento(idControllo: string, testo: string, stile: string) {
+    const riquadro = document.getElementById(idControllo + '-suggerimento');
+    const luoghi = ['dataTopica', 'magistratura']
+        .map(id => (document.getElementById(idControlloCampo(id)) as HTMLInputElement | null)?.value || '')
+        .filter(Boolean);
+    const s = testo ? window.DataStorica.suggerimentoStile(testo, stile, luoghi) : null;
+    if (!s) {
+        riquadro.hidden = true;
+        riquadro.dataset.firma = '';
+        riquadro.replaceChildren();
+        return null;
+    }
+    const moderna = window.DataStorica.analizza(testo);
+    const inizio = {
+        fiorentino: window.t('date_start_fiorentino', 'il 25 marzo'),
+        pisano: window.t('date_start_pisano', 'il 25 marzo dell\'anno prima'),
+        veneto: window.t('date_start_veneto', 'il 1 marzo'),
+        nativita: window.t('date_start_nativita', 'il 25 dicembre dell\'anno prima'),
+        bizantino: window.t('date_start_bizantino', 'il 1 settembre dell\'anno prima')
+    };
+    const lingua = window.linguaAttuale === 'en' ? 'en' : 'it';
+    const frasi = [(s.regione
+        ? window.t('date_suggest_region', 'In {var0} l\'anno cominciava {var3} ({var1}). In stile moderno questa data è il {var2}.')
+        : window.t('date_suggest', 'A {var0} l\'anno cominciava {var3} ({var1}). In stile moderno questa data è il {var2}.'))
+        .replace('{var0}', s.citta)
+        .replace('{var3}', inizio[s.stile])
+        .replace('{var1}', s.periodo[lingua])
+        .replace('{var2}', giornoPerEsteso(s.chiave))];
+    if (s.indizioneConferma) {
+        frasi.push(window.t('date_suggest_confirm', 'L\'indizione {var0} lo conferma: il {var1} sarebbe la {var2}.')
+            .replace('{var0}', AV_NUMERI_INDIZIONE[moderna.indizione] || String(moderna.indizione))
+            .replace('{var1}', giornoPerEsteso(moderna.da))
+            .replace('{var2}', AV_NUMERI_INDIZIONE[s.indizioneSenza]));
+    }
+    const usa = window.t('date_suggest_use', 'Usa lo stile {var0}').replace('{var0}', window.nomeStile(s.stile));
+    const firma = frasi.concat(usa, String(s.pagina)).join('|');
+    riquadro.hidden = false;
+    if (riquadro.dataset.firma === firma) return s;
+    riquadro.dataset.firma = firma;
+
+    const azioni = document.createElement('div');
+    azioni.className = 'data-stile-riga';
+    const select = document.getElementById(idControllo + '-stile') as HTMLSelectElement;
+    const bottone = (classe: string, nome: string, valore: string) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn ' + classe;
+        b.textContent = nome;
+        b.addEventListener('click', () => {
+            select.value = valore;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+            select.focus();
+        });
+        return b;
+    };
+    const fonte = document.createElement('span');
+    fonte.className = 'data-stile-nota data-stile-fonte';
+    fonte.textContent = 'Cappelli 1930, p. ' + s.pagina;
+    azioni.append(
+        bottone('btn-primary', usa, s.stile),
+        bottone('btn-secondary', window.t('date_suggest_keep', 'Lascia la data com\'è'), 'moderno'),
+        fonte);
+    riquadro.replaceChildren(...frasi.map(f => {
+        const p = document.createElement('p');
+        p.textContent = f;
+        return p;
+    }), azioni);
+    return s;
+}
+
+function testoIndizione(testo: string, stile: string): { testo: string; avviso: boolean } {
+    const v = testo ? window.DataStorica.verificaIndizione(testo, stile) : null;
+    if (!v) return { testo: '', avviso: false };
+    const romano = (n: number) => AV_NUMERI_INDIZIONE[n] || String(n);
+    if (v.esito === 'romana') {
+        return { testo: window.t('date_indiction_roman', 'Indizione {var0}: torna con la romana.').replace('{var0}', romano(v.numero)), avviso: false };
+    }
+    if (v.esito === 'altra') {
+        const usi = {
+            greca: window.t('date_usage_greca', 'greco'),
+            senese: window.t('date_usage_senese', 'senese'),
+            bedana: window.t('date_usage_bedana', 'bedano'),
+            genovese: window.t('date_usage_genovese', 'genovese')
+        };
+        const sistemi = {
+            greca: window.t('date_system_greca', 'la greca'),
+            senese: window.t('date_system_senese', 'la senese'),
+            bedana: window.t('date_system_bedana', 'la bedana'),
+            genovese: window.t('date_system_genovese', 'la genovese')
+        };
+        const frase = v.sistemi.length === 1
+            ? window.t('date_indiction_other_one', 'Indizione {var0}: torna con l\'uso {var1}. La romana sarebbe {var2}.').replace('{var1}', usi[v.sistemi[0]])
+            : window.t('date_indiction_other_many', 'Indizione {var0}: torna con {var1}. La romana sarebbe {var2}.').replace('{var1}', v.sistemi.map(k => sistemi[k]).join(', '));
+        return { testo: frase.replace('{var0}', romano(v.numero)).replace('{var2}', romano(v.romana)), avviso: false };
+    }
+    const altre = v.altre.map(romano).join(', ');
+    const attese = altre
+        ? window.t('date_indiction_other_uses', '{var0} ({var1} in altri usi)').replace('{var0}', romano(v.romana)).replace('{var1}', altre)
+        : romano(v.romana);
+    const d = window.DataStorica.analizza(testo, stile);
+    const frase = d.da === d.a
+        ? window.t('date_indiction_wrong_day', 'Indizione {var0}: il {var1} ci si aspetta {var2}. Controlla l\'anno o la lettura.').replace('{var1}', giornoPerEsteso(d.da))
+        : window.t('date_indiction_wrong', 'Indizione {var0}: per questa data ci si aspetta {var2}. Controlla l\'anno o la lettura.');
+    return { testo: frase.replace('{var0}', romano(v.numero)).replace('{var2}', attese), avviso: true };
+}
+
 window.aggiornaRiscontroData = function(idControllo) {
-    const el = document.getElementById(idControllo);
+    const el = document.getElementById(idControllo) as HTMLInputElement | null;
     const box = document.getElementById(idControllo + '-riscontro');
     if (!el || !box || !window.DataStorica) return;
 
     const testo = String(el.value || '').trim();
-    if (!testo) { box.textContent = ''; box.classList.remove('non-letta'); return; }
+    const stile = aggiornaSelectStile(idControllo, el.dataset.campoData);
+    const l = testo ? letturaData(testo, stile) : null;
+    if (!l) scriviTesto(box, '', false);
+    else if (l.stato === 'non-letta') scriviTesto(box, window.t('date_not_read', 'Datazione non interpretata: la scheda resterà in fondo agli ordinamenti cronologici.'), true);
+    else if (l.stato === 'vuota') scriviTesto(box, window.t('date_none', 'Senza data.'), false);
+    else {
+        const applicato = l.stile && l.stile !== 'moderno'
+            ? ', ' + window.t('date_style_applied', 'stile {var0}').replace('{var0}', window.nomeStile(l.stile))
+            : '';
+        scriviTesto(box, window.t('date_read', 'Letta come: {var0} ({var1})')
+            .replace('{var0}', l.intervallo)
+            .replace('{var1}', l.qualificatore + applicato), false);
+    }
 
-    const l = letturaData(testo);
-    if (l.stato === 'non-letta') {
-        box.textContent = window.t('date_not_read', 'Datazione non interpretata: la scheda resterà in fondo agli ordinamenti cronologici.');
-        box.classList.add('non-letta');
-        return;
-    }
-    box.classList.remove('non-letta');
-    if (l.stato === 'vuota') {
-        box.textContent = window.t('date_none', 'Senza data.');
-        return;
-    }
-    box.textContent = window.t('date_read', 'Letta come: {var0} ({var1})')
-        .replace('{var0}', l.intervallo)
-        .replace('{var1}', l.qualificatore);
+    const suggerimento = mostraSuggerimento(idControllo, testo, stile);
+    const indizione = suggerimento && suggerimento.indizioneConferma ? { testo: '', avviso: false } : testoIndizione(testo, stile);
+    scriviTesto(document.getElementById(idControllo + '-indizione'), indizione.testo, indizione.avviso);
 };
 
-function letturaData(testo) {
-    const d = window.DataStorica.analizza(testo);
-    if (!d.riconosciuta) return { stato: 'non-letta', intervallo: '', qualificatore: '' };
-    if (d.da === null && d.a === null) return { stato: 'vuota', intervallo: '', qualificatore: '' };
-    const anno = (k) => (k === null ? '…' : String(window.DataStorica.annoDi(k)));
-    const intervallo = (d.da !== null && d.a !== null && window.DataStorica.annoDi(d.da) === window.DataStorica.annoDi(d.a))
-        ? anno(d.da)
-        : anno(d.da) + '–' + anno(d.a);
+window.aggiornaLettureDate = function() {
+    document.querySelectorAll<HTMLInputElement>('#form-dynamic-fields input[data-campo-data]')
+        .forEach(el => window.aggiornaRiscontroData(el.id));
+};
+
+['input', 'change'].forEach(evento => document.addEventListener(evento, (e) => {
+    const id = (e.target as HTMLElement).id;
+    if (id === 'form-cartella' || id === idControlloCampo('dataTopica') || id === idControlloCampo('magistratura')) window.aggiornaLettureDate();
+}));
+
+function letturaData(testo, stile) {
+    const d = window.DataStorica.analizza(testo, stile);
+    if (!d.riconosciuta) return { stato: 'non-letta', intervallo: '', qualificatore: '', stile: '' };
+    if (d.da === null && d.a === null) return { stato: 'vuota', intervallo: '', qualificatore: '', stile: '' };
     const etichette = {
         esatta: window.t('date_q_exact', 'data esatta'),
         anno: window.t('date_q_year', 'anno'),
@@ -422,13 +654,13 @@ function letturaData(testo) {
         intervallo: window.t('date_q_range', 'intervallo'),
         secolo: window.t('date_q_century', 'secolo')
     };
-    return { stato: 'ok', intervallo, qualificatore: etichette[d.qualificatore] || d.qualificatore };
+    return { stato: 'ok', intervallo: window.dataPerEsteso(d.da, d.a), qualificatore: etichette[d.qualificatore] || d.qualificatore, stile: d.stile };
 }
 
-window.letturaDataBreve = function(testo) {
+window.letturaDataBreve = function(testo, stile) {
     const s = String(testo || '').trim();
     if (!s || !window.DataStorica) return '';
-    const l = letturaData(s);
+    const l = letturaData(s, stile);
     return l.stato === 'ok' ? l.intervallo + ' · ' + l.qualificatore : '';
 };
 
@@ -458,6 +690,7 @@ window.aggiungiValoreAlVolo = function(vocabolarioId, idControllo) {
             sel.appendChild(opt);
         }
         sel.value = valore;
+        window.aggiornaLettureDate();
     };
     input.onkeydown = (e) => {
         if (e.key === 'Enter') { e.preventDefault(); fine(true); }
@@ -561,6 +794,7 @@ function resetForm() {
     document.getElementById('form-cartella').value = window.cartellaAttuale;
     applicaUltimoTipoDocumento();
     window.azzeraMemoriaCompilazione();
+    window.caricaStiliForm(null);
     renderDynamicFields();
     document.getElementById('form-title').textContent = window.t('title_new_record', 'Nuova scheda');
     window.aggiornaTitoloScheda();

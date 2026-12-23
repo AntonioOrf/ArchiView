@@ -12,6 +12,7 @@ type AvcsSorgente = {
     vocabolari?: { [id: string]: any };
     authority?: { [chiave: string]: any };
     segnatureRelazioni?: { [id: string]: string };
+    stileCartella?: string;
   };
 };
 
@@ -195,6 +196,15 @@ function avcsPianifica(sorgente: AvcsSorgente, destinazione: any, opzioni: AvcsO
       avvisi.add('trascrizioni_in_campo');
     }
   }
+
+  const stileDest = Model.stileCartella(db, o.cartella);
+  const stiliData: { [id: string]: string } = {};
+  for (const d of defsSorgente) {
+    if (d.tipo !== 'date' || !(d.id in valori)) continue;
+    const stile = (s.stiliData && s.stiliData[d.id]) || ctx.stileCartella || '';
+    if ((stile || 'moderno') !== (stileDest || 'moderno')) stiliData[d.id] = stile || 'moderno';
+  }
+  if (Object.keys(stiliData).length) scheda.stiliData = stiliData;
 
   Model.scriviCampiPropri(scheda, propri, tipoDest);
   if (Array.isArray(s.ordineCampi)) {

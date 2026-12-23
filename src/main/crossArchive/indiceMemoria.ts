@@ -54,6 +54,7 @@ type ContestoScheda = {
   vocabolari: { [id: string]: any };
   authority: { [chiave: string]: any };
   segnatureRelazioni: { [id: string]: string };
+  stileCartella: string;
 };
 
 interface IndiceArchivi {
@@ -161,7 +162,7 @@ function contestoScheda(db: any, m: any): ContestoScheda {
     const altra = (db.manoscritti || []).find((x: any) => x && String(x.id) === r.id);
     if (altra && altra.segnatura) segnatureRelazioni[r.id] = String(altra.segnatura);
   }
-  return { vocabolari: db.vocabolari && typeof db.vocabolari === 'object' ? db.vocabolari : {}, authority, segnatureRelazioni };
+  return { vocabolari: db.vocabolari && typeof db.vocabolari === 'object' ? db.vocabolari : {}, authority, segnatureRelazioni, stileCartella: Model.stileCartella(db, m.cartella) };
 }
 
 class IndiceMemoria implements IndiceArchivi {

@@ -312,4 +312,56 @@ const Model = require('../out/shared/model');
   assert.ok(esito.db.tipiDocumento.some(t => t.id === 'imbreviature'));
 }
 
-console.log('model: 21 gruppi di test OK');
+{
+  const db = { stiliCartelle: { A: 'pisano', 'A/B/C': 'veneto' } };
+  assert.strictEqual(Model.stileCartella(db, 'A'), 'pisano');
+  assert.strictEqual(Model.stileCartella(db, 'A/B'), 'pisano');
+  assert.strictEqual(Model.stileCartella(db, 'A/B/C/D'), 'veneto');
+  assert.strictEqual(Model.stileCartella(db, 'AB'), '');
+  assert.strictEqual(Model.stileCartella(db, ''), '');
+  assert.strictEqual(Model.stileCartella({}, 'A'), '');
+  assert.strictEqual(Model.stileCartella(db, 'constructor'), '');
+
+  const scheda = { cartella: 'A/B', stiliData: { datazione: 'fiorentino', altra: '' } };
+  assert.strictEqual(Model.stileData(db, scheda, 'datazione'), 'fiorentino');
+  assert.strictEqual(Model.stileData(db, scheda, 'altra'), 'pisano');
+  assert.strictEqual(Model.stileData(db, { cartella: 'A' }, 'datazione'), 'pisano');
+  assert.ok(Model.CHIAVI_SERVIZIO.includes('stiliData'));
+}
+
+{
+  const db = {};
+  Model.impostaStileCartella(db, 'A', '');
+  assert.strictEqual('stiliCartelle' in db, false);
+  Model.impostaStileCartella(db, 'A', 'pisano');
+  assert.deepStrictEqual(db.stiliCartelle, { A: 'pisano' });
+  Model.impostaStileCartella(db, 'A', '');
+  assert.deepStrictEqual(db.stiliCartelle, {});
+}
+
+{
+  const db = { stiliCartelle: { Not: 'pisano', 'Not/x': 'veneto', Notai: 'fiorentino' } };
+  Model.rinominaStiliCartella(db, 'Not', 'Fondo/Not');
+  assert.deepStrictEqual(db.stiliCartelle, { Notai: 'fiorentino', 'Fondo/Not': 'pisano', 'Fondo/Not/x': 'veneto' });
+}
+
+{
+  const db = { stiliCartelle: { A: 'pisano', 'A/x': 'veneto', AB: 'nativita', 'B/A/x': 'bizantino' } };
+  assert.deepStrictEqual(Model.copiaStiliCartella(db, 'A', 'B/A'), ['B/A']);
+  assert.deepStrictEqual(db.stiliCartelle, { A: 'pisano', 'A/x': 'veneto', AB: 'nativita', 'B/A/x': 'bizantino', 'B/A': 'pisano' });
+  Model.copiaStiliCartella(db, 'A', 'A/y/A');
+  assert.strictEqual(db.stiliCartelle['A/y/A'], 'pisano');
+  assert.strictEqual(db.stiliCartelle['A/y/A/x'], 'veneto');
+  assert.strictEqual('A/y/A/y/A' in db.stiliCartelle, false);
+}
+
+{
+  const db = { stiliCartelle: { A: 'pisano', 'A/x': 'veneto', AB: 'nativita' } };
+  const tolti = Model.togliStiliCartella(db, 'A');
+  assert.deepStrictEqual(tolti, { A: 'pisano', 'A/x': 'veneto' });
+  assert.deepStrictEqual(db.stiliCartelle, { AB: 'nativita' });
+  for (const [c, s] of Object.entries(tolti)) Model.impostaStileCartella(db, c, s);
+  assert.deepStrictEqual(db.stiliCartelle, { A: 'pisano', 'A/x': 'veneto', AB: 'nativita' });
+}
+
+console.log('model: 26 gruppi di test OK');

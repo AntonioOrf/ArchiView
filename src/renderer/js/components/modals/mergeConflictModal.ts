@@ -117,7 +117,8 @@
 
         c.campiConflitto.forEach(campo => {
             const conf = CONFIG_CAMPI[campo] ||
-                { label: campo === 'campiPropri' ? window.t('own_field_conflict', 'Campi propri della scheda') : campo };
+                { label: campo === 'campiPropri' ? window.t('own_field_conflict', 'Campi propri della scheda')
+                    : campo === 'stiliData' ? window.t('modal_date_style', 'Stile di datazione') : campo };
             const localVal = local[campo];
             const externalVal = external[campo];
 
@@ -171,6 +172,11 @@
         if (campo === 'trascrizione') {
             const doc = new DOMParser().parseFromString(valore, 'text/html');
             return doc.body.textContent || doc.body.innerText || window.t("merge_rich_transcription", "(Rich Transcription)");
+        }
+
+        if (campo === 'stiliData') {
+            return Object.entries<string>(valore).map(([id, stile]) =>
+                escapeHTML(window.etichettaCampo(id) + ': ' + window.nomeStile(stile))).join('<br>');
         }
 
         if (Array.isArray(valore)) {

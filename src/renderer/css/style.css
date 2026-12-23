@@ -2433,6 +2433,24 @@ label:has(> input[type="radio"]) {
     color: var(--color-warning, #b45309);
 }
 
+.data-stile { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; margin-top: 0.5rem; }
+.data-stile .riscontro-data { margin: 0; }
+.data-stile > p:empty { position: absolute; }
+.data-stile-riga { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.data-stile-nota { font-size: 12px; color: var(--color-text-muted); }
+.data-stile-fonte { margin-left: auto; }
+.data-stile-select { min-height: 32px; max-width: 100%; padding: 0.25rem 0.5rem; border: 1px solid var(--color-border-input); border-radius: 0; background: var(--color-bg-panel); color: var(--color-text-main); font-size: 13px; }
+.riquadro-stile { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.625rem 0.75rem; font-size: 13px; line-height: 1.45; color: var(--color-text-main); }
+.stile-cartella-esito { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.875rem; padding-top: 0.875rem; border-top: 1px solid var(--color-border-light); font-size: 13px; line-height: 1.45; }
+.riquadro-stile[hidden] { display: none; }
+.cella-nota-data { margin-left: 0.75rem; font-family: var(--font-mono); font-size: 12px; color: var(--color-text-muted); }
+.sidebar-row .sidebar-nome-con-stile { flex: 1 9999 auto; min-width: 5rem; }
+.sidebar-stile { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 400; color: var(--color-text-muted); }
+.sidebar-row:has(> .sidebar-stile) { position: relative; min-height: 32px; }
+.sidebar-stile + div { position: absolute; right: 0.375rem; }
+.sidebar-row:is(:hover, :focus-within) > .sidebar-stile { visibility: hidden; }
+.sidebar-row.active .sidebar-stile { color: var(--color-text-secondary); }
+
 .campo-editor-box { color: var(--color-text-main); }
 .campo-editor-box:not(.hidden) ~ #scheda-anteprima { display: none; }
 .scheda-anteprima { max-width: 44rem; }

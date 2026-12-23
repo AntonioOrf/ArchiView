@@ -66,6 +66,7 @@ type AVDatabase = {
   tipiDocumento: AVTipoDocumento[];
   deletedIds?: string[];
   deletedCartelle?: string[];
+  stiliCartelle?: { [percorsoCartella: string]: string };
   baseObjects?: { [id: string]: AVScheda };
   tagsAnagrafica?: { [chiave: string]: AVVoceTag };
   vocabolari?: { [id: string]: AVVocabolario };
@@ -88,7 +89,8 @@ const AV_CHIAVI_SERVIZIO = [
   'campiPropri',
   'ordineCampi',
   'provenienza',
-  'rimandiEsterni'
+  'rimandiEsterni',
+  'stiliData'
 ];
 
 const AV_TIPO_PREDEFINITO = 'imbreviature';
@@ -1462,6 +1464,65 @@ function avFondiTombstone(base: string[] | undefined, locale: string[] | undefin
   return new Set([...l, ...e].filter(x => !b.has(x) || (l.has(x) && e.has(x))));
 }
 
+function avStileValido(stile: any): boolean {
+  return typeof stile === 'string' && stile !== '';
+}
+
+function avStileCartella(db: any, cartella: any): string {
+  const stili = (db && db.stiliCartelle) || {};
+  for (let c = String(cartella || ''); c; c = c.slice(0, Math.max(c.lastIndexOf('/'), 0))) {
+    if (Object.prototype.hasOwnProperty.call(stili, c) && avStileValido(stili[c])) return stili[c];
+  }
+  return '';
+}
+
+function avStileData(db: any, scheda: any, campoId: string): string {
+  const proprio = scheda && scheda.stiliData && scheda.stiliData[campoId];
+  return avStileValido(proprio) ? proprio : avStileCartella(db, scheda && scheda.cartella);
+}
+
+function avImpostaStileCartella(db: any, cartella: string, stile: string): void {
+  if (!cartella) return;
+  if (avStileValido(stile)) (db.stiliCartelle || (db.stiliCartelle = {}))[cartella] = stile;
+  else if (db.stiliCartelle) delete db.stiliCartelle[cartella];
+}
+
+function avStiliSotto(db: any, cartella: string): [string, string][] {
+  return Object.entries<string>((db && db.stiliCartelle) || {}).filter(([c]) => c === cartella || c.startsWith(cartella + '/'));
+}
+
+function avRinominaStiliCartella(db: any, vecchio: string, nuovo: string): void {
+  const voci = avStiliSotto(db, vecchio);
+  for (const [c] of voci) delete db.stiliCartelle[c];
+  for (const [c, stile] of voci) db.stiliCartelle[nuovo + c.slice(vecchio.length)] = stile;
+}
+
+function avCopiaStiliCartella(db: any, da: string, a: string): string[] {
+  const aggiunte: string[] = [];
+  for (const [c, stile] of avStiliSotto(db, da)) {
+    const copia = a + c.slice(da.length);
+    if (Object.prototype.hasOwnProperty.call(db.stiliCartelle, copia)) continue;
+    db.stiliCartelle[copia] = stile;
+    aggiunte.push(copia);
+  }
+  return aggiunte;
+}
+
+function avTogliStiliCartella(db: any, cartella: string): { [percorsoCartella: string]: string } {
+  const voci = avStiliSotto(db, cartella);
+  for (const [c] of voci) delete db.stiliCartelle[c];
+  return Object.fromEntries(voci);
+}
+
+function avFondiStiliCartelle(base: any, locale: any, esterno: any, eliminate: Set<string>): { [percorsoCartella: string]: string } {
+  const fuso = esterno === undefined ? { ...locale }
+    : locale === undefined ? { ...esterno }
+    : base === undefined ? { ...esterno, ...locale }
+    : avFondiChiavi(base, locale, esterno).fuso;
+  for (const c of eliminate) delete fuso[c];
+  return fuso;
+}
+
 function avFondiDatabase(locale: any, esterno: any, risolte: any[] = []) {
   const l = locale || {};
   const e = esterno || {};
@@ -1525,6 +1586,7 @@ function avFondiDatabase(locale: any, esterno: any, risolte: any[] = []) {
   return {
     cartelle: Array.from(cartelle).sort(),
     deletedCartelle: Array.from(deletedCartelle),
+    stiliCartelle: avFondiStiliCartelle(bS?.stiliCartelle, l.stiliCartelle, e.stiliCartelle, deletedCartelle),
     tagsAnagrafica: avFondiMappa(bS && bS.tagsAnagrafica, l.tagsAnagrafica, e.tagsAnagrafica, avUnisciAnagraficheTag),
     vocabolari: avFondiMappa(bS && bS.vocabolari, l.vocabolari, e.vocabolari, avUnisciVocabolari),
     authority: avFondiMappa(bS && bS.authority, l.authority, e.authority, avUnisciAuthority),
@@ -1724,6 +1786,12 @@ function avMigraDatabase(grezzo: any): AVEsitoMigrazione {
 const ArchiViewModel = {
   SCHEMA_VERSION: ARCHIVIEW_SCHEMA_VERSION,
   CHIAVI_SERVIZIO: AV_CHIAVI_SERVIZIO,
+  stileCartella: avStileCartella,
+  stileData: avStileData,
+  impostaStileCartella: avImpostaStileCartella,
+  rinominaStiliCartella: avRinominaStiliCartella,
+  copiaStiliCartella: avCopiaStiliCartella,
+  togliStiliCartella: avTogliStiliCartella,
   TIPO_PREDEFINITO: AV_TIPO_PREDEFINITO,
   MIGRAZIONI: AV_MIGRAZIONI,
   TIPI_CAMPO: AV_TIPI_CAMPO,
