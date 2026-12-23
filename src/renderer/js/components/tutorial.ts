@@ -24,7 +24,7 @@ window.avviaTutorial = async function () {
     }
     const isCloud = !!(window.statoCloud && window.statoCloud.vaultCloud);
 
-    if (typeof appData !== 'undefined' && !isTutorialWorkspace) {
+    if (typeof appData !== 'undefined' && (!isTutorialWorkspace || !appData.manoscritti?.length)) {
         if (!appData.manoscritti) appData.manoscritti = [];
         const isEmptyOrFake = appData.manoscritti.length === 0 ||
             (appData.manoscritti.length === 1 && appData.manoscritti[0].id === 'test-doc-tutorial');
@@ -76,27 +76,64 @@ window.avviaTutorial = async function () {
         }
     }
 
+    const SCHEDA_RESA = '#manoscritti-table-wrap:not(.hidden) .card-scheda td:first-child, #manoscritti-grid:not(.hidden) .card-scheda';
+
+    function apriCartella(cartella: string) {
+        if (window.cartellaAttuale === cartella) return;
+        window.cartellaAttuale = cartella;
+        if (!window.cartelleEspanse) window.cartelleEspanse = new Set();
+        let percorso = cartella;
+        while (percorso) {
+            window.cartelleEspanse.add(percorso);
+            percorso = percorso.substring(0, percorso.lastIndexOf('/'));
+        }
+    }
+
+    function ridisegna() {
+        if (window.renderSidebar) window.renderSidebar();
+        if (window.renderMain) window.renderMain();
+    }
+
+    function seleziona(record) {
+        window.selectedRecords = [record.id];
+        window.lastSelectedId = record.id;
+        ridisegna();
+    }
+
+    function mostraUnaScheda() {
+        if (document.querySelector('.tutorial-modifica-btn')) return;
+        if (!document.querySelector(SCHEDA_RESA)) {
+            const primo = appData.manoscritti[0];
+            if (!primo) return;
+            window.azzeraFiltriRicerca();
+            apriCartella(primo.cartella || '');
+            ridisegna();
+        }
+        const id = document.querySelector(SCHEDA_RESA)?.closest('.card-scheda')?.id;
+        const record = appData.manoscritti.find(m => 'card-' + m.id === id);
+        if (record) seleziona(record);
+    }
+
+    const conUnaScheda = () => {
+        mostraUnaScheda();
+        window.dInstance?.moveNext();
+    };
+
     if (typeof appData !== 'undefined' && appData.manoscritti && appData.manoscritti.length > 0) {
         const testRecord = appData.manoscritti.find(m => m.id === 'TUTORIAL_1' || m.id === 'test-doc-tutorial');
         if (testRecord && testRecord.cartella) {
-            if (window.cartellaAttuale !== testRecord.cartella) {
-                window.cartellaAttuale = testRecord.cartella;
-                if (!window.cartelleEspanse) window.cartelleEspanse = new Set();
-                window.cartelleEspanse.add(testRecord.cartella);
-                let parentPath = testRecord.cartella;
-                while (parentPath.includes('/')) {
-                    parentPath = parentPath.substring(0, parentPath.lastIndexOf('/'));
-                    window.cartelleEspanse.add(parentPath);
-                }
-            }
-            window.selectedRecords = [testRecord.id];
-            window.lastSelectedId = testRecord.id;
-            if (window.renderSidebar) window.renderSidebar();
-            if (window.renderMain) window.renderMain();
+            apriCartella(testRecord.cartella);
+            seleziona(testRecord);
         }
     }
 
     let stepAC = null;
+
+    function chiudi() {
+        stepAC?.abort();
+        stepAC = null;
+        window.dInstance?.destroy();
+    }
 
     function attachOnce(el, delay = 150) {
         stepAC?.abort();
@@ -129,7 +166,7 @@ window.avviaTutorial = async function () {
             element: 'header',
             popover: {
                 title: window.t('tut_toolbar_title', 'Barra degli strumenti'),
-                description: window.t('tut_toolbar_desc', 'A sinistra i pannelli di navigazione (cartelle, ricerca, tag, modifiche, storico); a destra lo stato della sincronizzazione cloud. Le azioni sui documenti sono nella barra sopra l\'elenco.'),
+                description: window.t('tut_toolbar_desc', 'A sinistra i pannelli di navigazione (cartelle, ricerca e tag; negli archivi cloud anche modifiche e storico), al centro la ricerca rapida, a destra le scansioni dal telefono, la condivisione, la guida e le impostazioni. Lo stato del cloud è nella barra in basso. Le azioni sui documenti sono nella barra sopra l\'elenco.'),
                 side: "bottom",
                 align: 'start'
             }
@@ -207,7 +244,7 @@ window.avviaTutorial = async function () {
             element: '#cloud-status-btn',
             popover: {
                 title: window.t('tut_cloud_sync_title', 'Stato della sincronizzazione'),
-                description: window.t('tut_cloud_sync_desc', 'Qui vedi in una riga lo stato dell\'archivio remoto: sincronizzato, aggiornamenti in entrata o modifiche locali da inviare. Il clic apre Fetch, Scarica, Carica e il collegamento al Controllo Modifiche.'),
+                description: window.t('tut_cloud_sync_desc', 'Qui vedi in una riga lo stato dell\'archivio remoto: sincronizzato, aggiornamenti in entrata o modifiche locali da inviare. Il clic apre «Controlla aggiornamenti», «Ricevi modifiche», «Invia modifiche» e «Vedi modifiche».'),
                 side: "bottom",
                 align: 'start'
             }
@@ -320,6 +357,16 @@ window.avviaTutorial = async function () {
     });
 
     steps.push({
+        element: '#btn-scansioni',
+        popover: {
+            title: window.t('tut_scan_title', 'Dal telefono'),
+            description: window.t('tut_scan_desc', 'Qui arrivano le pagine fotografate con ArchiScanner, l\'app per Android, via Wi-Fi o Google Drive. Da questo pannello le assegni a una scheda.'),
+            side: "bottom",
+            align: 'end'
+        }
+    });
+
+    steps.push({
         element: '[data-tab="folders"]',
         popover: {
             title: window.t('tut_nav_return_title', 'Torna alle cartelle'),
@@ -368,19 +415,21 @@ window.avviaTutorial = async function () {
         element: '#context-overflow-slot button',
         popover: {
             title: window.t('tut_palette_title', 'Comandi rapidi'),
-            description: window.t('tut_palette_desc', 'Ctrl+K apre l\'elenco dei comandi: da un unico campo raggiungi una scheda, una cartella, una nuova scheda di un tipo preciso o qualunque altra azione. Il tasto ? mostra tutte le scorciatoie. Entrambi sono anche in questo menu.'),
+            description: window.t('tut_palette_desc', 'Ctrl+K apre l\'elenco dei comandi: da un unico campo raggiungi una scheda, una cartella, una nuova scheda di un tipo preciso o qualunque altra azione, compresa la Concordanza, che elenca ogni occorrenza di una parola nelle trascrizioni con il suo contesto. Il tasto ? mostra tutte le scorciatoie. Entrambi sono anche in questo menu.'),
             side: "bottom",
-            align: 'end'
+            align: 'end',
+            onNextClick: conUnaScheda
         }
     });
 
     steps.push({
-        element: '.card-scheda',
+        element: SCHEDA_RESA,
         popover: {
             title: window.t('tut_bulk_title', 'Azioni su più schede'),
             description: window.t('tut_bulk_desc', 'Ctrl+clic e Maiusc+clic selezionano più schede; Ctrl+A prende tutti i risultati del filtro, anche delle pagine successive. Il menu del tasto destro applica l\'azione a tutta la selezione: spostare in una cartella, cambiare tipo di documento, aggiungere o togliere tag, sostituire testo in un campo. Prima di confermare vedi quante schede cambiano, e puoi annullare.'),
             side: 'bottom',
-            align: 'start'
+            align: 'start',
+            onNextClick: conUnaScheda
         }
     });
 
@@ -388,7 +437,7 @@ window.avviaTutorial = async function () {
         element: '.tutorial-modifica-btn',
         popover: {
             title: window.t('tut_card_edit_title', 'Aprire una scheda'),
-            description: window.t('tut_card_edit_desc', 'Il pulsante "Modifica" su una scheda apre i suoi metadati.'),
+            description: window.t('tut_card_edit_desc', 'Il pulsante "Modifica" della scheda selezionata apre i suoi metadati.'),
             side: "bottom",
             align: 'start',
             showButtons: ['close']
@@ -400,7 +449,7 @@ window.avviaTutorial = async function () {
         element: '#view-add',
         popover: {
             title: window.t('tut_editor_title', 'Modulo della scheda'),
-            description: window.t('tut_editor_desc', 'Qui compili i campi della scheda e gestisci i suoi allegati. I comandi di salvataggio restano sempre visibili. La freccia in alto a sinistra riporta all\'archivio.'),
+            description: window.t('tut_editor_desc', 'Qui compili i campi della scheda e gestisci i suoi allegati. Le date si scrivono come nel documento, anche in forma latina: sotto il campo leggi la data che ArchiView ha capito e scegli lo stile di datazione. I comandi di salvataggio restano sempre visibili. La freccia in alto a sinistra riporta all\'archivio.'),
             side: "left",
             align: 'start',
             showButtons: ['close']
@@ -413,7 +462,7 @@ window.avviaTutorial = async function () {
             stepAC?.abort();
             stepAC = new AbortController();
             const backBtn = document.getElementById('btn-back-to-list');
-            if (backBtn) backBtn.addEventListener('click', () => setTimeout(() => window.dInstance?.moveNext(), 150), { once: true, signal: stepAC.signal });
+            if (backBtn) backBtn.addEventListener('click', () => setTimeout(conUnaScheda, 150), { once: true, signal: stepAC.signal });
         },
         onPrevClick: () => {
             const vList = document.getElementById('view-list');
@@ -428,7 +477,7 @@ window.avviaTutorial = async function () {
         element: '.tutorial-trascrivi-btn',
         popover: {
             title: window.t('tut_transcribe_title', 'Trascrizione'),
-            description: window.t('tut_transcribe_desc', 'Ora clicca su "Trascrivi" in una scheda per aprire l\'ambiente di trascrizione.'),
+            description: window.t('tut_transcribe_desc', 'Ora clicca su "Trascrivi" per aprire l\'ambiente di trascrizione.'),
             side: "bottom",
             align: 'start',
             showButtons: ['close']
@@ -461,7 +510,7 @@ window.avviaTutorial = async function () {
         element: '#view-trascrizione',
         popover: {
             title: window.t('tut_transcribe_env_title', 'Ambiente di trascrizione'),
-            description: window.t('tut_transcribe_env_desc', 'L\'immagine del documento sta accanto all\'editor. Salva spesso con Ctrl+S. La freccia in alto a sinistra riporta all\'archivio.'),
+            description: window.t('tut_transcribe_env_desc', '«Fonte», «Affiancate» e «Testo» scelgono che cosa vedere. Il testo si salva da solo dopo una breve pausa e a ogni cambio di carta; «Annulla modifiche» lo riporta a com\'era all\'apertura o all\'ultimo Ctrl+S. Con «Formule e abbreviazioni» scrivi una tua sigla, premi Tab e compare il testo esteso. La freccia in alto a sinistra riporta all\'archivio.'),
             side: "over",
             align: 'start',
             showButtons: ['close']
@@ -510,17 +559,15 @@ window.avviaTutorial = async function () {
     window.dInstance = driverObj({
         showProgress: true,
         allowClose: false,
-        onCloseClick: () => { if (window.dInstance) window.dInstance.destroy(); },
+        onCloseClick: chiudi,
         showButtons: ['next', 'close'],
+        progressText: window.t('tut_progress', '{{current}} di {{total}}'),
         onPopoverRender: (popover) => {
             if (popover.closeButton) {
                 popover.closeButton.style.display = 'block';
             }
         },
-        onDestroyStarted: () => {
-            stepAC?.abort();
-            stepAC = null;
-        },
+        onDestroyStarted: chiudi,
         steps: steps,
         nextBtnText: window.t('tut_btn_next', 'Avanti'),
         prevBtnText: window.t('tut_btn_prev', 'Indietro'),
