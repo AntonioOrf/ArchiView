@@ -1,39 +1,32 @@
-## ArchiView 4.1.1 — Pages sent again from the phone
+## ArchiView 4.2.0 — Medieval dates, concordance and safer transcription
+
+### Before you update
+
+- **Shared archives**: from now on an invitation link works only once, on one PC, and expires after 7 days. Using a new invitation requires ArchiView 4.2.0: earlier versions cannot join. Existing members keep working and need no new invitation.
 
 ### New
 
-- **Pages sent again from ArchiScanner 0.5.1**: a page already sent can still be corrected on the phone (label, note, filter, crop) and sent to the computer again, on its own, in groups or all together.
+- **Medieval dates**: calends, nones and ides, `die V mensis februarii`, Roman numerals and double years such as `1290/91` are now read as exact dates. Your text is never changed.
+- **Dating styles**: Florentine, Pisan, Venetian, Nativity and Byzantine, set for a folder (right-click, "Dating style…") or for a single record. If the place is an Italian city listed in Cappelli's *Cronologia* (1930), ArchiView suggests its style and you decide.
+- **Indiction check**: when a date includes the indiction, the form tells you which reckonings it matches, or that the year or the reading needs checking.
+- **Concordance**: every occurrence of a word in the transcriptions of the open archive, with the text before and after it. Open it with Ctrl+K; a click takes you to the leaf.
+- **Transcription saves by itself**: after a short pause and at every change of leaf. "Undo changes" goes back to the text as it was when opened or at the last Ctrl+S. A transcription reopens at the leaf where you left off.
+- **Formulas and abbreviations**: keep your own list of short forms, type one in the transcription and press Tab to expand it.
+- **Search through expansions**: `domino` now finds `d(omi)no`, and `benedictus` finds `[be]nedictus`.
+- **Other spellings of a name**: add them in the register of people and places, and "Show the records mentioning it" looks for those too.
+- **Transcription progress**: the status bar shows how many leaves of the open folder are transcribed and how many are doubtful. Click to list them.
+- **Attachments in File Explorer**: "File explorer" in a record's menu, under "View", or by right-clicking an image, opens the folder that holds the file.
+- **New logo and icon.**
 
 ### Fixes
 
-- **Pages for an archive not on this PC**: under "For other archives", "Create archive…" now also appears for pages received over Wi-Fi for an archive that is not yet on the computer.
-- **Security**: updated the DOMPurify and minimatch libraries for two reported vulnerabilities.
+- **Sync and shared archives**: changes made by colleagues while a record or transcription is open are no longer overwritten, restored records reach everyone, and "Undo" keeps changes that arrived later.
+- **Deletions and conflicts**: deletions, transcriptions and field order are merged correctly, and resolving a conflict on attachments no longer affects the other ones.
+- **Google Drive**: an archive is never uploaded over another folder with the same name; ArchiView stops and explains what to do.
+- **Attachments of removed members**: they are uploaded again by the owner's PC, so new members can still download them.
+- **Scans from the phone**: scans that cannot be received are listed with the reason, and can be retried or discarded.
+- **Files**: an error in the trash, while importing a ZIP or while adding IIIF leaves no longer loses or overwrites files.
+- **Network archives**: an archive on a disconnected network drive no longer freezes the app.
+- **Security**: stricter checks on file paths, CSV headers and printing.
 
-## ArchiView 4.1.0 — Wi-Fi from the phone and page text
-
-### New
-
-- **Text recognized on the phone**: the text ArchiScanner reads on a page becomes the transcription of that sheet, without touching a transcription already written by hand.
-- **Guided Wi-Fi pairing**: in the "From the phone" panel, a QR code with step-by-step instructions pairs ArchiScanner with the computer. Wi-Fi stays on with the panel closed and turns off with "Stop Wi-Fi".
-- **Pages for other archives**: pages received over Wi-Fi for an archive other than the open one stay on the computer, under "For other archives", and go into the right archive with one click.
-- **Pages to sort at a glance**: the "From the phone" button shows how many pages are waiting to be sorted.
-
-### Fixes
-
-- **Damaged database on Drive**: sync stops without uploading anything and explains how to restore an earlier version from the history.
-- **Attachments missing on Drive**: a message lists the attachments that could not be downloaded, instead of failing silently.
-- **Moving to a Shared archive without Drive**: if the latest changes from Drive cannot be downloaded, you are asked to confirm before starting from the data on this computer.
-- **Archive created from the scanner panel**: it becomes a Personal backup right away, like those created on the phone.
-
-## ArchiView 4.0.5 — Scan notes
-
-### Fixes
-
-- **Sheet notes from the phone**: a note written on a page in ArchiScanner now reaches that sheet. It shows in a box over the image in the transcription view, can be edited or hidden, and appears as a caption in the documents gallery.
-- **Record note visible**: the note sent from the phone now shows in the form even for types without a Notes field, such as Notarial imbreviature, including records imported earlier.
-
-## ArchiView 4.0.4 — Archives created on the phone
-
-### New
-
-- **Archives created with ArchiScanner**: a new archive created on the phone shows up on Drive right away and opens on the computer from "Join a Shared Archive" → "Browse Google Drive…". If the folder is yours, the archive becomes a Personal backup instead of a Shared archive.
+ArchiScanner 0.6.0 for Android is released separately.

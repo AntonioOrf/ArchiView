@@ -1,3 +1,36 @@
+## ArchiView 4.2.0 — Date medievali, concordanza e trascrizione al sicuro
+
+### Prima di aggiornare
+
+- **Archivi condivisi**: d'ora in poi un link d'invito vale una volta sola, per un solo PC, e scade dopo 7 giorni. Per usare un invito nuovo serve ArchiView 4.2.0: con le versioni precedenti non si entra. Chi è già membro continua come prima, senza un nuovo invito.
+
+### Novità
+
+- **Date medievali**: calende, none e idi, `die V mensis februarii`, numeri romani e anni doppi come `1290/91` ora danno la data esatta. Il testo che scrivi non cambia mai.
+- **Stili di datazione**: fiorentino, pisano, veneto, della Natività e bizantino, da impostare su una cartella (tasto destro, «Stile di datazione…») o su una singola scheda. Se il luogo è una città italiana elencata nella *Cronologia* del Cappelli (1930), ArchiView propone il suo stile e decidi tu.
+- **Controllo dell'indizione**: se la data contiene l'indizione, il modulo dice con quali usi torna, oppure che conviene controllare l'anno o la lettura.
+- **Concordanza**: ogni occorrenza di una parola nelle trascrizioni dell'archivio aperto, con il testo che la precede e la segue. Si apre con Ctrl+K; un clic porta alla carta.
+- **La trascrizione si salva da sola**: dopo una breve pausa e a ogni cambio di carta. «Annulla modifiche» riporta il testo a com'era all'apertura o all'ultimo Ctrl+S. Una trascrizione si riapre alla carta dov'eri rimasto.
+- **Formule e abbreviazioni**: un elenco di sigle tue; ne scrivi una nella trascrizione, premi Tab e compare il testo esteso.
+- **Ricerca attraverso gli scioglimenti**: `domino` ora trova `d(omi)no`, e `benedictus` trova `[be]nedictus`.
+- **Altre grafie di un nome**: si aggiungono nell'anagrafica di persone e luoghi, e «Mostra le schede che la citano» cerca anche quelle.
+- **Avanzamento della trascrizione**: la barra di stato dice quante carte della cartella aperta sono trascritte e quante hanno dubbi. Con un clic le vedi in elenco.
+- **Allegati in Esplora risorse**: «Esplora risorse» nel menu della scheda, sotto «Vedi», o col tasto destro su un'immagine, apre la cartella che contiene il file.
+- **Nuovo logo e nuova icona.**
+
+### Correzioni
+
+- **Sincronizzazione e archivi condivisi**: le modifiche dei colleghi arrivate mentre una scheda o una trascrizione è aperta non vengono più sovrascritte, le schede ripristinate arrivano a tutti e «Annulla» conserva le modifiche arrivate dopo.
+- **Eliminazioni e conflitti**: eliminazioni, trascrizioni e ordine dei campi si uniscono nel modo giusto, e la scelta su un allegato in conflitto non tocca più gli altri.
+- **Google Drive**: un archivio non viene mai caricato sopra un'altra cartella con lo stesso nome; ArchiView si ferma e spiega che cosa fare.
+- **Allegati dei membri revocati**: il PC del titolare li ricarica, così chi entra dopo può ancora scaricarli.
+- **Scansioni dal telefono**: quelle che non si riescono a ricevere compaiono in un elenco con il motivo, e si possono ritentare o scartare.
+- **File**: un errore nel cestino, nell'importazione di uno ZIP o nell'aggiunta di carte IIIF non fa più perdere né sovrascrivere file.
+- **Archivi in rete**: un archivio su un disco di rete spento non blocca più l'app.
+- **Sicurezza**: controlli più stretti sui percorsi dei file, sulle intestazioni CSV e sulla stampa.
+
+ArchiScanner 0.6.0 per Android esce a parte.
+
 ## ArchiView 4.1.1 — Pagine rimandate dal telefono
 
 ### Novità
