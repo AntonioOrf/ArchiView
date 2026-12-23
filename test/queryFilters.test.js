@@ -146,6 +146,28 @@ function runTests() {
   assert.strictEqual(W.contaFiltriAvanzati({ tipo: 'x', sottocartelle: true, allegati: 'si' }), 3);
   console.log('OK Test 16: conteggio dei filtri avanzati attivi.');
 
+  const M = require('../out/shared/model');
+  W.Model = M;
+  W.testoRicercabile = m => W.normalizzaTesto(Object.values(m).join('\n'));
+  const ana = {};
+  M.salvaVoceAuthority(ana, 'persona', 'Bartolo da Sassoferrato', { varianti: ['Bartolo'], grafie: ['Bartholus'] });
+  M.salvaVoceAuthority(ana, 'persona', 'Giovanni "Nicolò"', {});
+  global.appData = ana;
+  const cita = (nome, testo) => W.recordPassaCampi({ note: testo }, W.analizzaQuery('cita:"' + nome + '"').campi);
+  assert.strictEqual(cita('Bartolo da Sassoferrato', 'teste Bartolo da  Sassoferrato.'), true);
+  assert.strictEqual(cita('Bartolo da Sassoferrato', 'dominus Bartholus, iudex'), true);
+  assert.strictEqual(cita('Bartolo da Sassoferrato', '(Bartolo)'), true);
+  assert.strictEqual(cita('Bartolo da Sassoferrato', 'Bartolomeo di Pietro'), false);
+  console.log('OK Test 17: cita: trova nome, variante e grafia a parola intera.');
+
+  assert.strictEqual(cita('Mario (notaio)', 'rogato da Mario (notaio)'), true);
+  assert.strictEqual(cita('Iacopo', 'ego Jacopo notarius'), true);
+  assert.strictEqual(cita('Iacopo', 'Iacopone'), false);
+  assert.strictEqual(cita('Giovanni Nicolò', 'ser Giouanni "Nicolo" fabbro'), true);
+  assert.strictEqual(cita('A.B', 'axb'), false);
+  console.log('OK Test 18: cita: con nome sconosciuto, v/j, accenti, virgolette e caratteri speciali.');
+  delete global.appData;
+
   console.log('\nqueryFilters: tutti i test superati.');
 }
 

@@ -185,3 +185,14 @@ window.collegaAuthorityArchivio = async function(tipo, nome, dati) {
     return true;
 };
 
+window.salvaGrafieArchivio = async function(tipo, nome, grafie) {
+    if (!window.Model.voceAuthority(appData, tipo, nome) && !grafie.some(g => g.trim())) return false;
+    const foto = _vcFotografia([]);
+    if (!window.Model.salvaVoceAuthority(appData, tipo, nome, { grafie })) return false;
+    await _vcApplica(
+        _vcT('undo_auth_forms', 'Grafie in anagrafica'),
+        _vcT('auth_forms_saved', 'Grafie salvate.'),
+        0, foto
+    );
+    return true;
+};

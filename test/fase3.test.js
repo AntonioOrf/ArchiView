@@ -321,4 +321,59 @@ test('3.5.15: le componenti sono i grappoli, dal più grande al più piccolo', (
   assert.deepStrictEqual(comp[0].sort(), ['r0', 'r1', 'r2']);
 });
 
+test('4.3.1: le grafie a mano si salvano, si rileggono e una lista vuota le toglie', () => {
+  const d = db([]);
+  assert.strictEqual(M.salvaVoceAuthority(d, 'persona', 'Bartolo', { grafie: [' Bartholus ', 'Bartholus', ''] }), true);
+  assert.deepStrictEqual(M.voceAuthority(d, 'persona', 'Bartolo').grafie, ['Bartholus']);
+  assert.strictEqual(M.salvaVoceAuthority(d, 'persona', 'Bartolo', { grafie: ['Bartholus'] }), false);
+  assert.strictEqual(M.salvaVoceAuthority(d, 'persona', 'Bartolo', { grafie: [] }), true);
+  assert.ok(!('grafie' in M.voceAuthority(d, 'persona', 'Bartolo')));
+});
+
+test('4.3.2: le grafie sopravvivono a collega e scollega Wikidata', () => {
+  const d = db([]);
+  M.salvaVoceAuthority(d, 'persona', 'Bartolo', { grafie: ['Bartholus'] });
+  M.salvaVoceAuthority(d, 'persona', 'Bartolo', { wikidata: 'Q1', viaf: '2', varianti: ['Bartolus'] });
+  assert.deepStrictEqual(M.voceAuthority(d, 'persona', 'Bartolo').grafie, ['Bartholus']);
+  M.salvaVoceAuthority(d, 'persona', 'Bartolo', { wikidata: '', viaf: '', varianti: [] });
+  assert.deepStrictEqual(M.voceAuthority(d, 'persona', 'Bartolo').grafie, ['Bartholus']);
+});
+
+test('4.3.3: la rinomina che unisce due voci unisce le grafie, anche se la nuova è collegata', () => {
+  const d = db([]);
+  M.salvaVoceAuthority(d, 'persona', 'Bartholus', { grafie: ['Bart.'] });
+  M.salvaVoceAuthority(d, 'persona', 'Bartolo', { wikidata: 'Q1', grafie: ['Bartolus'] });
+  M.rinominaAuthority(d, 'persona', 'Bartholus', 'Bartolo', campiDi(d));
+  assert.deepStrictEqual(M.voceAuthority(d, 'persona', 'Bartolo').grafie.slice().sort(), ['Bart.', 'Bartolus']);
+});
+
+test('4.3.4: unisciAuthority unisce le grafie senza toccare gli ingressi', () => {
+  const l = { 'persona:a': { chiave: 'persona:a', nome: 'A', tipo: 'persona', grafie: ['x'], modificato: 2 } };
+  const r = { 'persona:a': { chiave: 'persona:a', nome: 'A', tipo: 'persona', note: 'n', grafie: ['y'], modificato: 1 } };
+  const prima = JSON.stringify([l, r]);
+  assert.deepStrictEqual(M.unisciAuthority(l, r)['persona:a'].grafie, ['x', 'y']);
+  assert.strictEqual(JSON.stringify([l, r]), prima);
+  const senza = { 'persona:a': { chiave: 'persona:a', nome: 'A', tipo: 'persona', modificato: 3 } };
+  assert.strictEqual(M.unisciAuthority(senza, {})['persona:a'], senza['persona:a']);
+});
+
+test('4.3.5: nella fusione a tre vie una grafia tolta non risorge e quella aggiunta resta', () => {
+  const voce = (grafie, modificato) => ({ authority: { 'persona:a': Object.assign(
+    { chiave: 'persona:a', nome: 'A', tipo: 'persona', modificato }, grafie.length ? { grafie } : {}) } });
+  const fondi = (b, l, e) => M.fondiDatabase(Object.assign(db([], l), { baseStruttura: b }), db([], e)).authority['persona:a'];
+  assert.deepStrictEqual(fondi(voce(['x', 'y'], 1), voce(['y'], 2), voce(['x', 'y', 'z'], 3)).grafie.slice().sort(), ['y', 'z']);
+  assert.ok(!('grafie' in fondi(voce(['x'], 1), voce([], 2), voce(['x'], 1))));
+});
+
+test('4.3.6: formeAuthority raccoglie nome, varianti e grafie con il normalizzatore dato', () => {
+  const d = db([]);
+  M.salvaVoceAuthority(d, 'persona', 'Giovanni', { varianti: ['Iohannes'], grafie: ['Zuane'] });
+  const norm = (t) => t.toLowerCase().replace(/v/g, 'u').replace(/j/g, 'i');
+  assert.deepStrictEqual(M.formeAuthority(d, 'giouanni', norm), ['Giovanni', 'Iohannes', 'Zuane']);
+  assert.deepStrictEqual(M.formeAuthority(d, 'zuane', norm), ['Giovanni', 'Iohannes', 'Zuane']);
+  assert.deepStrictEqual(M.formeAuthority(d, 'ignoto', norm), ['ignoto']);
+  M.salvaVoceAuthority(d, 'persona', 'Iohannes', { grafie: ['Ianni'] });
+  assert.deepStrictEqual(M.formeAuthority(d, 'iohannes', norm), ['Iohannes', 'Ianni'], 'il nome di una voce vale più della variante di un\'altra');
+});
+
 console.log(`\n${passati} test superati.`);

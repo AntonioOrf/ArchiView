@@ -65,7 +65,8 @@ function _apRiga(voce) {
     riga.appendChild(nome);
 
     const ana = window.Model.voceAuthority(appData, voce.tipo, voce.nome);
-    if (ana && ana.varianti) nome.title = _apT('auth_variants', 'Varianti: {var0}').replace('{var0}', ana.varianti.join(', '));
+    const forme = [...((ana && ana.varianti) || []), ...((ana && ana.grafie) || [])];
+    if (forme.length) nome.title = _apT('auth_variants', 'Varianti: {var0}').replace('{var0}', forme.join(', '));
     for (const [k, url, etichetta] of [['wikidata', 'https://www.wikidata.org/wiki/', ''], ['viaf', 'https://viaf.org/viaf/', 'VIAF ']]) {
         if (!ana || !ana[k]) continue;
         const a = document.createElement('a');
@@ -103,10 +104,19 @@ function _apRiga(voce) {
     vedi.onclick = () => {
         window.chiudiAnagrafica();
         const input = document.getElementById('search-input');
-        if (input) input.value = '"' + voce.nome + '"';
+        if (input) input.value = 'cita:"' + voce.nome.replace(/"/g, '') + '"';
         if (typeof renderMain === 'function') renderMain();
     };
     riga.appendChild(vedi);
+
+    const grafie = document.createElement('button');
+    grafie.type = 'button';
+    grafie.className = 'btn btn-ghost btn-icon shrink-0';
+    grafie.title = _apT('auth_forms', 'Altre grafie');
+    grafie.setAttribute('aria-label', _apT('auth_forms', 'Altre grafie') + ': ' + voce.nome);
+    grafie.innerHTML = '<i data-lucide="spell-check" class="w-4 h-4"></i>';
+    grafie.onclick = () => _apGrafieInLoco(riga, voce, (ana && ana.grafie) || []);
+    riga.appendChild(grafie);
 
     const rinomina = document.createElement('button');
     rinomina.type = 'button';
@@ -125,6 +135,17 @@ function _apRinominaInLoco(riga, voce) {
         if (nuovo && nuovo !== voce.nome) await window.rinominaAuthorityArchivio(voce.tipo, voce.nome, nuovo);
         window.disegnaAnagrafica();
     });
+}
+
+function _apGrafieInLoco(riga, voce, grafie) {
+    rinominaInLoco(riga, '.auth-nome', grafie.join('; '), async (testo) => {
+        if (testo !== null) await window.salvaGrafieArchivio(voce.tipo, voce.nome, testo.split(';'));
+        window.disegnaAnagrafica();
+    });
+    const campo = riga.querySelector('input[type="text"]') as HTMLInputElement;
+    if (!campo) return;
+    campo.placeholder = _apT('auth_forms_field', 'Grafie separate da ;');
+    campo.setAttribute('aria-label', campo.placeholder);
 }
 
 let _apVoceCollega = null;

@@ -960,6 +960,7 @@ type AVAuthority = {
   wikidata?: string;
   viaf?: string;
   varianti?: string[];
+  grafie?: string[];
   modificato?: number;
 };
 
@@ -1061,8 +1062,10 @@ function avSalvaVoceAuthority(db: any, tipo: any, nome: any, dati?: any): boolea
   }
   const varianti = avVariantiAuthority(d.varianti !== undefined ? d.varianti : prima && prima.varianti);
   if (varianti.length) voce.varianti = varianti;
+  const grafie = avVariantiAuthority(d.grafie !== undefined ? d.grafie : prima && prima.grafie);
+  if (grafie.length) voce.grafie = grafie;
   const uguali = (k: string) => avUgualiJson((prima as any)[k], (voce as any)[k]);
-  if (prima && ['nome', 'note', 'wikidata', 'viaf', 'varianti'].every(uguali)) return false;
+  if (prima && ['nome', 'note', 'wikidata', 'viaf', 'varianti', 'grafie'].every(uguali)) return false;
   voce.modificato = Date.now();
   db.authority[chiave] = voce;
   return true;
@@ -1115,7 +1118,8 @@ function avRinominaAuthority(db: any, tipo: any, da: any, a: any, campiDi: any, 
     if (!nuovaVoce.wikidata && !nuovaVoce.viaf) {
       for (const k of ['wikidata', 'viaf', 'varianti']) if ((vecchiaVoce as any)[k]) esterni[k] = (vecchiaVoce as any)[k];
     }
-    avSalvaVoceAuthority(db, tipo, nuovo, { nome: nuovo, note: note || '', ...esterni });
+    const grafie = [...(nuovaVoce.grafie || []), ...(vecchiaVoce.grafie || [])];
+    avSalvaVoceAuthority(db, tipo, nuovo, { nome: nuovo, note: note || '', ...esterni, grafie });
   } else if (schede > 0 || ana[chiaveVecchia]) {
     anagraficaCambiata = avSalvaVoceAuthority(db, tipo, nuovo, { nome: nuovo }) || anagraficaCambiata;
   }
@@ -1129,11 +1133,24 @@ function avUnisciAuthority(locale: any, remota: any): { [chiave: string]: AVAuth
     for (const chiave of Object.keys(fonte || {})) {
       const voce = fonte[chiave];
       if (!voce || typeof voce !== 'object' || typeof voce.nome !== 'string') continue;
-      const gia = out[chiave];
-      if (!gia || (voce.modificato || 0) >= (gia.modificato || 0)) out[chiave] = voce;
+      const gia: any = out[chiave];
+      const vince = !gia || (voce.modificato || 0) >= (gia.modificato || 0) ? voce : gia;
+      const perde: any = vince === voce ? gia : voce;
+      const grafie = avVariantiAuthority([...(vince.grafie || []), ...((perde && perde.grafie) || [])]);
+      out[chiave] = grafie.length ? { ...vince, grafie } : vince;
     }
   }
   return out;
+}
+
+function avFormeAuthority(db: any, nome: any, normalizza: (t: string) => string): string[] {
+  const chiave = (t: any) => avChiaveTesto(normalizza(String(t)).replace(/"/g, ''));
+  const cercata = chiave(nome);
+  const voci = Object.values(avAuthority(db)).filter(v => v && typeof v === 'object');
+  const tutte = (v: AVAuthority) => avVariantiAuthority([v.nome]).concat(avVariantiAuthority(v.varianti), avVariantiAuthority(v.grafie));
+  const perNome = voci.filter(v => chiave(v.nome) === cercata);
+  const trovate = perNome.length ? perNome : voci.filter(v => tutte(v).some(s => chiave(s) === cercata));
+  return trovate.length ? Array.from(new Set(trovate.flatMap(tutte))) : [String(nome)];
 }
 
 function avNormalizzaScheda(m: any): AVScheda {
@@ -1451,6 +1468,15 @@ function avFondiMappa(base: any, locale: any, esterno: any, unisci: (l: any, e: 
           const c = avChiaveTesto(v);
           return !(b.has(c) && (!cl.has(c) || !ce.has(c)));
         });
+      }
+      if (Array.isArray(base[k] && base[k].grafie) && fuso[k] && fuso[k].grafie) {
+        const chiavi = (x: any) => new Set(avVariantiAuthority(x && x.grafie).map(g => g.toLowerCase()));
+        const b = chiavi(base[k]), cl = chiavi(l[k]), ce = chiavi(e[k]);
+        const grafie = fuso[k].grafie.filter((g: string) => {
+          const c = g.toLowerCase();
+          return !(b.has(c) && (!cl.has(c) || !ce.has(c)));
+        });
+        if (grafie.length) fuso[k].grafie = grafie; else delete fuso[k].grafie;
       }
       continue;
     }
@@ -1904,6 +1930,7 @@ const ArchiViewModel = {
   salvaVoceAuthority: avSalvaVoceAuthority,
   rinominaAuthority: avRinominaAuthority,
   unisciAuthority: avUnisciAuthority,
+  formeAuthority: avFormeAuthority,
   CHIAVI_NON_FUSE: AV_CHIAVI_NON_FUSE,
   fondiRecord: avFondiRecord,
   improntaRecord: avImprontaRecord,

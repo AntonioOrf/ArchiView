@@ -78,6 +78,7 @@ function objectMatchesTokens(m, tokens) {
     return true;
 }
 window.objectMatchesTokens = objectMatchesTokens;
+window.testoRicercabile = (m) => getSearchIndex(m).hay;
 
 window.sortState = window.sortState || { campo: 'segnatura', dir: 'asc' };
 

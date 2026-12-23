@@ -260,6 +260,28 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
     await expect(page.locator('#form-relazioni-list .rel-riga')).toHaveCount(1);
   });
 
+  test('4.3 — una grafia aggiunta a mano entra in «Mostra le schede che la citano»', async ({ page, userDataDir }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+    await semina(page, [
+      { segnatura: 'A', attori_dinamici: [{ k: 'Venditore', v: 'Bartolo' }] },
+      { segnatura: 'B', trascrizione: '<p>testis Bartholus notarius</p>' },
+      { segnatura: 'ESCA', trascrizione: '<p>Bartolomeo</p>' }
+    ]);
+
+    await page.evaluate(() => (window as any).apriAnagrafica('persona'));
+    await page.getByRole('button', { name: 'Altre grafie: Bartolo' }).click();
+    const campo = page.getByRole('textbox', { name: 'Grafie separate da ;' });
+    await campo.fill('Bartholus; ');
+    await campo.press('Enter');
+    await expect(page.locator('#authority-list .auth-nome')).toHaveAttribute('title', /Bartholus/);
+
+    await page.getByRole('button', { name: 'Mostra le schede che la citano: Bartolo' }).click();
+    await expect(page.locator('#search-input')).toHaveValue('cita:"Bartolo"');
+    const griglia = page.locator('#manoscritti-grid');
+    await expect(griglia.locator('[id^="card-"]')).toHaveCount(2);
+    await expect(griglia).not.toContainText('ESCA');
+  });
+
   test('3.5 — persone e luoghi si raccolgono dalle schede, con il conteggio', async ({ page, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
     await semina(page, [

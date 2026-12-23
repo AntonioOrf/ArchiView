@@ -85,6 +85,18 @@ window.recordPassaCampi = function(m, campi) {
             continue;
         }
 
+        if (cercato === 'cita') {
+            if (!f.regola) {
+                const forme = window.Model.formeAuthority(typeof appData !== 'undefined' ? appData : null, f.valore, window.normalizzaTesto)
+                    .map(s => window.normalizzaTesto(s).replace(/"/g, '').trim())
+                    .filter(Boolean)
+                    .map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'));
+                f.regola = new RegExp('(?<![\\p{L}\\p{N}])(?:' + (forme.join('|') || '(?!)') + ')(?![\\p{L}\\p{N}])', 'u');
+            }
+            if (!f.regola.test(window.testoRicercabile(m).replace(/"/g, ''))) return false;
+            continue;
+        }
+
         let trovato = false;
         let corrisponde = false;
         for (const chiave of Object.keys(m)) {
