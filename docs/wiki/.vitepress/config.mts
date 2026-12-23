@@ -30,6 +30,7 @@ export default defineConfig({
   ],
 
   themeConfig: {
+    logo: { src: '/icon.svg', alt: '' },
     socialLinks: [{ icon: 'github', link: 'https://github.com/AntonioOrf/ArchiView' }],
     search: {
       provider: 'local',
