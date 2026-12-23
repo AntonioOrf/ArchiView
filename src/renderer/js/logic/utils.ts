@@ -60,6 +60,21 @@ window.avanzamentoCarte = function(m) {
     return { fatte, totale: allegati.length };
 };
 
+window.avanzamentoCartella = function(schede, cartella, sottocartelle) {
+    let fatte = 0, totale = 0, dubbi = 0, conStato = false;
+    for (const m of schede || []) {
+        if (sottocartelle ? !window.cartellaNelSottoalbero(m.cartella, cartella) : (m.cartella || '') !== cartella) continue;
+        for (const a of Array.isArray(m.allegati) ? m.allegati : []) {
+            totale++;
+            if (!a || !a.stato) continue;
+            conStato = true;
+            if (a.stato === 'trascritta' || a.stato === 'rivista') fatte++;
+            else if (a.stato === 'dubbio') dubbi++;
+        }
+    }
+    return conStato ? { fatte, totale, dubbi } : null;
+};
+
 window.confrontaNaturale = function(a, b) {
     const sa = String(a ?? '').replace(/[‘’ʼʹ′]/g, "'").trim();
     const sb = String(b ?? '').replace(/[‘’ʼʹ′]/g, "'").trim();

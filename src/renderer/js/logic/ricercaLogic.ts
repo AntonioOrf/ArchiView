@@ -136,7 +136,11 @@ window.recordPassaFiltri = function(m, filtri) {
         if (filtri.collegamenti === 'no' && collegata) return false;
     }
 
-    if (filtri.statoCarte && !(Array.isArray(m.allegati) && m.allegati.some(a => a && a.stato === filtri.statoCarte))) return false;
+    if (filtri.statoCarte) {
+        const mai = (a) => filtri.statoCarte === 'daTrascrivere' && !a.stato && !window.trascrizioneHaTesto(a.trascrizione)
+            && !(Array.isArray(a.pagine) && a.pagine.some(p => window.trascrizioneHaTesto(p)));
+        if (!(Array.isArray(m.allegati) && m.allegati.some(a => a && (a.stato === filtri.statoCarte || mai(a))))) return false;
+    }
 
     if (filtri.ocr === 'si' || filtri.ocr === 'no') {
         const n = window.testoOcrRecord ? window.testoOcrRecord(m).trim() : '';

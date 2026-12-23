@@ -41,7 +41,9 @@ function caricaFunzioni() {
     estraiFunzione(src, 'recordPassaCampi'),
     estraiFunzione(src, 'recordPassaFiltri'),
     estraiFunzione(src, 'cartellaNelSottoalbero'),
-    estraiFunzione(src, 'contaFiltriAvanzati')
+    estraiFunzione(src, 'contaFiltriAvanzati'),
+    estraiFunzione(src, 'avanzamentoCartella'),
+    estraiFunzione(fs.readFileSync(UTILS.replace('utils.js', 'trascrizioneLogic.js'), 'utf8'), 'trascrizioneHaTesto')
   ].join('\n');
 
   const window = {};
@@ -167,6 +169,29 @@ function runTests() {
   assert.strictEqual(cita('A.B', 'axb'), false);
   console.log('OK Test 18: cita: con nome sconosciuto, v/j, accenti, virgolette e caratteri speciali.');
   delete global.appData;
+
+  const daFare = a => W.recordPassaFiltri({ allegati: [a] }, { statoCarte: 'daTrascrivere' });
+  assert.strictEqual(daFare({ nome: 'a' }), true);
+  assert.strictEqual(daFare({ nome: 'a', trascrizione: '<p><br></p>' }), true);
+  assert.strictEqual(daFare({ nome: 'a', stato: 'daTrascrivere', trascrizione: '<p>x</p>' }), true);
+  assert.strictEqual(daFare({ nome: 'a', trascrizione: '<p>x</p>' }), false);
+  assert.strictEqual(daFare({ nome: 'a', tipo: 'pdf', pagine: ['', '<p>x</p>'] }), false);
+  assert.strictEqual(daFare({ nome: 'a', stato: 'rivista' }), false);
+  assert.strictEqual(W.recordPassaFiltri({ allegati: [{ nome: 'a' }] }, { statoCarte: 'dubbio' }), false);
+  console.log('OK Test 19: da trascrivere comprende le carte mai toccate.');
+
+  const schede = [
+    { cartella: 'A', allegati: [{ stato: 'trascritta' }, { stato: 'dubbio' }, {}] },
+    { cartella: 'A/B', allegati: [{ stato: 'rivista' }] },
+    { cartella: 'C', allegati: [{}] },
+    { allegati: [] }
+  ];
+  assert.deepStrictEqual(W.avanzamentoCartella(schede, 'A', false), { fatte: 1, totale: 3, dubbi: 1 });
+  assert.deepStrictEqual(W.avanzamentoCartella(schede, 'A', true), { fatte: 2, totale: 4, dubbi: 1 });
+  assert.strictEqual(W.avanzamentoCartella(schede, 'C', false), null);
+  assert.strictEqual(W.avanzamentoCartella(schede, '', false), null);
+  assert.deepStrictEqual(W.avanzamentoCartella(schede, '', true), { fatte: 2, totale: 5, dubbi: 1 });
+  console.log('OK Test 20: conteggio delle carte della cartella.');
 
   console.log('\nqueryFilters: tutti i test superati.');
 }

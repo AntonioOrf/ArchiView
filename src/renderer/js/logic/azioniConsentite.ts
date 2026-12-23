@@ -142,6 +142,7 @@ const AZIONI_CONSENTITE: ReadonlySet<string> = new Set([
     'eseguiRipristinoCloudGlobale',
     'esportaBackupZip',
     'esportaTesto',
+    'filtraStatoCarte',
     'fondiTagSelezionati',
     'formatta',
     'fuocoEditorDaSfondo',

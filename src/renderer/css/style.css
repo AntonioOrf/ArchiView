@@ -3889,8 +3889,13 @@ h1 {
 .barra-stato-azione:hover { text-decoration: underline; }
 .barra-stato-testo { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .barra-stato-conteggi { margin-left: auto; font-family: var(--font-mono); font-size: 11px; }
+.barra-stato-avanzamento { display: inline-flex; align-items: center; gap: 4px; min-width: 0; margin-left: auto; white-space: nowrap; }
+.barra-stato-avanzamento .barra-stato-azione { display: block; overflow: hidden; text-overflow: ellipsis; }
+.barra-stato-avanzamento .barra-stato-azione[aria-pressed="true"] { font-weight: 600; }
+.barra-stato-avanzamento[hidden], .barra-stato-avanzamento [hidden] { display: none; }
+.barra-stato-avanzamento:not([hidden]) + .barra-stato-conteggi { margin-left: 0; }
 @media (max-width: 760px) {
-    .barra-stato-testo { display: none; }
+    .barra-stato-testo, .barra-stato-avanzamento:not([hidden]) + .barra-stato-conteggi { display: none; }
 }
 
 .intestazione-lista {

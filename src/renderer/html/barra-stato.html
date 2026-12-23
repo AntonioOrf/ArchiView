@@ -9,5 +9,10 @@
             <span id="cloud-primary-action-label"></span>
         </button>
         <span id="stato-salvataggio" class="barra-stato-testo"></span>
+        <span id="stato-avanzamento" class="barra-stato-avanzamento" hidden>
+            <button id="stato-trascritte" type="button" data-on-click="filtraStatoCarte" data-args-click="[&quot;daTrascrivere&quot;]" aria-pressed="false" class="barra-stato-azione"></button>
+            <span id="stato-dubbi-sep" aria-hidden="true">·</span>
+            <button id="stato-dubbi" type="button" data-on-click="filtraStatoCarte" data-args-click="[&quot;dubbio&quot;]" aria-pressed="false" class="barra-stato-azione"></button>
+        </span>
         <span id="stato-conteggi" class="barra-stato-conteggi" translate="no"></span>
     </footer>

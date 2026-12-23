@@ -159,6 +159,7 @@ window.getManoscrittiFiltrati = function() {
     const nAvanzati = window.contaFiltriAvanzati(filtri);
 
     const isGlobalSearch = tokens.length > 0 || query.campi.length > 0 || window.activeTags.size > 0;
+    window.ricercaGlobale = isGlobalSearch;
 
     const tagsNorm = window.activeTags.size > 0
         ? Array.from(window.activeTags).map(t => window.Model.chiaveTag(t)).filter(Boolean)

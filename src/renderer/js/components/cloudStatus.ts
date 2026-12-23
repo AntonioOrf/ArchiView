@@ -128,6 +128,34 @@ window.aggiornaCloudStatus = function() {
     scambiaIcona('cloud-status-icon', stato.icona, stato.spin);
 };
 
+function aggiornaAvanzamento() {
+    const gruppo = document.getElementById('stato-avanzamento');
+    if (!gruppo) return;
+    const filtri = window.filtriAvanzati || {};
+    const dati = window.ricercaGlobale ? null
+        : window.avanzamentoCartella(appData.manoscritti, window.cartellaAttuale || '', filtri.sottocartelle);
+    gruppo.hidden = !dati;
+    if (!dati) return;
+    const scrivi = (id, stato, testo, titolo) => {
+        const btn = document.getElementById(id);
+        btn.textContent = testo;
+        btn.title = titolo;
+        btn.setAttribute('aria-pressed', String(filtri.statoCarte === stato));
+    };
+    scrivi('stato-trascritte', 'daTrascrivere',
+        window.t('status_transcribed', 'Trascritte {var0} carte su {var1}').replace('{var0}', String(dati.fatte)).replace('{var1}', String(dati.totale)),
+        window.t('status_transcribed_title', 'Mostra le schede con carte da trascrivere'));
+    document.getElementById('stato-dubbi').hidden = !dati.dubbi;
+    document.getElementById('stato-dubbi-sep').hidden = !dati.dubbi;
+    scrivi('stato-dubbi', 'dubbio',
+        window.t('status_doubts', '{var0} con dubbi').replace('{var0}', String(dati.dubbi)),
+        window.t('status_doubts_title', 'Mostra le schede con carte in dubbio'));
+}
+
+window.filtraStatoCarte = function(stato) {
+    window.applicaFiltriAvanzati({ statoCarte: (window.filtriAvanzati || {}).statoCarte === stato ? '' : stato });
+};
+
 window.aggiornaBarraStato = function() {
     const salvato = document.getElementById('stato-salvataggio');
     if (salvato) {
@@ -138,6 +166,7 @@ window.aggiornaBarraStato = function() {
     }
     const conteggi = document.getElementById('stato-conteggi');
     if (!conteggi || typeof appData === 'undefined') return;
+    aggiornaAvanzamento();
     const parti = [
         window.t('status_records', '{var0} schede').replace('{var0}', String((appData.manoscritti || []).length)),
         window.t('status_in_view', '{var0} in vista').replace('{var0}', String(window.conteggioInVista || 0))
