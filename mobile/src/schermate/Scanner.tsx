@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type MutableRefObject, type RefObject } from 'react';
-import { ActivityIndicator, Alert, BackHandler, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, BackHandler, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, Vibration, View } from 'react-native';
+import { useKeepAwake } from 'expo-keep-awake';
 import { Camera, CommonResolutions, useCameraDevice, useCameraPermission, useFrameOutput, usePhotoOutput, type CameraRef } from 'react-native-vision-camera';
 import { useResizer } from 'react-native-vision-camera-resizer';
 import type { TensorflowModel } from 'react-native-fast-tflite';
@@ -265,7 +266,8 @@ function Corpo({ model, titolo, singola, foto, riquadro, aggiungi, chiedi, fine,
     if (!manuale && !ultimi.current.ridotto) disco.set(withSequence(withTiming(0.84, { duration: 85 }), withTiming(1.04, { duration: 150 }), withTiming(1, { duration: 105 })));
     const inizioScatto = performance.now();
     try {
-      const f = await photoOutput.capturePhotoToFile({}, {});
+      const f = await photoOutput.capturePhotoToFile({ enableShutterSound: false }, {});
+      Vibration.vibrate(15);
       const dir = new Directory(Paths.cache, 'scanner');
       dir.create({ intermediates: true, idempotent: true });
       const dest = new File(dir, `pagina-${Date.now()}-${++seq.current}.jpg`);
@@ -636,6 +638,7 @@ function PaginaSingola({ titolo, foto, k, pronta, onIndietro, onElimina, onRisca
 }
 
 export function Scanner({ titolo, singola, modo, onModo, onFine, onChiudi }: Props) {
+  useKeepAwake();
   const { hasPermission, requestPermission } = useCameraPermission();
   const { model, errore } = useModelloBordi(false, 'mirino');
   const { model: modelloFoto, errore: erroreFoto } = useModelloBordi(false, 'foto');

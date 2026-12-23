@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, BackHandler, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Pressable, StyleSheet, Vibration, View } from 'react-native';
+import { useKeepAwake } from 'expo-keep-awake';
 import { avviso } from '../ui/Avviso';
 import { Camera as IconaCamera } from 'lucide-react-native';
 import { Camera, useCameraDevice, useCameraPermission, usePhotoOutput } from 'react-native-vision-camera';
@@ -18,6 +19,7 @@ type Props = {
 const scuro = colori.scuro;
 
 export function Fotocamera({ titolo, onFine }: Props) {
+  useKeepAwake();
   const c = useColori();
   const device = useCameraDevice('back');
   const { hasPermission, requestPermission } = useCameraPermission();
@@ -43,7 +45,8 @@ export function Fotocamera({ titolo, onFine }: Props) {
     setScatto(true);
     setErrore(null);
     try {
-      const { filePath } = await foto.capturePhotoToFile({ flashMode: 'off', enableShutterSound: true }, {});
+      const { filePath } = await foto.capturePhotoToFile({ flashMode: 'off', enableShutterSound: false }, {});
+      Vibration.vibrate(15);
       setScattate(s => [...s, filePath.startsWith('file://') ? filePath : `file://${filePath}`]);
     } catch (e: any) {
       console.warn('[fotocamera] scatto non riuscito', e);
