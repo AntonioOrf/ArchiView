@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<title>ArchiView</title>
+<rect width="256" height="256" rx="52" fill="#A2391A"/>
+<g transform="translate(8 -9) scale(1.2)">
+<path d="M79 146 H105 V200 L92 188 L79 200 Z" fill="#F08C28"/>
+<path d="M56 131 V149 H130 V131 Z M100 29 C84 56 64 84 52 110 L12 200 H46 L84 114 C87 107 90 101 92 97 C94 101 97 107 100 114 L138 200 H188 L148 110 C136 84 116 56 100 29 Z" fill="#FBF1DE"/>
+</g>
+</svg>

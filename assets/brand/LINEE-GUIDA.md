@@ -1,17 +1,22 @@
 # Marchio ArchiView
 
-Una A a ogiva costruita come un codice visto di taglio: due piatti di legatura ruggine, il blocco chiaro delle carte e un segnalibro arancione che pende dalla traversa.
+Una A a ogiva con il tratto di una penna a punta larga: gamba sinistra sottile, gamba destra spessa. Dalla traversa pende un segnalibro arancione.
 
 ## File
 
 | File | Uso |
 |---|---|
-| `../logo.svg` | Marchio principale, da 48 px in su |
-| `logo-piccolo.svg` | 16–32 px: piatti più spessi, senza la riga centrale |
+| `../logo.svg` | Logo senza fondo, da 16 px in su |
 | `logo-nero.svg` | Una tinta su fondo chiaro (stampa, timbri, incisione) |
-| `logo-bianco.svg` | Una tinta su fondo scuro, leggermente assottigliato |
-| `png/archiview-<lato>.png` | PNG trasparenti 16–1024 px (piccolo fino a 32, poi principale) |
-| `../icon.ico`, `../icon.png`, `../../build/icon.ico` | Icona dell'app desktop e dell'installer |
+| `logo-bianco.svg` | Una tinta su fondo scuro |
+| `png/archiview-<lato>.png` | PNG trasparenti del logo, 16–1024 px |
+| `png/archiview-nero-512.png`, `png/archiview-bianco-512.png` | PNG trasparenti a una tinta |
+| `../icon.svg` | Icona di ArchiView da 24 px in su: fondo ruggine pieno, A color carta |
+| `../icon-piccola.svg` | Icona di ArchiView a 16 e 20 px: gamba sinistra e segnalibro più spessi |
+| `../icon.ico`, `../icon.png` | Icona dell'app desktop e dell'installer |
+| `../../mobile/assets/logo.svg` | Icona di ArchiScanner: la stessa A dentro gli angoli di inquadratura |
+
+I PNG e l'`.ico` non si modificano a mano: si cambiano gli SVG e si lancia `npm run generate-icon`.
 
 ## Colori
 
@@ -24,13 +29,15 @@ Una A a ogiva costruita come un codice visto di taglio: due piatti di legatura r
 
 ## Regole
 
-- Spazio di rispetto attorno al marchio: almeno la larghezza di un'asta (circa 1/6 dell'altezza).
-- Dimensione minima: 16 px con `logo-piccolo.svg`; sotto i 48 px non usare il principale.
-- Fondi ammessi: bianco, crema, grigi chiari; su fondi scuri o fotografie usare `logo-bianco.svg`.
-- Non ricolorare le bande, non spostare il segnalibro al centro (la sagoma diventa un abete), non aggiungere ombre o sfumature, non chiudere il marchio in un riquadro colorato.
+- La traversa ha sempre il colore della A. Solo il segnalibro è arancione: se anche la traversa lo diventa, i due insieme si leggono come una T.
+- Nelle versioni a una tinta il segnalibro è staccato dalla traversa, per lo stesso motivo.
+- Spazio di rispetto attorno al logo: almeno 1/6 dell'altezza.
+- Dimensione minima: 16 px.
+- Fondi ammessi per il logo a colori: bianco, carta, grigi chiari. Su fondi scuri o fotografie usare `logo-bianco.svg` o l'icona con il fondo ruggine.
+- Non specchiare la A (la gamba spessa è a destra), non ricolorarla, non aggiungere ombre o sfumature.
+- Il riquadro ruggine è riservato alle icone delle app.
 
 ## Da completare
 
-- Master con tratti convertiti in contorni pieni e base tagliata senza `clipPath`/`mask` (serve Inkscape o Illustrator).
 - Logotipo orizzontale con la scritta in Libre Caslon Text Bold convertita in tracciati.
 - Verifica di somiglianza con marchi registrati prima di un uso pubblico.

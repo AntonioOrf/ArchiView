@@ -1,15 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 108 108">
-  <rect width="100" height="100" rx="22" fill="#A2391A"/>
-  <defs><clipPath id="as-base"><rect x="-28" y="-12" width="256" height="212"/></clipPath></defs>
-  <g transform="translate(-25 -25) scale(0.5859375)">
-    <path d="M76 98 V76 H98 M158 76 H180 V98 M180 158 V180 H158 M98 180 H76 V158" fill="none" stroke="#FBF1DE" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-    <g transform="translate(86 76) scale(0.42)">
-      <path d="M112 165 H126 V218 L119 208 L112 218 Z" fill="#F08C28"/>
-      <g clip-path="url(#as-base)" fill="none" stroke-miterlimit="10">
-        <path d="M44 182 L100 160 L156 182" stroke="#FBF1DE" stroke-width="16"/>
-        <path d="M26 216 L70 118 C82 94 94 78 100 68 C106 78 118 94 130 118 L174 216" stroke="#FBF1DE" stroke-width="50"/>
-        <path d="M26 216 L70 118 C82 94 94 78 100 68 C106 78 118 94 130 118 L174 216" stroke="#F08C28" stroke-width="22"/>
-      </g>
-    </g>
-  </g>
+<title>ArchiScanner</title>
+<rect width="100" height="100" rx="22" fill="#A2391A"/>
+<path d="M20 33 V20 H33 M67 20 H80 V33 M80 67 V80 H67 M33 80 H20 V67" fill="none" stroke="#FBF1DE" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="translate(25.5 22) scale(0.245)">
+<path d="M72 146 H98 V200 L85 188 L72 200 Z" fill="#F08C28"/>
+<path d="M50 134 V149 H124 V134 Z M100 29 C84 56 64 84 52 110 L12 200 H34 L73 112 C77 104 82 95 86 88 C89 95 92 103 95 111 L134 200 H188 L148 110 C136 84 116 56 100 29 Z" fill="#FBF1DE"/>
+</g>
 </svg>
