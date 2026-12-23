@@ -6,25 +6,30 @@
   "manoscritti": [
     {
       "id": "TUTORIAL_1",
-      "tipoDocumento": "atti",
-      "tipoAtto": "Atti giudiziari",
+      "tipoDocumento": "imbreviature",
       "titolo": "Esempio di Scheda Tutorial",
       "segnatura": "Arch. Tutorial n. 1",
       "cartella": "Esempi / Documenti Legali",
       "dataCronica": "12 Maggio 1340",
       "dataTopica": "Firenze",
-      "autore": "Notaio Anonimo",
-      "tags": "tutorial, esempio, dimostrazione",
+      "Notaio": "Notaio Anonimo",
+      "attori_dinamici": [
+        { "k": "Venditore", "v": "Lapo di prova" },
+        { "k": "Compratore", "v": "Nuto di prova" }
+      ],
+      "tipo_di_atto": "vendita",
+      "oggetto": "Scheda di prova: vendita immaginaria di un campo.",
       "elementi_economici": "100 fiorini d'oro",
+      "tags": "tutorial, esempio, dimostrazione",
       "allegati": [
         {
           "nome": "tutorial.pdf",
           "tipo": "pdf",
-          "originalName": "tutorial.pdf"
+          "originalName": "tutorial.pdf",
+          "trascrizione": "<p>Questo è un testo di prova, non la trascrizione di un documento reale.</p><p>In nomine d(omi)ni amen. Le lettere sciolte stanno fra parentesi: d(omi)no si trova cercando «domino».</p>"
         }
       ],
-      "text": "Questa è un'anteprima della trascrizione per farti vedere come appare una scheda popolata.\nPuoi cliccare in alto a destra su 'Trascrivi' per esplorare l'ambiente testuale e il visualizzatore PDF affiancato.",
-      "note": "Questo record serve per illustrarti tutte le potenzialità di ArchiView."
+      "trascrizione": "<p>Questo è un testo di prova, non la trascrizione di un documento reale.</p><p>In nomine d(omi)ni amen. Le lettere sciolte stanno fra parentesi: d(omi)no si trova cercando «domino».</p>"
     }
   ]
 }
