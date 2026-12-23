@@ -126,6 +126,24 @@ test.describe('Tag e Ricerca', () => {
     await expect(page.locator('[id^="card-"]')).toHaveCount(1);
   });
 
+  test('domino trova d(omi)no nella trascrizione e lo seleziona intero', async ({ page, userDataDir }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Tags');
+    await page.evaluate(async () => {
+      const html = '<p>in d(omi)no nostro</p>';
+      // @ts-ignore
+      appData.manoscritti.push(
+        { id: crypto.randomUUID(), cartella: '', tipoDocumento: 'manoscritto', segnatura: 'ABBR-1', tags: '', lastModified: Date.now(),
+          trascrizione: html, allegati: [{ nome: 'c1.png', tipo: 'immagine', trascrizione: html }] },
+      );
+      await (window as any).Store.commit();
+    });
+
+    await openSidebarPanel(page, 'search');
+    await page.locator('#search-input').fill('domino');
+    await page.locator('#search-suggestions').getByText('ABBR-1').click();
+    await expect.poll(() => page.evaluate(() => String(window.getSelection()))).toBe('d(omi)no');
+  });
+
   test('piu parole nella ricerca si combinano in AND anche su campi diversi', async ({ page, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Tags');
     await page.evaluate(async () => {

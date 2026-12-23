@@ -46,7 +46,8 @@ window.normalizzaTesto = function(s) {
         .normalize('NFD')
         .replace(/[vjſꝛꝺæœ]/g, c => varianti[c])
         .replace(/[\u0300-\u036f]/g, '')
-        .replace(/[\u2018\u2019\u02bc\u02b9\u2032]/g, "'");
+        .replace(/[\u2018\u2019\u02bc\u02b9\u2032]/g, "'")
+        .replace(/[(\[](?=\p{L})|(?<=\p{L})[)\]]/gu, '');
 };
 
 

@@ -1,4 +1,4 @@
-const NORMALIZZAZIONE_VERSIONE = 2;
+const NORMALIZZAZIONE_VERSIONE = 3;
 
 const RE_DIACRITICI = /[̀-ͯ]/g;
 const RE_APOSTROFI = /[‘’ʼʹ′]/g;
@@ -12,15 +12,27 @@ function normalizza(s: any): string {
     .normalize('NFD')
     .replace(RE_DIACRITICI, '')
     .replace(RE_APOSTROFI, "'")
-    .replace(RE_VARIANTI, c => VARIANTI[c]);
+    .replace(RE_VARIANTI, c => VARIANTI[c])
+    .replace(/[(\[](?=\p{L})|(?<=\p{L})[)\]]/gu, '');
 }
 
 function posizioneOriginale(originale: string, indiceNorm: number): number {
   let n = 0;
   let i = 0;
+  let dopoLettera = false;
+  const successivo = /[\u0300-\u036f]*([^\u0300-\u036f])/uy;
   for (const ch of originale) {
-    if (n >= indiceNorm) return i;
-    n += normalizza(ch).length;
+    let pezzo = normalizza(ch);
+    const chiusaTolta = dopoLettera && (ch === ')' || ch === ']');
+    if (pezzo) dopoLettera = /\p{L}$/u.test(pezzo);
+    if (chiusaTolta) pezzo = '';
+    else if (n >= indiceNorm) return i;
+    else if (ch === '(' || ch === '[') {
+      successivo.lastIndex = i + 1;
+      const dopo = successivo.exec(originale);
+      if (dopo && /^\p{L}/u.test(normalizza(dopo[1]))) pezzo = '';
+    }
+    n += pezzo.length;
     i += ch.length;
   }
   return originale.length;

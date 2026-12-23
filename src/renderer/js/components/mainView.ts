@@ -1231,7 +1231,7 @@ function buildSnippet(clean, lower, norm, token) {
     let idx = -1;
     let len = token.length;
     const j = norm ? norm.indexOf(token) : -1;
-    if (j !== -1 && norm.length === clean.length) {
+    if (j !== -1 && norm.length === clean.length && !/[()\[\]æœ]/i.test(clean)) {
         idx = j;
     } else if (j !== -1) {
         idx = window.posizioneOriginale(clean, j);

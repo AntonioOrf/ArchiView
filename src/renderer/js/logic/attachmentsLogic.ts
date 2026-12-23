@@ -947,7 +947,7 @@ function _taCercaNelleTrascrizioni(m, index, q) {
         contenitore.innerHTML = window.sanitizeHTML(pagine[k]);
         const testo = contenitore.content.textContent || '';
         const i = window.normalizzaTesto(testo).indexOf(q);
-        if (i !== -1) out.push({ pagina: k + 1, estratto: window.estrattoAttorno(testo, i, q.length) });
+        if (i !== -1) out.push({ pagina: k + 1, estratto: window.estrattoAttorno(testo, window.posizioneOriginale(testo, i), window.posizioneOriginale(testo, i + q.length) - window.posizioneOriginale(testo, i)) });
     }
     return out;
 }

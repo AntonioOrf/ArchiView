@@ -1,9 +1,20 @@
 window.posizioneOriginale = function(originale, indiceNorm) {
     let n = 0;
     let i = 0;
+    let dopoLettera = false;
+    const successivo = /[\u0300-\u036f]*([^\u0300-\u036f])/uy;
     for (const ch of originale) {
-        if (n >= indiceNorm) return i;
-        n += window.normalizzaTesto(ch).length;
+        let pezzo = window.normalizzaTesto(ch);
+        const chiusaTolta = dopoLettera && (ch === ')' || ch === ']');
+        if (pezzo) dopoLettera = /\p{L}$/u.test(pezzo);
+        if (chiusaTolta) pezzo = '';
+        else if (n >= indiceNorm) return i;
+        else if (ch === '(' || ch === '[') {
+            successivo.lastIndex = i + 1;
+            const dopo = successivo.exec(originale);
+            if (dopo && /^\p{L}/u.test(window.normalizzaTesto(dopo[1]))) pezzo = '';
+        }
+        n += pezzo.length;
         i += ch.length;
     }
     return originale.length;

@@ -224,7 +224,10 @@
                     if (primo === -1) primo = i;
                     conteggio++;
                 }
-                if (conteggio) risultati.push({ pagina: n, conteggio, estratto: window.estrattoAttorno(testo, primo, q.length) });
+                if (conteggio) {
+                    const da = window.posizioneOriginale(testo, primo);
+                    risultati.push({ pagina: n, conteggio, estratto: window.estrattoAttorno(testo, da, window.posizioneOriginale(testo, primo + q.length) - da) });
+                }
                 if (onProgresso) onProgresso(n, totale);
             }
             return gen === generazioneRicerca ? risultati : null;

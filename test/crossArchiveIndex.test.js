@@ -32,7 +32,7 @@ function funzioniRenderer() {
     return bloccoBilanciato(src, i) + ';';
   };
   const window = {};
-  new Function('window', estrai('normalizzaTesto') + estrai('testoIndicizzabile'))(window);
+  new Function('window', estrai('normalizzaTesto') + estrai('testoIndicizzabile') + estrai('posizioneOriginale'))(window);
   const i = src.indexOf('const CONFIG_CAMPI = {');
   assert.notStrictEqual(i, -1, 'CONFIG_CAMPI non trovato in utils.ts');
   const config = new Function(bloccoBilanciato(src, i).replace('const CONFIG_CAMPI =', 'return'))();
@@ -43,9 +43,15 @@ function testCoerenzaRenderer() {
   const r = funzioniRenderer();
   const campioni = ["Luca d'Abete", 'Luca d’Àbete', 'LUCA DʼABETE', 'Perùgia', 'São Miniato', 'ſanto', '  spazi  multipli ',
     'Ἀθῆναι', 'İstanbul', 'ﬁorini', '', null, undefined, 1340,
-    'Vita Iesu', 'ſanctuſ maꝛtiꝛ', 'Ǽternæ uitæ', 'Œconomia', 'ꝺomini'];
+    'Vita Iesu', 'ſanctuſ maꝛtiꝛ', 'Ǽternæ uitæ', 'Œconomia', 'ꝺomini',
+    'd(omi)no', 'Dom(inus) rex', '[be]nedictus', 'd(om[in])us', 'Reg. (3) f(3) [...] (1340)', 'a)) ((b', '(æ) d(œ)',
+    'd(omiè)no de(é)'.normalize('NFD'), 'Sant(ʼ)Angelo aʼ)'];
   for (const c of campioni) {
     assert.strictEqual(testo.normalizza(c), r.normalizzaTesto(c), `normalizza diverge dal renderer su ${JSON.stringify(c)}`);
+    if (typeof c !== 'string') continue;
+    for (let k = 0; k <= testo.normalizza(c).length + 1; k++) {
+      assert.strictEqual(testo.posizioneOriginale(c, k), r.posizioneOriginale(c, k), `posizioneOriginale diverge su ${JSON.stringify(c)} a ${k}`);
+    }
   }
   const valori = ['testo', 12, [{ k: 'Imputato', v: 'Luca' }, 'x', 3, null], null, { a: 1 }];
   for (const v of valori) {
@@ -307,6 +313,17 @@ function testArchivioId() {
   assert.strictEqual(vaultConfig.assicuraArchivioId(path.join(TMP, 'inesistente'), {}), null);
 }
 
+async function testScioglimenti() {
+  const dir = scriviArchivio('Scioglimenti', [
+    { id: 's1', tipoDocumento: 'x', segnatura: 'S1', note: 'in d(omi)no est' }
+  ]);
+  const idx = new IndiceMemoria();
+  await idx.sincronizza([{ id: 'S', percorso: dir }]);
+  const p = await idx.cerca({ testo: 'domino' });
+  assert.strictEqual(p.risultati.length, 1);
+  assert.strictEqual(p.risultati[0].estratto.match, 'd(omi)no');
+}
+
 async function runTests() {
   console.log('Running crossArchiveIndex tests...');
   try {
@@ -318,6 +335,7 @@ async function runTests() {
     await testAnnullamentoELru();
     await testLimiteTesto();
     await testWorker();
+    await testScioglimenti();
     testArchivioId();
     console.log('crossArchiveIndex tests passed.');
   } finally {

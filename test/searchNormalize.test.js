@@ -102,6 +102,43 @@ function runTests() {
   assert.strictEqual(orig.slice(posizioneOriginale(orig, j), posizioneOriginale(orig, j + 8)), AE + 'ternae');
   console.log('✅ Test 9: posizione del match riportata sull\'originale.');
 
+  for (const [testoConParentesi, atteso] of [
+    ['d(omi)no', 'domino'], ['Dom(inus)', 'dominus'], ['[be]nedictus', 'benedictus'], ['d(om[in]u)s', 'dominus'],
+    ['Reg. (3)', 'reg. (3)'], ['f(3)', 'f(3)'], ['[...]', '[...]'], ['(1340)', '(1340)'], ['(d)', 'd'],
+    ['de(e\u0301) '.normalize('NFD'), 'dee ']
+  ]) {
+    assert.strictEqual(normalizzaTesto(testoConParentesi), atteso, `normalizza ${testoConParentesi}`);
+  }
+  const reg = normalizzaTesto('Archivio, Reg. (3)');
+  for (const q of ['Reg. (3)', '(3)', '3']) {
+    assert.ok(tokenizzaRicerca(q).every(t => reg.includes(t)), `"${q}" deve trovare Reg. (3)`);
+  }
+  const src = fs.readFileSync(UTILS.replace('utils.ts', 'ricercaLogic.ts'), 'utf8');
+  const finestra = caricaFunzioni();
+  new Function('window', require('typescript').transpile(estraiFunzione(src, 'analizzaQuery')))(finestra);
+  const scheda = finestra.normalizzaTesto('in d(omi)no');
+  for (const q of ['d(omi)no', 'domino', '"d(omi)no"']) {
+    const termini = finestra.analizzaQuery(q).testo;
+    assert.ok(termini.length && termini.every(t => scheda.includes(t)), `"${q}" deve trovare d(omi)no`);
+  }
+  console.log('✅ Test 10: parentesi degli scioglimenti tolte, quelle numeriche intatte.');
+
+  const ritaglio = (originale, query) => {
+    const i = normalizzaTesto(originale).indexOf(normalizzaTesto(query));
+    assert.notStrictEqual(i, -1, `${query} non trovata in ${originale}`);
+    return originale.slice(posizioneOriginale(originale, i), posizioneOriginale(originale, i + normalizzaTesto(query).length));
+  };
+  for (const [originale, query, atteso] of [
+    ['in d(omi)no est', 'domino', 'd(omi)no'], ['d(omi)no', 'omi', '(omi)'], ['d(omi)no', 'no', 'no'], ['d(omi)no', 'd', 'd'],
+    ['Dom(inus) rex', 'dominus', 'Dom(inus)'], ['[be]nedictus', 'benedictus', '[be]nedictus'],
+    ['Reg. (3) a', '(3)', '(3)'],
+    ['d(omiè)no x'.normalize('NFD'), 'domieno', 'd(omiè)no'.normalize('NFD')],
+    ['uit' + AE + ' d(' + AE + ') x', 'uitae dae', 'uit' + AE + ' d(' + AE + ')']
+  ]) {
+    assert.strictEqual(ritaglio(originale, query), atteso, `${originale} cercando ${query}`);
+  }
+  console.log('✅ Test 11: ritagli sull\'originale con parentesi, NFD e ae.');
+
   console.log('Tutti i test searchNormalize passati con successo!\n');
 }
 
