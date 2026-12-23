@@ -94,7 +94,7 @@ function _scDisegnaDrive() {
     const etichetta = document.getElementById('scan-ricevi-label');
     if (testo && etichetta) {
         if (_scDrive && _scDrive.collegato) {
-            const ora = _scDrive.ora.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const ora = _scDrive.ora.toLocaleTimeString(window.localeAttuale(), { hour: '2-digit', minute: '2-digit' });
             testo.textContent = _scT('scan_drive_checked', 'Drive controllato alle {var0} ·').replace('{var0}', ora);
             etichetta.textContent = _scT('scan_check_again', 'Controlla di nuovo');
         } else {
@@ -159,7 +159,7 @@ function _scDisegnaDrive() {
 function _scNomeLotto(id) {
     const m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)\d\d-[0-9a-z]{4}$/.exec(id);
     if (!m) return id;
-    const quando = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).toLocaleString([], { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const quando = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).toLocaleString(window.localeAttuale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     return _scT('scan_rejected_name', 'Scansione del {var0}').replace('{var0}', quando);
 }
 
@@ -429,7 +429,7 @@ function _scScheda(lotto) {
     const quando = new Date(lotto.creatoIl);
     testa.append(
         _scEl('h5', 'scan-lotto-titolo', nome),
-        _scEl('span', 'scan-meta', [_scPagine(lotto.pagine.length), isNaN(quando.getTime()) ? lotto.creatoIl : quando.toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })].join(' · '))
+        _scEl('span', 'scan-meta', [_scPagine(lotto.pagine.length), isNaN(quando.getTime()) ? lotto.creatoIl : quando.toLocaleString(window.localeAttuale(), { dateStyle: 'short', timeStyle: 'short' })].join(' · '))
     );
     box.appendChild(testa);
     if (lotto.nota && (lotto.titolo || lotto.nota.trim() !== primaRiga)) box.appendChild(_scEl('p', 'scan-nota', lotto.nota));

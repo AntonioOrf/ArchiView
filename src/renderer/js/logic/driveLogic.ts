@@ -314,7 +314,7 @@ window.collegaArchivioEsistenteDrive = async function() {
                 (isCurrent
                     ? "border-emerald-300 dark:border-emerald-700/50 bg-emerald-50/60 dark:bg-emerald-900/20"
                     : "border-stone-200 dark:border-stone-700 cursor-pointer hover:border-blue-400 hover:bg-stone-50 dark:hover:bg-stone-800/40 transition-colors");
-            const dateStr = v.modifiedTime ? new Date(v.modifiedTime).toLocaleDateString() : '—';
+            const dateStr = v.modifiedTime ? new Date(v.modifiedTime).toLocaleDateString(window.localeAttuale()) : '—';
             div.innerHTML = window.sanitizeHTML(`
                 <div class="flex items-center gap-3 min-w-0">
                     <i data-lucide="folder-cloud" class="w-5 h-5 shrink-0 text-blue-600"></i>

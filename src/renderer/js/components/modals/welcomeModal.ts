@@ -214,7 +214,7 @@
                     const div = document.createElement('button');
                     div.type = 'button';
                     div.className = "scelta-archivio justify-between";
-                    const dateStr = new Date(v.modifiedTime).toLocaleDateString();
+                    const dateStr = new Date(v.modifiedTime).toLocaleDateString(window.localeAttuale());
                     
                     const escapedName = escapeHTML(v.name);
 

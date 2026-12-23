@@ -20,8 +20,8 @@ window.chiudiCestino = function() {
 
 function _cpData(ts) {
     const d = new Date(ts);
-    return d.toLocaleDateString(undefined, { day: '2-digit', month: '2-digit', year: 'numeric' }) +
-        ' ' + d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleDateString(window.localeAttuale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) +
+        ' ' + d.toLocaleTimeString(window.localeAttuale(), { hour: '2-digit', minute: '2-digit' });
 }
 
 function _cpRiga(voce) {

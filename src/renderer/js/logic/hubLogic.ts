@@ -442,7 +442,7 @@ window.getHubRole = async function() {
 
 window.generaInvitoHub = async function(label) {
     if (!window.hubConfig) { mostraMessaggio(window.t("msg_questo_archivio_non_colle", "Questo archivio non è collegato ad un repository Hub."), "error"); return null; }
-    const memberLabel = (label && String(label).trim()) || `${window.t("hub_invite_default_label", "Invito")} ${new Date().toLocaleDateString()}`;
+    const memberLabel = (label && String(label).trim()) || `${window.t("hub_invite_default_label", "Invito")} ${new Date().toLocaleDateString(window.localeAttuale())}`;
     try {
         const res = await window.apiBrowser.hubInvite(memberLabel, (window.appData && window.appData.nomeArchivio) || '');
         if (res.status === 403) throw new Error(window.t('hub_err_solo_owner', "Solo il proprietario può generare inviti."));

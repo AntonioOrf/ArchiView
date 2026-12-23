@@ -376,7 +376,7 @@ async function _oEseguiSuAllegato(a, lingue, opzioni) {
     if (!a) return null;
     const intestazione = _oT('ocr_provenance', 'Bozza generata da OCR ({var0}) il {var1} — da rivedere')
         .replace('{var0}', lingue.join('+'))
-        .replace('{var1}', new Date().toLocaleDateString());
+        .replace('{var1}', new Date().toLocaleDateString(window.localeAttuale()));
     return window.apiOcr.esegui({
         nomeFile: a.nome,
         tipo: a.tipo,
