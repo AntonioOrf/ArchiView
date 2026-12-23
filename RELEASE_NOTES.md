@@ -1,3 +1,18 @@
+## ArchiView 4.2.1 — Visita guidata rimessa a posto
+
+### Novità
+
+- **Visita guidata aggiornata**: spiega il salvataggio automatico della trascrizione, le formule, la concordanza e le date medievali, e ha un passo sulle scansioni dal telefono. Si avvia dall'icona **?** in alto.
+- **Archivio d'esempio più completo**: la scheda di prova mostra tutti i suoi campi e una trascrizione. Viene proposto quando avvii la visita da un archivio vuoto.
+
+### Correzioni
+
+- **Visita che si bloccava**: si fermava al passo «Aprire una scheda» se nessuna scheda era selezionata, se la cartella aperta era vuota o se la finestra era stretta. Ora arriva sempre in fondo.
+- **Pulsante «Fine»**: chiude la visita; prima non faceva nulla.
+- **Contatore dei passi** in italiano, e riquadro che non esce più dalla tabella.
+
+Se aggiorni dalla 4.1.1 o da una versione precedente, leggi anche le note della 4.2.0: gli inviti agli archivi condivisi funzionano in modo diverso.
+
 ## ArchiView 4.2.0 — Date medievali, concordanza e trascrizione al sicuro
 
 ### Prima di aggiornare
