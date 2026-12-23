@@ -41,6 +41,9 @@ There are also **brightness** and **contrast** controls and a **negative** mode:
 faded or hard-to-read hands, and sometimes they bring out a stroke you cannot read with the naked
 eye.
 
+To get to the file on disk, right-click the image and choose **File explorer**. The same entry is in
+the record's menu, under **View**, and leads to the first attachment present on this computer.
+
 ## Advice on files
 
 - **Ordered names**: `c001r.jpg`, `c001v.jpg`, `c002r.jpg`. Alphabetical order becomes folio order,

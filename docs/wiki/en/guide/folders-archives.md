@@ -13,6 +13,9 @@ delete folders.
 To move a folder, with everything in it, into another one you can drag it in the tree or use
 **Move to…** from the right-click menu and pick the destination from a list: no mouse needed.
 
+In the same menu, **Dating style…** says which style the dates in the folder's records follow: see
+[Historical dates](/en/guide/historical-dates#dating-style).
+
 ## What a record shows in the tree
 
 In the tree every record is listed by its **shelfmark**. When the shelfmark alone is not enough

@@ -13,20 +13,32 @@ left.
 2. **Generate an invitation** for each person, giving it a label (the colleague's name): it tells
    you later which access you are revoking.
 3. Send the invitation however you prefer: it is a code that can be pasted, or a link that opens
-   ArchiView directly.
+   ArchiView directly. **It lasts 7 days and works only once**, on a single computer.
 
 As owner you see the list of members and can **revoke** anyone's access at any time: from that
 moment their synchronisation stops working, with an explicit message.
 
 ::: tip One invitation per person
-Generating a different invitation for each collaborator is what makes revocation selective. A
-single code passed to everyone can only be revoked for everyone.
+Every collaborator needs their own invitation, and anyone working on two computers needs two: after
+the first use the code stops working. It is also what makes revocation selective.
 :::
+
+If you revoke a member who had uploaded attachments, your computer uploads them again at the next
+synchronisation: anyone joining later can still download them. This requires being signed in to
+Google Drive.
 
 ## If you receive an invitation
 
 1. Open the link, or paste the code into the welcome screen.
 2. Choose the **local folder** in which to keep your copy of the archive.
+
+If you are told that the invitation is not valid or has already been used, ask the owner for a new
+one.
+
+::: warning ArchiView 4.2.0 required
+Invitations created from December 2026 only work with version 4.2.0 or later: update ArchiView before
+opening the link. Anyone who is already a member does not need a new invitation.
+:::
 
 You now have a complete copy on your computer, usable offline, which aligns itself when the network
 is available. No Google account or other registration is needed.

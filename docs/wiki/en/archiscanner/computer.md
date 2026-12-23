@@ -26,7 +26,7 @@ sort»).
 ![The «From the phone» panel: pages just imported, a batch to sort and new archives created on the phone](/img/en/dal-telefono.png){.light-only}
 ![The «From the phone» panel: pages just imported, a batch to sort and new archives created on the phone](/img/en/dal-telefono-scuro.png){.dark-only}
 
-**Just imported** lists the records that have just received pages, with **Open**. Pages whose
+**On the PC · today** lists the records that have just received pages, with **Open**. Pages whose
 record was chosen on the phone need nothing from you: they go in by themselves. In the sidebar
 the record shows **+N** next to its name until you close the app.
 
@@ -42,6 +42,11 @@ batch:
 Drive until you open that archive (**Open archive**) or, if it is new, until you create it
 (**Create archive…**). Pages that arrived over [Wi-Fi](#direct-wi-fi-without-drive) stay on the
 computer instead, and go into the right archive with one click.
+
+**Not received** lists the scans ArchiView could not import, with the reason: a damaged or missing
+page, a folder renamed on Drive, a version of ArchiView that is too old. They stay on Drive: **Check
+again** retries them, **Discard** moves them to the Drive trash, which deletes them after 30 days.
+Before discarding them, make sure you still have the pages.
 
 If ArchiScanner has read the text of a page, that text becomes the **transcription** of the leaf.
 A transcription you have already written by hand is left untouched.
@@ -75,11 +80,11 @@ send pages straight to the computer, as long as both are on the same Wi-Fi netwo
    PC): the camera opens. Frame the code.
 3. Tap **Invia N pagine** (Send N pages): the waiting pages move to the computer.
 
-Phone and computer must be on the same Wi-Fi network, not on mobile data. Wi-Fi stays on even
-with the panel closed, and only turns off with **Stop Wi-Fi**. The code changes every time you
-turn it back on: if the phone is already paired and stops working, tap **Inquadra di nuovo il
-QR** (Scan the QR code again) on the phone. The first time, Windows asks for firewall permission,
-which you need to grant.
+Phone and computer must be on the same Wi-Fi network, not on mobile data. The phone pairs **only
+once**: receiving stays on even with the panel closed and turns back on by itself with ArchiView,
+until you press **Stop Wi-Fi**. If the phone can no longer find the computer, tap **Inquadra di
+nuovo il QR** (Scan the QR code again) on the phone. The first time, Windows asks for firewall
+permission, which you need to grant.
 
 If the computer has a different archive open from the one chosen on the phone, the app tells you.
 The pages are not lost: they stay on the computer under **For other archives**, and **Open

@@ -14,6 +14,9 @@ Per spostare una cartella, con tutto il suo contenuto, dentro un'altra puoi tras
 oppure usare, dal menu del tasto destro, **Sposta in…** e scegliere la destinazione da un elenco:
 non serve il mouse.
 
+Dallo stesso menu, **Stile di datazione…** dice con quale stile leggere le date delle schede della
+cartella: vedi [Datazioni storiche](/guida/date-storiche#lo-stile-di-datazione).
+
 ## Che cosa mostra una scheda nell'albero
 
 Nell'albero ogni scheda si presenta con la sua **segnatura**. Quando la segnatura da sola non

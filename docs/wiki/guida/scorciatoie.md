@@ -69,6 +69,7 @@ Queste sono inattive mentre scrivi in un campo di testo e mentre è aperta una f
 | --- | --- |
 | `Alt+←` / `Alt+→` | Allegato precedente / successivo |
 | `Alt+F` | Solo la fonte / fonte e testo affiancati |
+| `Tab` | Dopo una sigla dell'elenco [Formule](/guida/trascrizione#formule-e-abbreviazioni), la sostituisce col testo esteso |
 
 ## Visualizzatore immagini
 

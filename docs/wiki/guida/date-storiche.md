@@ -11,6 +11,10 @@ Scrivi come scriveresti in un regesto. L'app riconosce:
 | Forma | Esempi |
 | --- | --- |
 | Data completa | `12 maggio 1340`, `1340 maggio 12`, `12/05/1340`, mesi latini compresi |
+| Calende, none e idi | `III kalendas maii 1290` (29 aprile), `idibus martii 1290`, `pridie kal. martii 1292` |
+| Forme notarili | `die V mensis februarii 1290`, `MCCLXXXX die V februarii`, mese entrante e uscente |
+| Anno doppio | `5 febbraio 1290/91`, `1340 [1341]` |
+| Con lo stile | `5 febbraio 1290 s.f.`, `5 febbraio 1290 more veneto` |
 | Solo anno | `1340` |
 | Mese e anno | `maggio 1340` |
 | Approssimazione | `c. 1340`, `ca. 1340`, `circa 1340`, `verso il 1340`, `intorno al 1340` |
@@ -26,11 +30,45 @@ verifichi subito se l'ordinamento collocherà la scheda dove ti aspetti.
 ![Il campo Data Cronica con il riscontro dell'interpretazione sotto](/img/form-scheda.png){.light-only}
 ![Il campo Data Cronica con il riscontro dell'interpretazione sotto](/img/form-scheda-scuro.png){.dark-only}
 
+## Lo stile di datazione
+
+A Firenze l'anno cominciava il 25 marzo: il `5 febbraio 1290` di un notaio fiorentino è, per noi, il
+5 febbraio 1291. Sotto il campo data la tendina **Stile** dice come va letto l'anno:
+
+| Stile | L'anno comincia |
+| --- | --- |
+| Moderno | il 1 gennaio |
+| Fiorentino | il 25 marzo, dopo il nostro |
+| Pisano | il 25 marzo dell'anno prima |
+| Veneto | il 1 marzo |
+| Della Natività | il 25 dicembre dell'anno prima |
+| Bizantino | il 1 settembre dell'anno prima |
+
+Lo stile cambia solo la posizione nell'ordine cronologico e nei filtri: **il testo della data resta
+come l'hai scritto**, e il riscontro sotto il campo mostra la data in stile moderno.
+
+**Per un'intera cartella.** Tasto destro sulla cartella → **Stile di datazione…**: vale per tutte le
+sue schede e per le sottocartelle, e prima di confermare vedi quante schede cambiano data. Una
+singola scheda può sempre scegliere uno stile diverso.
+
+**Il suggerimento.** Se il luogo del documento è una città italiana elencata nella *Cronologia* di
+A. Cappelli (Hoepli, 1930), ArchiView propone lo stile in uso in quel periodo, con la pagina della
+fonte. Scegli tu fra **Usa lo stile…** e **Lascia la data com'è**: nella stessa città gli usi
+convivevano, e l'app non decide mai da sola. Senza uno stile indicato le date si leggono come sono
+scritte. Lo stile francese, che comincia a Pasqua, non è previsto.
+
+## L'indizione
+
+Se nella data c'è l'indizione (`4 luglio 1464, indizione XI`), l'app la confronta con l'anno e dice
+con quale uso torna: romano, greco, senese, bedano o genovese. Se non torna con nessuno, consiglia di
+controllare l'anno o la lettura. È solo un avviso: non impedisce di salvare.
+
 ## Quello che non viene riconosciuto
 
 Non viene indovinato. Una datazione che l'app non capisce resta un testo qualsiasi: non entra
 negli ordinamenti cronologici (finisce **in coda**, in entrambe le direzioni) e non risponde ai
-filtri per periodo.
+filtri per periodo. È il caso, per esempio, degli anni scritti in parole (`millesimo
+ducentesimo…`).
 
 Il motivo: un intervallo inventato entrerebbe negli ordinamenti come se fosse un dato certo.
 Se una datazione ti serve ordinabile e l'app non la riconosce, riformulala in una delle forme

@@ -69,6 +69,7 @@ These are inactive while you are typing in a text field and while a window is op
 | --- | --- |
 | `Alt+←` / `Alt+→` | Previous / next attachment |
 | `Alt+F` | Source only / source and text side by side |
+| `Tab` | After a short form from the [Formulas](/en/guide/transcription#formulas-and-abbreviations) list, replaces it with the expanded text |
 
 ## Image viewer
 

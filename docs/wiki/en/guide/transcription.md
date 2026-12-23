@@ -15,8 +15,11 @@ The text belongs to the **folio** you are looking at, not to the whole record: w
 attachment, the editor follows. At the top an indication such as "Folio 2 of 3" appears, with the
 file name.
 
-`Alt+←` and `Alt+→` move from one folio to the next, and each folio keeps its own text: before
-every change of folio the app stores what you have just written.
+`Alt+←` and `Alt+→` move from one folio to the next, and each folio keeps its own text: at every
+change of folio the app saves what you have just written.
+
+When you reopen a transcription you are back **at the folio where you left off**, and for a PDF at
+the same page. The bookmark applies to this computer only.
 
 If the record has no attachments, you write a single transcription, as always.
 
@@ -24,6 +27,11 @@ Next to the folio indicator, a menu sets its **status**: To transcribe, Transcri
 Doubtful. It is there even when the record has a single folio. In the table view the
 **Transcription** column sums up the folios' statuses, and a click on its header sorts the records
 from least to most advanced; a second click reverses the order.
+
+When at least one folio in the open folder has a status, the **status bar** at the bottom of the
+window shows how far you have got: "48 of 210 leaves transcribed" and, separately, how many are
+doubtful. Clicking the first shows the records with folios still to transcribe, clicking the second
+those with doubtful ones.
 
 ## PDFs, one page at a time
 
@@ -48,7 +56,14 @@ switches between "Side by side" and "Source": the folio takes all the space.
 ## The editor
 
 It is a text editor: the toolbar offers the formatting needed to mark up the text where required.
-**Save often with `Ctrl+S`**: it is the most useful shortcut in the program.
+
+The text **saves by itself**, a few seconds after you stop typing and at every change of folio; the
+time of the last save appears at the bottom. It is saved on your computer: sending it to others is
+still up to you.
+
+To go back, use **Undo changes**: it restores the text as it was when you opened the transcription,
+or at the last `Ctrl+S`. So press `Ctrl+S` when you reach a point you want to be able to return to.
+Text inserted by [OCR](/en/guide/ocr) is not removed by this command.
 
 Every line has its **number** in the margin, and a bar at the bottom shows the current line, the
 number of lines and the word count.
@@ -63,6 +78,15 @@ The philological toolbar applies Leiden signs to the selection:
 
 When you paste from Word or a web page, paragraphs, bold, italic, underline and lists are kept;
 styles, colours and images are dropped.
+
+### Formulas and abbreviations
+
+Formulas that recur in every deed only need typing once. The **Formulas** button in the editor
+toolbar opens your list of short forms: for example `ppt` for "presentibus testibus". In the
+transcription, type the short form and press **Tab**: the expanded text takes its place.
+
+The short form must be typed exactly as in the list, capitals included, and cannot contain spaces.
+The list belongs to the archive: in a shared archive everyone uses it.
 
 The export button takes the text out of the program in five formats: see
 [Exporting transcriptions and citations](/en/export/text-citations).
@@ -91,7 +115,11 @@ is not lost in the other.
 ## Transcribed text is searchable
 
 Everything you write goes into the global search: looking for a formula or a name inside
-transcriptions works just like looking for it in the metadata.
+transcriptions works just like looking for it in the metadata. Expansions and restorations do not get
+in the way: `domino` finds `d(omi)no`, `benedictus` finds `[be]nedictus`.
+
+To see a word in all its contexts, one line per occurrence, use the
+[concordance](/en/guide/search-filters#concordance).
 
 The "has transcription" filter separates what is done from what is still to do in a single click.
 

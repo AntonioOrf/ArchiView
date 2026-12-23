@@ -13,20 +13,30 @@ in basso a sinistra.
 2. **Genera un invito** per ogni persona, dandogli un'etichetta (il nome del collega): serve a
    sapere, poi, quale accesso stai revocando.
 3. Manda l'invito come preferisci: è un codice che si può incollare, oppure un collegamento che
-   apre direttamente ArchiView.
+   apre direttamente ArchiView. **Vale 7 giorni e si usa una volta sola**, su un solo computer.
 
 Da titolare vedi l'elenco dei membri e puoi **revocare** l'accesso a ciascuno in qualsiasi
 momento: da quel momento la sua sincronizzazione smette di funzionare, con un messaggio esplicito.
 
 ::: tip Un invito per persona
-Generare un invito diverso per ciascun collaboratore è ciò che rende la revoca selettiva. Un
-codice unico girato a tutti si può solo revocare per tutti.
+Ogni collaboratore ha bisogno del suo invito, e chi lavora su due computer ne usa due: dopo il primo
+ingresso il codice non funziona più. È anche ciò che rende la revoca selettiva.
 :::
+
+Se revochi un membro che aveva caricato degli allegati, alla sincronizzazione successiva il tuo
+computer li ricarica: chi entra dopo può ancora scaricarli. Serve l'accesso a Google Drive.
 
 ## Se ricevi un invito
 
 1. Apri il link, oppure incolla il codice nella schermata di benvenuto.
 2. Scegli la **cartella locale** in cui tenere la tua copia dell'archivio.
+
+Se compare «Invito non valido o già usato», chiedine uno nuovo al titolare.
+
+::: warning Serve ArchiView 4.2.0
+Gli inviti creati da dicembre 2026 si usano solo con la versione 4.2.0 o successiva: aggiorna
+ArchiView prima di aprire il link. Chi fa già parte di un archivio non ha bisogno di un nuovo invito.
+:::
 
 A questo punto hai una copia completa sul tuo computer, utilizzabile anche offline, che si allinea
 quando la rete è disponibile. Non serve alcun account Google né altra registrazione.

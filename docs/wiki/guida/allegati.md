@@ -41,6 +41,9 @@ Ci sono inoltre i regolatori di **luminosità**, **contrasto** e la modalità **
 pensati per le scritture sbiadite o difficili da decifrare, e a volte fanno emergere un tratto
 che a occhio nudo non si legge.
 
+Per arrivare al file sul disco, tasto destro sull'immagine → **Esplora risorse**. La stessa voce è nel
+menu della scheda, sotto **Vedi**, e porta al primo allegato presente su questo computer.
+
 ## Consigli sui file
 
 - **Nomi ordinati**: `c001r.jpg`, `c001v.jpg`, `c002r.jpg`. L'ordine alfabetico diventa l'ordine

@@ -7,8 +7,9 @@ Tre strumenti che si sommano: la ricerca a testo libero, i [tag](/guida/tag) e i
 Pannello a sinistra, icona della lente (`Ctrl+F`). Cerca in tempo reale dentro **metadati,
 titoli, corpo delle trascrizioni** e testo riconosciuto dall'[OCR](/guida/ocr).
 
-Accenti e maiuscole non contano: `citta` trova «città». Scrivendo più parole, la ricerca cerca
-le schede che le contengono **tutte**, non una qualsiasi.
+Accenti e maiuscole non contano: `citta` trova «città». Nemmeno le parentesi dentro una parola:
+`domino` trova «d(omi)no». Scrivendo più parole, la ricerca cerca le schede che le contengono
+**tutte**, non una qualsiasi.
 
 Per cercare un'espressione esatta, usa le virgolette:
 
@@ -112,6 +113,27 @@ suoi membri. La finestra di copia lo ricorda prima di confermare.
 In **Impostazioni → Archivio Dati → Ricerca tra archivi** scegli in quali archivi cercare e puoi
 spegnere l'avviso sugli omonimi (vedi [Collegamenti](/guida/collegamenti#rimandi-ad-altri-archivi)).
 Un archivio spostato o su un disco scollegato compare come «non raggiungibile» e viene saltato.
+
+## Concordanza
+
+La ricerca dice in quali schede compare una parola. La **concordanza** mostra ogni occorrenza nelle
+trascrizioni dell'archivio aperto, una riga ciascuna, con il testo che la precede e quello che la
+segue: serve a vedere come un notaio usa una formula, o in quali contesti torna un termine.
+
+Si apre con `Ctrl+K`: scrivi la parola e scegli **Concordanza di «…»**, oppure cerca il comando
+**Concordanza** e scrivi la parola nella finestra.
+
+![La concordanza di una parola: ogni riga con la segnatura, la carta e il contesto prima e dopo](/img/concordanza.png){.light-only}
+![La concordanza di una parola: ogni riga con la segnatura, la carta e il contesto prima e dopo](/img/concordanza-scuro.png){.dark-only}
+
+- **Ordina per** mette in fila le righe per parola che segue, parola che precede, data o segnatura.
+- **Tutte le parole che iniziano così** raccoglie le forme flesse: `test` trova *testes*,
+  *testibus*, *testium*.
+- Puoi scrivere anche più parole di seguito.
+- Un clic su una riga **apre la carta** in quel punto.
+
+La finestra mostra al massimo 2000 righe; oltre, dice quante sono in tutto, e l'ordinamento vale per
+quelle mostrate.
 
 ## Ordinamento e vista tabellare
 

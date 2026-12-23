@@ -15,7 +15,10 @@ Il testo appartiene alla **carta** che stai guardando, non alla scheda intera: c
 allegato, l'editor segue. In alto compare l'indicazione «Carta 2 di 3», con il nome del file.
 
 Con `Alt+←` e `Alt+→` si passa da una carta all'altra, e il testo di ciascuna resta al suo posto:
-prima di ogni cambio di carta l'app tiene in memoria quello che hai appena scritto.
+a ogni cambio di carta l'app salva quello che hai appena scritto.
+
+Quando riapri una trascrizione ti ritrovi **alla carta dov'eri rimasto**, e per un PDF alla stessa
+pagina. Il segno vale solo su questo computer.
 
 Se la scheda non ha allegati, si scrive su un'unica trascrizione, come da sempre.
 
@@ -23,6 +26,10 @@ Accanto all'indicazione della carta, un menu ne fissa lo **stato**: Da trascrive
 Rivista, Dubbia. C'è anche quando la scheda ha una sola carta. Nella vista tabella la colonna
 **Trascrizione** riassume gli stati delle carte, e un clic sull'intestazione ordina le schede
 dalla meno alla più avanzata; un secondo clic inverte l'ordine.
+
+Quando almeno una carta della cartella aperta ha uno stato, la **barra di stato** in fondo alla
+finestra dice a che punto sei: «Trascritte 48 carte su 210» e, a parte, quante hanno dubbi. Un clic
+sulla prima voce mostra le schede con carte da trascrivere, un clic sulla seconda quelle in dubbio.
 
 ## I PDF, una pagina alla volta
 
@@ -48,7 +55,14 @@ spazio.
 ## L'editor
 
 È un editor di testo: la barra offre la formattazione necessaria a marcare il testo dove serve.
-**Salva spesso con `Ctrl+S`**: è la scorciatoia più utile del programma.
+
+Il testo **si salva da solo**, pochi secondi dopo che hai smesso di scrivere e a ogni cambio di
+carta; in basso compare l'ora dell'ultimo salvataggio. Si salva sul computer: l'invio agli altri
+resta un comando tuo.
+
+Per tornare indietro c'è **Annulla modifiche**: riporta il testo a com'era quando hai aperto la
+trascrizione, o all'ultimo `Ctrl+S`. Premi quindi `Ctrl+S` quando arrivi a un punto che vuoi poter
+ritrovare. Il testo inserito dall'[OCR](/guida/ocr) non si toglie con questo comando.
 
 Ogni riga ha il suo **numero** a margine, e in fondo una barra dice a che riga sei, quante sono e
 quante parole contiene il testo.
@@ -63,6 +77,15 @@ La barra filologica applica i segni di Leiden alla selezione:
 
 Incollando da Word o da una pagina web restano paragrafi, grassetto, corsivo, sottolineato ed
 elenchi; stili, colori e immagini si perdono.
+
+### Formule e abbreviazioni
+
+Le formule che ricorrono in ogni atto si scrivono una volta sola. Il pulsante **Formule** nella
+barra dell'editor apre l'elenco delle tue sigle: per esempio `ppt` per «presentibus testibus». Nella
+trascrizione scrivi la sigla e premi **Tab**: al suo posto compare il testo esteso.
+
+La sigla deve essere scritta come nell'elenco, maiuscole comprese, e non può contenere spazi.
+L'elenco fa parte dell'archivio: in un archivio condiviso lo usano tutti.
 
 Il pulsante di esportazione porta il testo fuori dall'app in cinque formati: vedi
 [Esportare trascrizioni e citazioni](/esporta/testo-citazioni).
@@ -91,7 +114,11 @@ lavorano sulla stessa scheda: quello che scrivi in una non si perde nell'altra.
 ## Il testo trascritto è ricercabile
 
 Tutto ciò che scrivi entra nella ricerca globale: cercare una formula o un nome dentro le
-trascrizioni funziona come cercarlo nei metadati.
+trascrizioni funziona come cercarlo nei metadati. Gli scioglimenti e le integrazioni non sono un
+ostacolo: `domino` trova `d(omi)no`, `benedictus` trova `[be]nedictus`.
+
+Per vedere una parola in tutti i suoi contesti, una riga per occorrenza, c'è la
+[concordanza](/guida/ricerca-filtri#concordanza).
 
 Il filtro «ha trascrizione» separa in un clic il fatto dal da farsi.
 

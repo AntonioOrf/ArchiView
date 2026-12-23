@@ -54,9 +54,23 @@ finish with **Done**: the app crops and straightens the pages. To keep the whole
 margins and binding, open **Crop** in the viewer and drag the corners to the edges, or tap
 **Whole page**.
 
+For a marginal note, a seal or a small leaf:
+
+- **tap the spot** you want to read: a ring shows where the app focuses;
+- **zoom in** with the **1×**, **2×** and **3×** buttons below the viewfinder, or by pinching, up to
+  5× if the phone allows it. The zoom stays the same from one shot to the next.
+
+If the edges of the sheet leave the frame when you get close, «Detail · capture it yourself»
+appears: automatic capture stops and you press **Take photo**.
+
+The shutter is **silent**, so as not to disturb the reading room: a short vibration confirms each
+shot. In some countries Android plays the sound anyway. The screen stays on while the scanner is
+open.
+
 The first time, Android asks for the camera permission; without it the scanner does not open. If
 the phone is low on storage, the app warns you before opening the scanner: you can cancel or
-**Scan anyway**.
+**Scan anyway**. If storage runs out while you scan, the app tells you how many pages were not
+saved: free some space and press **Try again** at once, otherwise they are lost.
 
 After **Done**, the app checks the photos: a page that looks shaken or blurred shows a **Blurred?**
 tag in the grid and in the viewer, while you are still in front of the leaf. Zoom in and, if

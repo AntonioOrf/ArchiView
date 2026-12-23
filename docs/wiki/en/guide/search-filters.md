@@ -7,8 +7,9 @@ Three tools that add up: free-text search, [tags](/en/guide/tags) and advanced f
 Left panel, magnifier icon (`Ctrl+F`). It searches in real time through **metadata, titles, the
 body of transcriptions** and the text recognised by [OCR](/en/guide/ocr).
 
-Accents and capitals do not matter: `citta` finds "città". When you type several words, the search
-returns records containing **all** of them, not just any one.
+Accents and capitals do not matter: `citta` finds "città". Nor do brackets inside a word: `domino`
+finds "d(omi)no". When you type several words, the search returns records containing **all** of them,
+not just any one.
 
 To search for an exact phrase, use quotation marks:
 
@@ -113,6 +114,27 @@ members. The copy window reminds you before you confirm.
 In **Settings, Data archive, Search across archives** you choose which archives to search and can
 turn off the namesake notice (see [Links](/en/guide/links#links-to-other-archives)). An archive that
 has been moved or sits on a disconnected drive shows as "unreachable" and is skipped.
+
+## Concordance
+
+Search tells you which records contain a word. The **concordance** shows every occurrence in the
+transcriptions of the open archive, one line each, with the text before and after it: it lets you see
+how a notary uses a formula, or in which contexts a term recurs.
+
+Open it with `Ctrl+K`: type the word and choose **Concordance of "…"**, or look for the
+**Concordance** command and type the word in the window.
+
+![The concordance of a word: each line with the shelfmark, the folio and the context before and after](/img/en/concordanza.png){.light-only}
+![The concordance of a word: each line with the shelfmark, the folio and the context before and after](/img/en/concordanza-scuro.png){.dark-only}
+
+- **Sort by** orders the lines by following word, preceding word, date or shelfmark.
+- **All words that start like this** gathers inflected forms: `test` finds *testes*, *testibus*,
+  *testium*.
+- You can also type several consecutive words.
+- Clicking a line **opens the folio** at that point.
+
+The window shows at most 2000 lines; beyond that it tells you how many there are in all, and sorting
+applies to the ones shown.
 
 ## Sorting and table view
 

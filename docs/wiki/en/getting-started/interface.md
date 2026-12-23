@@ -49,7 +49,9 @@ you sort the tree by that field. See
 On the left, the **synchronisation status**: if the archive is connected to a remote one, a click
 opens the download and upload commands, and the action of the moment (for example "Send") appears
 next to it. On a purely local archive there is nothing to watch. On the right, "Saved at…" and the
-record counts.
+record counts. If you have given a status to the folios in the open folder, you also read here how
+many are transcribed and how many are doubtful: a click shows them (see
+[Transcription](/en/guide/transcription#one-transcription-per-folio)).
 
 ## In the centre: the list of records
 

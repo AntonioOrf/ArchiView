@@ -26,7 +26,7 @@ Il pulsante **Dal telefono** mostra anche quante pagine aspettano di essere smis
 ![Il pannello «Dal telefono»: le pagine appena importate, un gruppo da smistare e gli archivi nuovi creati sul telefono](/img/dal-telefono.png){.light-only}
 ![Il pannello «Dal telefono»: le pagine appena importate, un gruppo da smistare e gli archivi nuovi creati sul telefono](/img/dal-telefono-scuro.png){.dark-only}
 
-**Importate ora** elenca le schede che hanno appena ricevuto pagine, con **Apri**. Le pagine
+**Sul PC · oggi** elenca le schede che hanno appena ricevuto pagine, con **Apri**. Le pagine
 con una scheda scelta sul telefono non chiedono niente: entrano da sole. Nella barra laterale
 la scheda mostra **+N** accanto al nome fino alla chiusura dell'app.
 
@@ -42,6 +42,11 @@ gruppo:
 Drive finché non apri quell'archivio (**Apri archivio**), oppure, se è nuovo, finché non lo crei
 (**Crea archivio…**). Le pagine arrivate via [Wi-Fi](#wi-fi-diretto-senza-drive) restano invece
 sul computer, e vanno nell'archivio giusto con un clic.
+
+**Non ricevuti** elenca le scansioni che ArchiView non è riuscito a importare, con il motivo: una
+pagina danneggiata o mancante, una cartella rinominata su Drive, una versione troppo vecchia di
+ArchiView. Restano su Drive: **Controlla di nuovo** le ritenta, **Scarta** le mette nel cestino di
+Drive, che le elimina dopo 30 giorni. Prima di scartarle verifica di avere ancora le pagine.
 
 Se ArchiScanner ha letto il testo di una pagina, quel testo diventa la **trascrizione** della
 carta. Una trascrizione che hai già scritto a mano non viene toccata.
@@ -75,10 +80,11 @@ pagine direttamente al computer, purché siano sulla stessa rete Wi-Fi.
    fotocamera. Inquadra il codice.
 3. Tocca **Invia N pagine**: le pagine in attesa passano al computer.
 
-Telefono e computer devono essere sulla stessa rete Wi-Fi, non sui dati mobili. Il Wi-Fi resta
-attivo anche a pannello chiuso, e si spegne solo con **Ferma il Wi-Fi**. Il codice cambia ogni
-volta che lo riattivi: se è già abbinato e non funziona più, sul telefono tocca **Inquadra di
-nuovo il QR**. La prima volta Windows chiede il permesso del firewall, che va concesso.
+Telefono e computer devono essere sulla stessa rete Wi-Fi, non sui dati mobili. Il telefono si
+abbina **una volta sola**: la ricezione resta accesa anche a pannello chiuso e si riattiva da sola
+con ArchiView, finché non premi **Ferma il Wi-Fi**. Se il telefono non trova più il computer, tocca
+**Inquadra di nuovo il QR**. La prima volta Windows chiede il permesso del firewall, che va
+concesso.
 
 Se sul computer è aperto un archivio diverso da quello scelto sul telefono, l'app te lo dice. Le
 pagine non vanno perse: restano sul computer in **Per altri archivi**, e **Apri archivio** o

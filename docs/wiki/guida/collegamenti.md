@@ -61,6 +61,10 @@ un minuto invece che da quaranta schede aperte a mano.
 Da ogni voce si arriva alle schede che la citano, e si possono conservare la grafia scelta e una
 nota.
 
+Se vuoi lasciare le grafie come sono nelle fonti, aggiungile in **Altre grafie**, separate da punto
+e virgola: **Mostra le schede che la citano** cercherà il nome e tutte le sue forme, anche dentro le
+trascrizioni.
+
 ![L'anagrafica delle persone, con il numero di schede per ciascuna voce](/img/anagrafica.png){.light-only}
 ![L'anagrafica delle persone, con il numero di schede per ciascuna voce](/img/anagrafica-scuro.png){.dark-only}
 

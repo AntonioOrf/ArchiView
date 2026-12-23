@@ -59,6 +59,10 @@ forty records opened by hand.
 From each entry you can reach the records that cite it, and you can keep the chosen spelling and a
 note.
 
+If you want to leave spellings as they are in the sources, add them under **Other spellings**,
+separated by semicolons: **Show the records mentioning it** will look for the name and all its forms,
+inside transcriptions too.
+
 ![The authority list of people, with the number of records for each entry](/img/en/anagrafica.png){.light-only}
 ![The authority list of people, with the number of records for each entry](/img/en/anagrafica-scuro.png){.dark-only}
 

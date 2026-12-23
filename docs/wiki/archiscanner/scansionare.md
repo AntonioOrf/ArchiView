@@ -54,9 +54,22 @@ pagine successive. Si scansiona una pagina dopo l'altra e si chiude con **Fine**
 ritaglia e raddrizza le pagine. Per tenere la foto intera, con i margini e la legatura, nel
 visore apri **Ritaglia** e porta gli angoli ai bordi, o premi **Pagina intera**.
 
+Per una nota marginale, un sigillo o una carta piccola:
+
+- **tocca il punto** da leggere: un anello indica dove l'app mette a fuoco;
+- **ingrandisci** con i pulsanti **1×**, **2×** e **3×** sotto il mirino, o col pizzico, fino a 5×
+  se il telefono ci arriva. L'ingrandimento resta fra uno scatto e l'altro.
+
+Se da vicino i bordi del foglio escono dal quadro, compare «Dettaglio · scatta tu»: lo scatto
+automatico si ferma e premi tu **Scatta**.
+
+Lo scatto è **silenzioso**, per non disturbare in sala studio: lo conferma una breve vibrazione. In
+alcuni Paesi Android impone comunque il suono. Finché lo scanner è aperto lo schermo non si spegne.
+
 La prima volta Android chiede il permesso della fotocamera; senza, lo scanner non si apre. Se il
 telefono ha poco spazio libero, prima di aprire lo scanner l'app avvisa: puoi annullare o
-scansionare comunque.
+scansionare comunque. Se lo spazio finisce mentre scansioni, l'app dice quante pagine non sono state
+salvate: libera spazio e premi subito **Riprova**, altrimenti si perdono.
 
 Dopo **Fine** l'app controlla le foto: una pagina che sembra mossa o sfocata mostra la targhetta
 **Sfocata?** nella griglia e nel visore, mentre sei ancora davanti alla carta. Ingrandiscila e, se

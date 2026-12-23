@@ -49,7 +49,9 @@ permette di ordinare l'albero per quel campo. Vedi
 A sinistra lo **stato della sincronizzazione**: se l'archivio è collegato a un remoto, un clic
 apre i comandi di scarico e invio, e accanto compare l'azione del momento (per esempio «Invia»).
 Su un archivio locale non c'è nulla da guardare. A destra «Salvato alle…» e i conteggi delle
-schede.
+schede. Se hai dato uno stato alle carte della cartella aperta, qui leggi anche quante sono
+trascritte e quante hanno dubbi: un clic le mostra
+(vedi [Trascrizione](/guida/trascrizione#una-trascrizione-per-carta)).
 
 ## Al centro: l'elenco delle schede
 
