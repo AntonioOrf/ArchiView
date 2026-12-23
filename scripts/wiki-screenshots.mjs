@@ -46,6 +46,10 @@ async function main() {
   const basePath = fs.mkdtempSync(path.join(os.tmpdir(), 'archiview-wiki-ws-'));
   const csvPath = path.join(basePath, 'schedatura-notarile.csv');
   fs.writeFileSync(csvPath, CSV_ESEMPIO, 'utf8');
+  const workspace = path.join(basePath, 'Fondo Notarile');
+  fs.mkdirSync(workspace);
+  const { version } = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
+  fs.writeFileSync(path.join(userDataDir, 'settings.json'), JSON.stringify({ workspacePath: workspace, recentWorkspaces: [workspace], lastSeenVersion: version }));
 
   const cleanEnv = {};
   for (const [k, v] of Object.entries(process.env)) {
@@ -91,7 +95,7 @@ async function main() {
     }));
   });
 
-  await creaWorkspace(page, basePath);
+  await attendiApp(page);
   await seed(page);
   const idAllegato = await aggiungiAllegato(page);
   await scansioniDalTelefono(app, page, basePath);
@@ -170,6 +174,11 @@ async function passata(page, tema, idAllegato, cartella) {
   await page.evaluate((id) => window.apriTrascrizione(id), idAllegato);
   await page.waitForTimeout(1400);
   await scatta('trascrizione');
+
+  await page.evaluate(() => window.apriConcordanza('et'));
+  await page.locator('.conc-riga').first().waitFor({ state: 'visible' });
+  await scatta('concordanza');
+  await page.evaluate(() => window.chiudiConcordanza());
 
   await page.evaluate((id) => window.apriOcrModal(id, 0), idAllegato);
   await scatta('ocr');
@@ -269,6 +278,7 @@ async function passata(page, tema, idAllegato, cartella) {
   await page.evaluate(() => window.apriScansioni());
   await page.waitForTimeout(1500);
   await page.evaluate(() => window.nascondiMessaggi?.());
+  await page.waitForTimeout(800);
   await scatta('dal-telefono');
   await page.evaluate(() => window.chiudiScansioni());
   await chiudi();
@@ -276,20 +286,9 @@ async function passata(page, tema, idAllegato, cartella) {
   return n;
 }
 
-async function creaWorkspace(page, basePath) {
-  await page.locator('#welcome-modal').waitFor({ state: 'visible', timeout: 20_000 });
-  await page.waitForFunction(
-    () => typeof window.t === 'function' && typeof window.creaCartellaIniziale === 'function',
-    null,
-    { timeout: 20_000 },
-  );
-  await page.locator('#welcome-buttons button', { hasText: 'Crea Nuova Cartella Locale' }).click();
-  await page.locator('#welcome-create-form').waitFor({ state: 'visible' });
-  await page.locator('#welcome-new-folder-name').fill('Fondo Notarile');
-  await page.locator('#welcome-new-folder-path').evaluate((el, v) => { el.value = v; }, basePath);
-  await page.evaluate(() => window.creaCartellaIniziale());
-  await page.locator('#btn-tab-add').waitFor({ state: 'visible', timeout: 20_000 });
+async function attendiApp(page) {
   await page.waitForFunction(() => window.__appPronta === true, null, { timeout: 20_000 });
+  await page.locator('#welcome-modal').waitFor({ state: 'hidden' });
 
   await page.waitForTimeout(1500);
   await page.evaluate(() => {
