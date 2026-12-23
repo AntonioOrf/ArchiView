@@ -588,7 +588,7 @@ async function apriTrascrizione(id) {
     return true;
 }
 
-window.apriTrascrizioneSuCarta = async function(id, carta, pagina, parola) {
+window.apriTrascrizioneSuCarta = async function(id, carta, pagina, parola, salto = 0) {
     if (!(await apriTrascrizione(id))) return false;
     const m = appData.manoscritti.find(x => String(x.id) === String(id));
     const a = m && m.allegati ? m.allegati[carta] : null;
@@ -599,11 +599,16 @@ window.apriTrascrizioneSuCarta = async function(id, carta, pagina, parola) {
     const nodi: any[] = [];
     let testo = '';
     while (walker.nextNode()) {
+        if (walker.currentNode.parentElement?.closest('.ocr-pagina')) continue;
         nodi.push({ nodo: walker.currentNode, da: testo.length });
         testo += (walker.currentNode as Text).data;
     }
-    const i = testo.indexOf(parola);
+    let i = testo.indexOf(parola);
     if (i === -1) return true;
+    for (let n = 0, k = i; n < salto && k !== -1; n++) {
+        k = testo.indexOf(parola, k + 1);
+        if (n === salto - 1 && k !== -1) i = k;
+    }
     const punto = (k) => {
         const n = nodi.filter(x => x.da <= k).pop();
         return [n.nodo, k - n.da];

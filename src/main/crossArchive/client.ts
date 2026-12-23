@@ -3,6 +3,7 @@ import { Worker } from 'worker_threads';
 import { IndiceMemoria } from './indiceMemoria';
 
 import type { IndiceArchivi, ArchivioRif, StatoArchivio, Query, PaginaRisultati } from './indiceMemoria';
+import type { RichiestaConcordanza, EsitoConcordanza } from './concordanza';
 
 type OpzioniClient = {
   script?: string;
@@ -56,6 +57,10 @@ class IndiceWorker implements IndiceArchivi {
 
   invalida(archivioId?: string): Promise<void> {
     return this.chiama('invalida', archivioId === undefined ? [] : [archivioId]);
+  }
+
+  concordanza(percorso: string, q: RichiestaConcordanza): Promise<EsitoConcordanza> {
+    return this.chiama('concordanza', [percorso, q]);
   }
 
   async chiudi(): Promise<void> {

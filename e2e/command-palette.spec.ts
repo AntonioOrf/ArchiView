@@ -88,7 +88,7 @@ test.describe('Command palette e scorciatoie', () => {
     expect(filtrate.length).toBeLessThan(iniziali.length);
     expect(filtrate[0]).toMatch(/Impostazioni|Settings/);
 
-    await page.locator('#cp-input').fill('zzzznessuncomando');
+    await page.locator('#cp-input').fill('§');
     await expect(page.locator('#cp-vuoto')).toBeVisible();
     expect(await voci(page)).toEqual([]);
   });

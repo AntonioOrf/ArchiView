@@ -26,6 +26,7 @@ const modalClosers = {
     'scanner-modal': 'chiudiScansioni',
     'relazioni-modal': 'chiudiCollegamenti',
     'grafo-modal': 'chiudiGrafo',
+    'concordanza-modal': 'chiudiConcordanza',
     'altro-archivio-modal': 'chiudiAnteprimaAltroArchivio',
     'copia-archivio-modal': 'chiudiCopiaAltroArchivio',
     'rimando-esterno-modal': 'chiudiSelettoreRimando',

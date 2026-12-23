@@ -3,6 +3,9 @@ const fsp = require('fs').promises;
 const Model = require('../../shared/model');
 import { NORMALIZZAZIONE_VERSIONE, analizzaQuery, posizioneOriginale, normalizza } from './testo';
 import { INDICE_FORMATO, PESO, contestoArchivio, costruisciVoce } from './voce';
+import { Concordanza } from './concordanza';
+
+import type { RichiestaConcordanza, EsitoConcordanza } from './concordanza';
 
 const FILE_DATABASE = 'database_manoscritti.json';
 
@@ -62,6 +65,7 @@ interface IndiceArchivi {
   cerca(q: Query, segnale?: AbortSignal): Promise<PaginaRisultati>;
   scheda(archivioId: string, schedaId: string): Promise<{ scheda: any; tipo: any; contesto: ContestoScheda } | null>;
   invalida(archivioId?: string): Promise<void>;
+  concordanza(percorso: string, q: RichiestaConcordanza): Promise<EsitoConcordanza>;
   chiudi?(): Promise<void>;
 }
 
@@ -169,6 +173,7 @@ class IndiceMemoria implements IndiceArchivi {
   private fs: FsLike;
   private maxArchivi: number;
   private limiteTesto: number;
+  private concordanze: Concordanza;
   private archivi = new Map<string, Archivio>();
   private percorsi = new Map<string, string>();
   private attivi: string[] = [];
@@ -181,6 +186,11 @@ class IndiceMemoria implements IndiceArchivi {
     this.fs = o.fs || { stat: (p) => fsp.stat(p), readFile: (p, enc) => fsp.readFile(p, enc) };
     this.maxArchivi = Math.max(1, o.maxArchivi || 16);
     this.limiteTesto = o.limiteTesto === undefined ? 256 * 1024 : Math.max(0, o.limiteTesto);
+    this.concordanze = new Concordanza(this.fs);
+  }
+
+  concordanza(percorso: string, q: RichiestaConcordanza): Promise<EsitoConcordanza> {
+    return this.concordanze.cerca(percorso, q);
   }
 
   async sincronizza(rif: ArchivioRif[]): Promise<StatoArchivio[]> {

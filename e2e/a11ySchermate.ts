@@ -78,6 +78,12 @@ export async function preparaSchermateSecondarie(page: Page, app: ElectronApplic
     modale('stile-cartella', '#stile-cartella-modal', () => w('apriStileCartella', 'Imbreviature/Ser Giovanni')),
     modale('formule', '#formule-modal', () => w('apriFormule')),
     modale('grafo', '#grafo-modal', () => w('apriGrafo')),
+    modale('concordanza', '#concordanza-modal', () => page.evaluate(async (rid) => {
+      // @ts-ignore
+      appData.manoscritti.find((m: any) => m.id === rid).trascrizione = 'presentibus testibus ad hec vocatis';
+      await (window as any).Store.commit();
+      (window as any).apriConcordanza('testibus');
+    }, vuota), () => expect(page.locator('#conc-righe .conc-riga')).toHaveCount(1)),
     modale('anagrafiche', '#authority-modal', () => w('apriAnagrafica')),
     modale('esporta-testo', '#export-text-modal', () => w('apriEsportaTesto', 'tutto')),
     modale('confronto-carte', '#confronto-modal', () => w('apriConfrontoCarte')),

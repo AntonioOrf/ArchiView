@@ -82,6 +82,7 @@ const AZIONI_CONSENTITE: ReadonlySet<string> = new Set([
     'chiudiCollegaArchivioDrive',
     'chiudiCollegaAuthority',
     'chiudiCollegamenti',
+    'chiudiConcordanza',
     'chiudiConfrontoCarte',
     'chiudiDeleteModal',
     'chiudiDuplicati',

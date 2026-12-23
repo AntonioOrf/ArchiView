@@ -61,6 +61,7 @@ window.filtraComandi = function(voci, query) {
     const risultati = [];
 
     (voci || []).forEach((v, i) => {
+        if (v.sempre) return;
         const label = window.normalizzaTesto(v.label || '');
         const extra = window.normalizzaTesto(
             [v.sottotitolo || '', v.gruppo || '', (v.chiavi || []).join(' ')].join(' ')
@@ -80,7 +81,12 @@ window.filtraComandi = function(voci, query) {
     });
 
     risultati.sort((a, b) => (a.punteggio - b.punteggio) || (a.ordine - b.ordine));
-    return risultati.map(r => r.voce);
+    const trovate = risultati.map(r => r.voce);
+    const scheda = (v) => String(v.id).startsWith('scheda-');
+    let posto = trovate.findIndex(scheda);
+    if (posto === 0 && (risultati[0].punteggio < 3 || !trovate.every(scheda))) posto = trovate.findIndex(v => !scheda(v));
+    trovate.splice(posto < 0 ? trovate.length : posto, 0, ...(voci || []).filter(v => v.sempre));
+    return trovate;
 };
 
 function _disponibile(nome) {
@@ -123,6 +129,12 @@ function comandiAzione() {
         label: _T('btn_clear_filters', 'Azzera tutti i filtri'),
         chiavi: ['reset', 'pulisci'],
         esegui: () => { window.azzeraFiltriRicerca(); if (_disponibile('renderMain')) renderMain(); }
+    });
+    agg(_disponibile('apriConcordanza'), {
+        id: 'concordanza', icon: 'text-search',
+        label: _T('conc_title', 'Concordanza'),
+        chiavi: ['parola', 'contesto', 'trascrizioni', 'ricorrenze'],
+        esegui: () => window.apriConcordanza()
     });
     agg(_disponibile('apriFormule'), {
         id: 'formule', icon: 'list-end',
@@ -458,8 +470,20 @@ function comandiSelezione() {
     return voci;
 }
 
+function comandiConcordanza(query) {
+    const testo = String(query || '').trim();
+    if (testo.length < 2 || !_disponibile('apriConcordanza')) return [];
+    return [{
+        id: 'concordanza-testo', sempre: true, gruppo: _T('cp_group_actions', 'Azioni'), icon: 'text-search',
+        label: _T('conc_palette', 'Concordanza di «{var0}»').replace('{var0}', () => testo),
+        sottotitolo: _T('conc_palette_sub', 'in tutte le trascrizioni'),
+        esegui: () => window.apriConcordanza(testo)
+    }];
+}
+
 window.costruisciComandi = function(query) {
     return comandiAzione()
+        .concat(comandiConcordanza(query))
         .concat(comandiSelezione())
         .concat(comandiScheda(query))
         .concat(comandiCartella())

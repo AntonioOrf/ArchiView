@@ -103,6 +103,19 @@ function runTests() {
   assert.deepStrictEqual(ids(r), ['p']);
   console.log('OK Test 9: query con metacaratteri regex.');
 
+  const sempre = { id: 'concordanza-testo', label: 'Concordanza di «x»', sempre: true };
+  const con = (query) => ids(W.filtraComandi(comandi().concat([sempre]), query));
+  const senza = (query) => ids(W.filtraComandi(comandi(), query));
+  for (const query of ['nuova', 'imp', 'notarile', 'perugia', 'zzzz']) {
+    assert.deepStrictEqual(con(query).filter(id => id !== sempre.id), senza(query), query);
+  }
+  assert.deepStrictEqual(con('zzzz'), ['concordanza-testo']);
+  assert.deepStrictEqual(con('imp'), ['impostazioni', 'concordanza-testo']);
+  assert.deepStrictEqual(con('perugia'), ['concordanza-testo', 'scheda-1']);
+  assert.deepStrictEqual(con('ms 12'), ['scheda-1', 'concordanza-testo'], 'Invio sulla segnatura apre ancora la scheda');
+  assert.strictEqual(con('notarile')[0], senza('notarile')[0]);
+  console.log('OK Test 10: la voce di concordanza non cambia l\'ordine dei comandi che corrispondono.');
+
   console.log('\nTutti i test commandPalette superati.');
 }
 

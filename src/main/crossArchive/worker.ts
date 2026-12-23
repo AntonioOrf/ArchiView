@@ -5,7 +5,7 @@ if (!portaGrezza) throw new Error('worker.ts va avviato come worker_thread');
 const parentPort = portaGrezza;
 const indice = new IndiceMemoria(workerData || {});
 const inCorso = new Map<number, AbortController>();
-const OPERAZIONI = new Set(['sincronizza', 'cerca', 'scheda', 'invalida']);
+const OPERAZIONI = new Set(['sincronizza', 'cerca', 'scheda', 'invalida', 'concordanza']);
 
 parentPort.on('message', async (msg: any) => {
   if (!msg || typeof msg.reqId !== 'number') return;

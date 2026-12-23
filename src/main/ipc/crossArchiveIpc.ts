@@ -153,6 +153,18 @@ function setupCrossArchiveIpc() {
     }
   });
 
+  ipcMain.handle('concordanza-cerca', async (event: any, richiesta: any) => {
+    if (!state.workspacePath) return { ok: false, error: 'Nessun archivio aperto' };
+    const r = richiesta && typeof richiesta === 'object' ? richiesta : {};
+    const testo = typeof r.testo === 'string' ? r.testo.slice(0, 200) : '';
+    try {
+      return { ok: true, ...(await ottieniIndice().concordanza(state.workspacePath, { testo, inizio: r.inizio === true })) };
+    } catch (e) {
+      console.error('[concordanza] ricerca:', e);
+      return { ok: false, error: (e && e.message) || String(e) };
+    }
+  });
+
   ipcMain.handle('cross-archive-get', async (event: any, archivioId: any, schedaId: any) => {
     if (!idValido(archivioId) || !idValido(schedaId)) return { ok: false, error: 'Parametri non validi' };
     try {

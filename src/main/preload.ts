@@ -69,6 +69,7 @@ const apiBrowser = {
     },
     crossArchiveArchivi: () => ipcRenderer.invoke('cross-archive-archivi'),
     crossArchiveSearch: (richiesta) => ipcRenderer.invoke('cross-archive-search', richiesta),
+    concordanza: (richiesta) => ipcRenderer.invoke('concordanza-cerca', richiesta),
     crossArchiveGet: (archivioId, schedaId) => ipcRenderer.invoke('cross-archive-get', archivioId, schedaId),
     crossArchiveAllegato: (archivioId, schedaId, posizione) => ipcRenderer.invoke('cross-archive-allegato', archivioId, schedaId, posizione),
     crossArchiveCopiaAllegati: (archivioId, schedaId, posizioni, prefisso) => ipcRenderer.invoke('cross-archive-copia-allegati', archivioId, schedaId, posizioni, prefisso),
