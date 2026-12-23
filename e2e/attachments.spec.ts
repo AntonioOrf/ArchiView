@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { createLocalWorkspace, getAppData } from './helpers';
+import { createLocalWorkspace, createItemWithAttachment, getAppData } from './helpers';
 import * as path from 'path';
 
 test.use({ seedWorkspace: 'Allegati' });
@@ -82,6 +82,46 @@ test.describe('Allegati', () => {
     expect(carte).toHaveLength(2);
     expect(new Set(carte.map((c) => c.nome)).size).toBe(2);
     expect(new Set(carte.map((c) => c.hash)).size).toBe(2);
+  });
+
+  test('foto in Esplora risorse: dal menu della scheda e col tasto destro sulla foto', async ({ page, userDataDir, electronApp }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Allegati');
+    const id = await createItemWithAttachment(page, 'MS-ESPLORA', FIXTURE_PNG);
+    const nome = (await getAppData(page)).manoscritti.find((m: any) => m.id === id).allegati[0].nome;
+    await electronApp.evaluate(({ shell }) => {
+      (globalThis as any).__mostrati = [];
+      shell.showItemInFolder = (p: string) => { (globalThis as any).__mostrati.push(p); };
+    });
+    const mostrati = () => electronApp.evaluate(() => (globalThis as any).__mostrati.map((p: string) => p.split(/[\\/]/).pop()));
+    const voce = page.locator('#custom-context-menu [role="menuitem"]', { hasText: 'Esplora risorse' });
+
+    await page.locator(`#card-${id}`).click({ button: 'right' });
+    expect(await page.locator('#custom-context-menu > [role="menuitem"]').count()).toBeLessThanOrEqual(11);
+    await page.locator('#custom-context-menu [role="menuitem"]', { hasText: 'Vedi' }).click();
+    await page.locator('#custom-context-menu-1 [role="menuitem"]', { hasText: 'Esplora risorse' }).click();
+    await expect.poll(mostrati).toEqual([nome]);
+
+    await page.evaluate((i) => (window as any).apriModalDocumenti(i), id);
+    await page.locator('.doc-carta-anteprima').click({ button: 'right' });
+    await voce.click();
+    await expect.poll(mostrati).toEqual([nome, nome]);
+
+    await page.locator('.doc-carta-anteprima').click();
+    await page.locator('#modal-img-viewport').click({ button: 'right' });
+    await voce.click();
+    await expect.poll(mostrati).toEqual([nome, nome, nome]);
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#image-modal')).toBeHidden();
+    await page.evaluate((i) => { (window as any).chiudiModalDocumenti(); (window as any).editItem(i); }, id);
+    await page.locator('.allegato-row img').click({ button: 'right' });
+    await voce.click();
+    await expect.poll(mostrati).toEqual([nome, nome, nome, nome]);
+
+    await page.evaluate((i) => (window as any).apriTrascrizione(i), id);
+    await page.locator('#trasc-img-viewport').click({ button: 'right' });
+    await voce.click();
+    await expect.poll(mostrati).toEqual([nome, nome, nome, nome, nome]);
   });
 
   test('allega un PDF a una scheda', async ({ page, userDataDir }) => {

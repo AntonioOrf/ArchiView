@@ -25,6 +25,8 @@ window.vociMenuRecord = function(id) {
         }
 
         const vociVedi = [];
+        const primaInLocale = carteDi(appData.manoscritti.find(x => String(x.id) === String(id))).find(a => a && a.nome && !a.remoto);
+        if (primaInLocale) vociVedi.push(voceEsploraFile(primaInLocale.nome));
         if (typeof window.apriCollegamenti === 'function') {
             vociVedi.push({ label: window.t('menu_links', 'Collegate'), title: window.t('link_panel_title', 'Schede collegate'), icon: 'link', onSelect: () => window.apriCollegamenti(id) });
         }
@@ -207,6 +209,26 @@ window.apriCartellaInEsploraRisorse = async function(folderPath) {
         }
     }
 };
+
+function voceEsploraFile(nome: string) {
+    return {
+        label: window.t('menu_explorer_short', 'Esplora risorse'),
+        title: window.t('menu_open_in_explorer', 'Apri in Esplora Risorse'),
+        icon: 'folder-open',
+        onSelect: async () => {
+            if (await window.apiBrowser.mostraCartellaAllegato(nome)) return;
+            mostraMessaggio(window.t('attachment_not_local_title', 'Allegato non presente in locale'), 'error');
+        }
+    };
+}
+
+document.addEventListener('contextmenu', (e) => {
+    const bersaglio = e.target as HTMLElement;
+    if (bersaglio.closest('.iv-barra, .iv-pannello-filtri, .iv-pannello-regioni')) return;
+    const src = bersaglio.closest('.iv-viewport, .allegato-row, .doc-carta-anteprima')?.querySelector('img')?.getAttribute('src') || '';
+    if (!src.startsWith('local-asset://')) return;
+    window.apriMenuContestuale(e, [voceEsploraFile(decodeURIComponent(src.slice('local-asset://'.length).split(/[?#]/)[0]))]);
+});
 
 window.creaSchedaContext = function(folderPath) {
     window.cartellaAttuale = folderPath;
