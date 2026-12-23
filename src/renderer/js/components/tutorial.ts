@@ -100,8 +100,11 @@ window.avviaTutorial = async function () {
         ridisegna();
     }
 
+    let tornaInTabella = false;
+    const modificaVisibile = () => !!document.querySelector('.tutorial-modifica-btn')?.getClientRects().length;
+
     function mostraUnaScheda() {
-        if (document.querySelector('.tutorial-modifica-btn')) return;
+        if (modificaVisibile()) return;
         if (!document.querySelector(SCHEDA_RESA)) {
             const primo = appData.manoscritti[0];
             if (!primo) return;
@@ -112,6 +115,10 @@ window.avviaTutorial = async function () {
         const id = document.querySelector(SCHEDA_RESA)?.closest('.card-scheda')?.id;
         const record = appData.manoscritti.find(m => 'card-' + m.id === id);
         if (record) seleziona(record);
+        if (window.vistaLista === 'tabella' && !modificaVisibile()) {
+            tornaInTabella = true;
+            window.cambiaVistaLista('griglia');
+        }
     }
 
     const conUnaScheda = () => {
@@ -568,6 +575,7 @@ window.avviaTutorial = async function () {
             }
         },
         onDestroyStarted: chiudi,
+        onDestroyed: () => { if (tornaInTabella) window.cambiaVistaLista('tabella'); },
         steps: steps,
         nextBtnText: window.t('tut_btn_next', 'Avanti'),
         prevBtnText: window.t('tut_btn_prev', 'Indietro'),

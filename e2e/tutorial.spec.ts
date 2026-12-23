@@ -17,7 +17,8 @@ function scheda(segnatura: string, extra: Record<string, unknown> = {}) {
   return { cartella: '', tipoDocumento: 'manoscritto', segnatura, tags: 'a', allegati: [], trascrizione: '', ...extra };
 }
 
-async function prepara(page: Page, userDataDir: string, schede: any[], vista: Vista = 'tabella') {
+async function prepara(page: Page, userDataDir: string, schede: any[], vista: Vista = 'tabella', larghezza = 1280) {
+  await page.setViewportSize({ width: larghezza, height: 800 });
   await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Tour');
   await page.locator('#tutorial-banner button', { hasText: 'No, grazie' }).click();
   await expect(page.locator('#tutorial-banner')).toBeHidden();
@@ -141,13 +142,17 @@ test.describe('Tutorial guidato', () => {
     expect(passi.map((p) => p.sel)).toContain('#btn-scansioni');
   });
 
-  test('tabella, schede solo in sottocartella, aperta la radice', async ({ page, userDataDir }) => {
-    test.slow();
-    await prepara(page, userDataDir, inSottocartella());
-    await avvia(page);
-    const passi = await visitaCompleta(page);
-    expect(senzaBersaglio(passi)).toEqual([VISORE]);
-  });
+  for (const larghezza of [1280, 1024, 700]) {
+    test(`tabella a ${larghezza} px, schede solo in sottocartella, aperta la radice`, async ({ page, userDataDir }) => {
+      test.slow();
+      await prepara(page, userDataDir, inSottocartella(), 'tabella', larghezza);
+      await avvia(page);
+      const passi = await visitaCompleta(page);
+      expect(senzaBersaglio(passi)).toEqual([VISORE]);
+      expect(await page.evaluate(() => (window as any).vistaLista)).toBe('tabella');
+      await expect(page.locator('#manoscritti-table-wrap')).toBeVisible();
+    });
+  }
 
   test('ricerca senza risultati e selezione tolta con Ctrl+clic non fermano la visita', async ({ page, userDataDir }) => {
     test.slow();
@@ -199,8 +204,7 @@ test.describe('Tutorial guidato', () => {
     await visitaCompleta(page);
   });
 
-  test('tabella stretta: il passo delle schede resta dentro la tabella', async ({ page, userDataDir }) => {
-    await page.setViewportSize({ width: 700, height: 800 });
+  test('tabella che scorre: il passo delle schede resta dentro la tabella', async ({ page, userDataDir }) => {
     const lungo = 'parola '.repeat(30);
     await prepara(page, userDataDir, [scheda('MS 1', { titolo: lungo, autore: lungo, note: lungo, tags: 'primo, secondo, terzo' })]);
     await avvia(page);
