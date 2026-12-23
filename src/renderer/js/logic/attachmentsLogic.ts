@@ -9,8 +9,29 @@ let _taGenerazioneCarta = 0;
 let _taFoto: any = null;
 let _taCaricato = { testo: '', html: '' };
 
+const _TA_PAUSA_TESTO = 3000;
+const _TA_ATTESA_MASSIMA_TESTO = 30000;
+let _taTimerTesto: any = null;
+let _taSalvataggioTesto: any = null;
+let _taPrimoNonSalvato = 0;
+let _taBattute = 0;
+let _taSessioneModificata = false;
+let _taErroreSegnalato = false;
+
+function _taSegnaSessione(modificata) {
+    _taSessioneModificata = modificata;
+    const pulsante = document.getElementById('btn-annulla-trasc') as HTMLButtonElement;
+    if (pulsante) pulsante.disabled = !modificata;
+}
+
+function _taStatoTesto(testo) {
+    window.statoSalvataggioTesto = testo;
+    window.aggiornaStatoTesto?.();
+}
+
 function _taFotografaCarte(m) {
     _taFoto = m ? { id: String(m.id), trascrizione: m.trascrizione, scritte: [] } : null;
+    _taSegnaSessione(false);
 }
 
 function _taRipristinaFoto() {
@@ -91,6 +112,119 @@ function _taAvvisaCartaSparita() {
     mostraMessaggio(window.t('trasc_sheet_gone', "La carta che stavi trascrivendo non è più nella scheda: il testo nell'editor non è stato salvato. Copialo se ti serve."), 'warning');
 }
 
+window.programmaSalvataggioTesto = function() {
+    _taBattute++;
+    _taSegnaSessione(true);
+    const ora = Date.now();
+    if (!_taPrimoNonSalvato) _taPrimoNonSalvato = ora;
+    clearTimeout(_taTimerTesto);
+    _taTimerTesto = setTimeout(() => window.salvaTestoTrascrizioneOra(), Math.max(0, Math.min(_TA_PAUSA_TESTO, _taPrimoNonSalvato + _TA_ATTESA_MASSIMA_TESTO - ora)));
+};
+
+window.trascrizioneModificata = () => _taSessioneModificata;
+
+function _taErroreSalvataggio(err, sempre = false) {
+    console.error('Salvataggio della trascrizione non riuscito:', err);
+    window.trascrizioneNonSalvata = true;
+    _taStatoTesto(window.t('trasc_text_not_saved', 'Non salvata: riprova'));
+    if (sempre || !_taErroreSegnalato) mostraMessaggio(window.t('msg_errore_salvataggio', 'Errore nel salvataggio dei dati: ') + (err.message || err), 'error');
+    _taErroreSegnalato = true;
+    clearTimeout(_taTimerTesto);
+    _taTimerTesto = setTimeout(() => window.salvaTestoTrascrizioneOra(), _TA_ATTESA_MASSIMA_TESTO);
+}
+
+function _taTestoSalvato() {
+    _taErroreSegnalato = false;
+    const ora = new Date().toLocaleTimeString(window.localeAttuale(), { hour: '2-digit', minute: '2-digit' });
+    _taStatoTesto(window.t('trasc_record_saved', 'Salvata alle {var0}').replace('{var0}', ora));
+}
+
+async function _taScriviSuDisco(esplicito) {
+    let fotoPrecedente: any = null;
+    let modificataPrima = false;
+    try {
+        const username = (await window.apiSettings.get()).username || 'Anonimo';
+        const m = appData.manoscritti.find(x => String(x.id) === String(_taRecordCorrente));
+        if (!m || !_taSalvaEditorInMemoria()) {
+            if (esplicito && !window.trascrizioneNonSalvata) window.riallineaCartaTrascrizione();
+            else if (esplicito || _taAvvisata !== _taNomeCorrente) {
+                _taAvvisaCartaSparita();
+                _taAvvisata = _taNomeCorrente;
+            }
+            return false;
+        }
+        const editor = document.getElementById('trascrizione-editor') as HTMLElement;
+        _taCaricato = { testo: window.leggiTrascrizioneAllegato(m, _taIndiceCorrente, _taPaginaCorrente), html: editor.innerHTML };
+        m.trascrizione = window.componiTrascrizioneRecord(m);
+        m.lastModified = Date.now();
+        m.modificatoDa = username;
+        if (esplicito) {
+            fotoPrecedente = _taFoto;
+            modificataPrima = _taSessioneModificata;
+            _taFotografaCarte(m);
+        }
+        window.trascrizioneNonSalvata = false;
+        _taPrimoNonSalvato = 0;
+        _taStatoTesto(window.t('trasc_record_saving', 'Salvataggio…'));
+        await salvaTutto();
+        _taTestoSalvato();
+        return true;
+    } catch (err) {
+        if (fotoPrecedente) {
+            _taFoto = fotoPrecedente;
+            _taSegnaSessione(modificataPrima);
+        }
+        _taErroreSalvataggio(err, esplicito);
+        return false;
+    }
+}
+
+window.salvaTestoTrascrizioneOra = async function(esplicito = false) {
+    clearTimeout(_taTimerTesto);
+    while (_taSalvataggioTesto) await _taSalvataggioTesto;
+    if (_taRecordCorrente === null || (!esplicito && !window.trascrizioneNonSalvata)) {
+        _taPrimoNonSalvato = 0;
+        return true;
+    }
+    _taSalvataggioTesto = _taScriviSuDisco(esplicito);
+    try { return await _taSalvataggioTesto; } finally { _taSalvataggioTesto = null; }
+};
+
+async function _taTestoAlSicuro() {
+    while (window.trascrizioneNonSalvata) {
+        if (!(await window.salvaTestoTrascrizioneOra())) return false;
+    }
+    return true;
+}
+
+window.salvaTestoPrimaDiUscire = async function() {
+    return (await _taTestoAlSicuro()) || window.chiediUscitaTrascrizione();
+};
+
+window.annullaModificheTrascrizione = function() {
+    window.mostraBottomConfirm(window.t('trasc_undo_confirm', "Annullare le modifiche di questa sessione? Il testo torna com'era all'apertura o all'ultimo Ctrl+S."), async () => {
+        try {
+            clearTimeout(_taTimerTesto);
+            while (_taSalvataggioTesto) await _taSalvataggioTesto;
+            const username = (await window.apiSettings.get()).username || 'Anonimo';
+            _taSalvaEditorInMemoria();
+            if (!_taRipristinaFoto()) return;
+            const m = appData.manoscritti.find(x => String(x.id) === _taFoto.id)!;
+            m.lastModified = Date.now();
+            m.modificatoDa = username;
+            window.trascrizioneNonSalvata = false;
+            _taPrimoNonSalvato = 0;
+            if (!window.ricaricaEditorTrascrizione(m)) window.riallineaCartaTrascrizione();
+            _taFotografaCarte(m);
+            document.getElementById('trascrizione-editor')?.focus();
+            await salvaTutto();
+            _taTestoSalvato();
+        } catch (err) {
+            _taErroreSalvataggio(err, true);
+        }
+    });
+};
+
 window.riallineaCartaTrascrizione = function() {
     if (_taRecordCorrente === null) return;
     const m = appData.manoscritti.find(x => String(x.id) === String(_taRecordCorrente));
@@ -131,6 +265,19 @@ function _taBloccaEditor(bloccato) {
     else editor.removeAttribute('aria-busy');
 }
 
+function _taChiaveCarta(id) {
+    return `ultimaCarta:${window.percorsoWorkspace}:${id}`;
+}
+
+function _taCartaRicordata(m) {
+    try {
+        const [nome, pagina] = JSON.parse(window.prefLocale(_taChiaveCarta(m.id)));
+        const indice = m.allegati.findIndex(a => a && a.nome === nome);
+        if (indice >= 0) return { indice, pagina };
+    } catch {}
+    return { indice: 0, pagina: 0 };
+}
+
 function _taCaricaEditor(m, indice, pagina = 0) {
     const editor = document.getElementById('trascrizione-editor') as HTMLInputElement;
     if (!editor || !m) return;
@@ -147,6 +294,9 @@ function _taCaricaEditor(m, indice, pagina = 0) {
     _taBloccaEditor(false);
     _taFuocoPrimaDelBlocco = false;
     if (avevaFuoco) editor.focus();
+    if (_taNomeCorrente && (pagina > 0 || m.allegati[indice].tipo !== 'pdf')) {
+        window.prefLocale(_taChiaveCarta(m.id), JSON.stringify([_taNomeCorrente, pagina]));
+    }
     _taAggiornaEtichetta(m, indice);
     window.aggiornaStatoTesto?.();
 }
@@ -229,15 +379,15 @@ window.salvaSchedaTrascrizioneOra = async function() {
     while (_taSalvataggioScheda) await _taSalvataggioScheda;
     if (!window.isFormDirty || !window.moduloInTrascrizione()) return !window.isFormDirty;
     _taSalvataggioScheda = (async () => {
+        const battute = _taBattute;
         window.isFormDirty = false;
         _taStatoScheda(window.t('trasc_record_saving', 'Salvataggio…'));
         try {
             const esito = await salvaSchedaDalForm(true);
             if (esito.ok) {
                 const scheda = appData.manoscritti.find(x => String(x.id) === String(_taRecordCorrente));
-                if (!scheda || _taIndiceEditor(scheda) >= 0) window.trascrizioneNonSalvata = false;
+                if (battute === _taBattute && (!scheda || _taIndiceEditor(scheda) >= 0)) window.trascrizioneNonSalvata = false;
                 window.riallineaCartaTrascrizione();
-                _taFotografaCarte(scheda);
                 const ora = new Date().toLocaleTimeString(window.localeAttuale(), { hour: '2-digit', minute: '2-digit' });
                 _taStatoScheda(window.t('trasc_record_saved', 'Salvata alle {var0}').replace('{var0}', ora), 'testo-successo');
                 window.renderBarraCarte((document.getElementById('trascrizione-id') as HTMLInputElement).value);
@@ -365,8 +515,7 @@ window.chiediUscitaTrascrizione = function() {
 
 window.lasciaTrascrizione = async function() {
     if (!(await window.lasciaSchedaTrascrizione())) return false;
-    if (!window.trascrizioneNonSalvata) return true;
-    return window.chiediUscitaTrascrizione();
+    return window.salvaTestoPrimaDiUscire();
 };
 
 async function apriTrascrizione(id) {
@@ -381,13 +530,17 @@ async function apriTrascrizione(id) {
 
     window.migraTrascrizioneSuAllegati(m);
     _taFotografaCarte(m);
+    _taStatoTesto('');
 
+    const ripresa = _taCartaRicordata(m);
+    window.currentAllegatoIndex = ripresa.indice;
     _taGenerazioneCarta++;
     _taRecordCorrente = m.id;
-    _taIndiceCorrente = 0;
+    _taIndiceCorrente = ripresa.indice;
     _taPaginaCorrente = 0;
-    _taCaricaEditor(m, 0);
+    _taCaricaEditor(m, ripresa.indice);
     window.trascrizioneNonSalvata = false;
+    _taPrimoNonSalvato = 0;
     
     const panelAllegato = document.getElementById('trascrizione-allegato-panel') as HTMLInputElement;
     const editorPanel = document.getElementById('trascrizione-editor-panel');
@@ -415,8 +568,9 @@ async function apriTrascrizione(id) {
 
         window.renderBarraCarte(m.id);
         
-        if (window.cambiaAllegatoTrascrizione && m.allegati && m.allegati[0]) {
-            window.cambiaAllegatoTrascrizione(m.allegati[0].nome, m.allegati[0].tipo, 0);
+        const carta = m.allegati?.[ripresa.indice];
+        if (window.cambiaAllegatoTrascrizione && carta) {
+            window.cambiaAllegatoTrascrizione(carta.nome, carta.tipo, ripresa.indice, ripresa.pagina);
         }
     } else {
         panelAllegato.classList.add('hidden-tab');
@@ -682,6 +836,7 @@ window.cambiaAllegatoTrascrizione = async function(nome, tipo, index, pagina?) {
         });
         return;
     }
+    if (window.trascrizioneNonSalvata) window.salvaTestoTrascrizioneOra();
     const generazione = ++_taGenerazioneCarta;
     const superata = () => generazione !== _taGenerazioneCarta;
 
@@ -904,6 +1059,7 @@ window.cambiaPaginaPdf = async function(pagina) {
     if (n === _taPaginaCorrente) return;
     _taGenerazioneCarta++;
     _taSalvaEditorInMemoria();
+    if (window.trascrizioneNonSalvata) window.salvaTestoTrascrizioneOra();
     _taCaricaEditor(m, index, n);
     _taAggiornaNavigazione(m, index);
     await _taMostraPaginaPdf(m, index, n);
@@ -1243,16 +1399,9 @@ window.confermaUscitaTrascrizione = async function() {
     const rispondi = window.rispostaUscita;
     window.rispostaUscita = null;
     chiudiUnsavedModal();
-    const scarta = window.trascrizioneNonSalvata;
+    clearTimeout(_taTimerTesto);
     window.trascrizioneNonSalvata = false;
-    if (scarta && _taRipristinaFoto()) {
-        try {
-            await window.Store.commit();
-            if (typeof window.flushSalvataggio === 'function') await window.flushSalvataggio();
-        } catch (e) {
-            console.error('Ripristino della trascrizione non salvato:', e);
-        }
-    }
+    _taPrimoNonSalvato = 0;
     _taFoto = null;
     if (rispondi) rispondi(true);
     else switchTab('list');
@@ -1264,8 +1413,8 @@ window.confermaUscitaTrascrizione = async function() {
     switchTab('list');
 }
 
-function chiudiTrascrizione() {
-    if (window.trascrizioneNonSalvata) {
+async function chiudiTrascrizione() {
+    if (!(await _taTestoAlSicuro())) {
         (document.getElementById('unsaved-modal') as HTMLInputElement).classList.remove('hidden-tab');
         return;
     }
@@ -1274,28 +1423,9 @@ function chiudiTrascrizione() {
 
 async function salvaTrascrizione() {
     if (window.moduloInTrascrizione()) await window.salvaSchedaTrascrizioneOra();
-    const id = (document.getElementById('trascrizione-id') as HTMLInputElement).value;
-    const editor = document.getElementById('trascrizione-editor') as HTMLInputElement;
-
-    const settings = await window.apiSettings.get();
-    const username = settings.username || 'Anonimo';
-
-    const m = appData.manoscritti.find(x => String(x.id) === String(id));
-    if (m) {
-        if (!_taSalvaEditorInMemoria()) {
-            if (window.trascrizioneNonSalvata) _taAvvisaCartaSparita();
-            else window.riallineaCartaTrascrizione();
-            return;
-        }
-        m.trascrizione = window.componiTrascrizioneRecord(m);
-        m.lastModified = Date.now();
-        m.modificatoDa = username;
-        await salvaTutto();
-        window.trascrizioneNonSalvata = false;
-        _taFotografaCarte(m);
-        mostraMessaggio(window.t("msg_transcription_saved"), "success");
-        editor.focus();
-    }
+    if (!(await window.salvaTestoTrascrizioneOra(true))) return;
+    mostraMessaggio(window.t("msg_transcription_saved"), "success");
+    document.getElementById('trascrizione-editor')?.focus();
 }
 
 async function caricaAllegatoTrascrizione(e) {
@@ -1315,6 +1445,7 @@ async function caricaAllegatoTrascrizione(e) {
         if (risultato && !m) {
             mostraMessaggio(window.t("msg_il_documento_corrente_sta", "Il documento corrente è stato eliminato da un altro utente."), "warning");
         } else if (risultato && m) {
+            const battute = _taBattute;
             const inMemoria = _taSalvaEditorInMemoria();
             if (!m.allegati) m.allegati = [];
             if (m.allegato && m.allegati.length === 0) {
@@ -1332,7 +1463,7 @@ async function caricaAllegatoTrascrizione(e) {
             m.modificatoDa = username;
 
             await salvaTutto();
-            if (inMemoria) window.trascrizioneNonSalvata = false;
+            if (inMemoria && battute === _taBattute) window.trascrizioneNonSalvata = false;
 
             await apriTrascrizione(id);
         }

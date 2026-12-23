@@ -6,8 +6,8 @@
         <div class="modal-window max-w-md" role="alertdialog" aria-labelledby="unsaved-modal-titolo" aria-describedby="unsaved-modal-nota">
             <div class="modal-header">
                 <div class="min-w-0">
-                    <h3 id="unsaved-modal-titolo" class="modal-title" data-i18n="unsaved_trasc_title">La trascrizione ha modifiche non salvate</h3>
-                    <p id="unsaved-modal-nota" class="modal-sottotitolo" data-i18n="unsaved_trasc_hint">Se esci adesso le modifiche vanno perse.</p>
+                    <h3 id="unsaved-modal-titolo" class="modal-title" data-i18n="unsaved_trasc_title">La trascrizione non è stata salvata</h3>
+                    <p id="unsaved-modal-nota" class="modal-sottotitolo" data-i18n="unsaved_trasc_hint">Il salvataggio non è riuscito. Se esci adesso l'ultimo testo scritto può andare perso.</p>
                 </div>
             </div>
             <div class="modal-footer modal-footer-bar">

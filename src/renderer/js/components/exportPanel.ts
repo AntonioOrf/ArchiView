@@ -215,8 +215,8 @@ window.esportaTesto = async function() {
     const bottone = document.getElementById('tx-export') as HTMLButtonElement;
     if (bottone) bottone.disabled = true;
     try {
-        if (window.trascrizioneNonSalvata && typeof window.salvaTrascrizione === 'function') {
-            await window.salvaTrascrizione();
+        if (window.trascrizioneNonSalvata && !(await window.salvaTestoTrascrizioneOra())) {
+            throw new Error(window.t('unsaved_trasc_title', 'La trascrizione non è stata salvata'));
         }
         if (typeof window.flushSalvataggio === 'function') await window.flushSalvataggio();
         const opzioni = _xOpzioniIpc();

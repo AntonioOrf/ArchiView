@@ -8,6 +8,7 @@ const AZIONI_CONSENTITE: ReadonlySet<string> = new Set([
     'aggiungiValoreDalPannello',
     'alternaDocumentoScheda',
     'alternaRiordinoCampi',
+    'annullaModificheTrascrizione',
     'annullaOcrMassa',
     'annullaSincronizzazioneConflitto',
     'annullaSincronizzazioneDeletions',

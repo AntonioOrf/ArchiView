@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect, launchApp, closeApp, seedWorkspaceOnDisk } from './fixtures';
-import { createLocalWorkspace } from './helpers';
+import { createLocalWorkspace, fallisciSalvataggio, ripristinaSalvataggio } from './helpers';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -84,6 +84,7 @@ test.describe('Uscire dall\'archivio aperto non perde le modifiche', () => {
     const { app, page } = await dueArchivi(userDataDir);
     try {
       await page.evaluate(() => (window as any).apriTrascrizione('m1'));
+      await fallisciSalvataggio(app);
       await page.locator('#trascrizione-editor').click();
       await page.keyboard.type('testo non salvato');
       await page.evaluate(() => (window as any).cambiaCartellaLavoro());
@@ -97,6 +98,8 @@ test.describe('Uscire dall\'archivio aperto non perde le modifiche', () => {
 
       await page.evaluate(() => (window as any).cambiaCartellaLavoro());
       await page.locator('#welcome-recenti-lista .archivio-recente', { hasText: 'Secondo' }).click();
+      await expect(avviso).toBeVisible();
+      await ripristinaSalvataggio(app);
       await avviso.getByRole('button', { name: /Esci senza salvare|without saving/ }).click();
       await expect(page.locator('#current-vault-name')).toHaveText('Secondo', { timeout: 10_000 });
     } finally {

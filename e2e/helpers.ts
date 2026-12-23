@@ -163,6 +163,21 @@ export async function expectToast(page: Page, text?: string): Promise<void> {
   await expect(toast).toBeVisible({ timeout: 8_000 });
 }
 
+export async function fallisciSalvataggio(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ ipcMain }) => {
+    (global as any).__salvaDati = (ipcMain as any)._invokeHandlers.get('salva-dati');
+    ipcMain.removeHandler('salva-dati');
+    ipcMain.handle('salva-dati', () => ({ success: false, error: 'disco pieno' }));
+  });
+}
+
+export async function ripristinaSalvataggio(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('salva-dati');
+    (ipcMain as any)._invokeHandlers.set('salva-dati', (global as any).__salvaDati);
+  });
+}
+
 export async function injectConflict(page: Page, campo = 'segnatura'): Promise<void> {
   await page.evaluate((campoConflitto) => {
     const w = window as any;

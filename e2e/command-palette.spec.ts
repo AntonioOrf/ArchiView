@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { createLocalWorkspace, createFolder } from './helpers';
+import { createLocalWorkspace, createFolder, fallisciSalvataggio } from './helpers';
 import * as path from 'path';
 
 test.use({ seedWorkspace: 'Palette' });
@@ -211,9 +211,10 @@ test.describe('Command palette e scorciatoie', () => {
     await page.keyboard.press('Escape');
   });
 
-  async function scriviBozza(page, userDataDir) {
+  async function scriviBozza(page, userDataDir, electronApp) {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Palette');
     await seed(page, ['MS UNO', 'MS DUE']);
+    if (electronApp) await fallisciSalvataggio(electronApp);
     await page.evaluate(() => {
       // @ts-ignore
       (window as any).apriTrascrizione(appData.manoscritti[0].id);
@@ -233,8 +234,17 @@ test.describe('Command palette e scorciatoie', () => {
   const continua = (page) => page.locator('#unsaved-modal').getByRole('button', { name: /Continua a scrivere|Continue writing/ });
   const esci = (page) => page.locator('#unsaved-modal').getByRole('button', { name: /Esci senza salvare|Exit without Saving/ });
 
-  test('RN7 — «Nuova scheda» dalla palette chiede prima di lasciare la trascrizione non salvata', async ({ page, userDataDir }) => {
-    await scriviBozza(page, userDataDir);
+  test('RN7 — col salvataggio riuscito la palette lascia la trascrizione senza domande e il testo resta', async ({ page, userDataDir }) => {
+    await scriviBozza(page, userDataDir, null);
+    await esegui(page, 'inserisci', /Nuova scheda|New record/i);
+    await expect(page.locator('#view-add')).toBeVisible();
+    await expect(page.locator('#unsaved-modal')).toBeHidden();
+    await page.evaluate(() => (window as any).apriTrascrizione((window as any).appData.manoscritti[0].id));
+    await expect(page.locator('#trascrizione-editor')).toContainText('Bozza non salvata');
+  });
+
+  test('RN7 — «Nuova scheda» dalla palette chiede prima di lasciare la trascrizione non salvata', async ({ page, electronApp, userDataDir }) => {
+    await scriviBozza(page, userDataDir, electronApp);
 
     await esegui(page, 'inserisci', /Nuova scheda|New record/i);
     await expect(page.locator('#unsaved-modal')).toBeVisible();
@@ -251,8 +261,8 @@ test.describe('Command palette e scorciatoie', () => {
     await expect(page.locator('#form-segnatura')).toHaveValue('');
   });
 
-  test('RN7 — «Nuova scheda di tipo» dalla palette tiene il tipo scelto anche dopo la domanda', async ({ page, userDataDir }) => {
-    await scriviBozza(page, userDataDir);
+  test('RN7 — «Nuova scheda di tipo» dalla palette tiene il tipo scelto anche dopo la domanda', async ({ page, electronApp, userDataDir }) => {
+    await scriviBozza(page, userDataDir, electronApp);
     const tipo = await page.evaluate(() => (window as any).appData.tipiDocumento.at(-1).id);
     await page.evaluate((t) => void (window as any).nuovaSchedaDelTipo(t), tipo);
     await expect(page.locator('#unsaved-modal')).toBeVisible();
@@ -261,8 +271,8 @@ test.describe('Command palette e scorciatoie', () => {
     await expect(page.locator('#form-tipo-documento')).toHaveValue(tipo);
   });
 
-  test('RN7 — «Cerca nell\'archivio» dalla palette non butta la trascrizione non salvata', async ({ page, userDataDir }) => {
-    await scriviBozza(page, userDataDir);
+  test('RN7 — «Cerca nell\'archivio» dalla palette non butta la trascrizione non salvata', async ({ page, electronApp, userDataDir }) => {
+    await scriviBozza(page, userDataDir, electronApp);
 
     await esegui(page, 'trova', /Cerca nell|Search the archive/i);
     await expect(page.locator('#unsaved-modal')).toBeVisible();
@@ -272,8 +282,8 @@ test.describe('Command palette e scorciatoie', () => {
     await expect(page.locator('#trascrizione-editor')).toContainText('Bozza non salvata');
   });
 
-  test('RN7 — aprire la trascrizione di un\'altra scheda chiede prima di lasciare il testo non salvato', async ({ page, userDataDir }) => {
-    await scriviBozza(page, userDataDir);
+  test('RN7 — aprire la trascrizione di un\'altra scheda chiede prima di lasciare il testo non salvato', async ({ page, electronApp, userDataDir }) => {
+    await scriviBozza(page, userDataDir, electronApp);
 
     await page.evaluate(() => {
       // @ts-ignore

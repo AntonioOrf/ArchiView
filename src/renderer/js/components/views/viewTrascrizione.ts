@@ -23,6 +23,9 @@
                 <button data-on-mousedown="nonRubareFuoco" data-on-click="apriEsportaTesto" data-args-click="[&quot;corrente&quot;]" id="btn-export-trasc" class="btn btn-secondary" data-i18n-title="tx_title" data-i18n-aria-label="tx_title">
                     <i data-lucide="file-output" class="w-4 h-4"></i> <span data-i18n="tx_export">Esporta</span>
                 </button>
+                <button type="button" id="btn-annulla-trasc" disabled data-on-mousedown="nonRubareFuoco" data-on-click="annullaModificheTrascrizione" class="btn btn-secondary" data-i18n-title="trasc_undo_session_title" data-i18n-aria-label="trasc_undo_session_title" title="Annulla le modifiche di questa sessione" aria-label="Annulla le modifiche di questa sessione">
+                    <i data-lucide="undo-2" class="w-4 h-4"></i> <span data-i18n="trasc_undo_session">Annulla modifiche</span>
+                </button>
                 <button data-on-mousedown="nonRubareFuoco" data-on-click="salvaTrascrizione" data-i18n-title="btn_save" class="btn btn-primary">
                     <span data-i18n="btn_save_transcription">Salva Trascrizione</span>
                 </button>
@@ -174,7 +177,7 @@
             const testoRiga = corrente >= 0
                 ? window.t('trasc_status_line', 'riga {var0} di {var1}').replace('{var0}', String(corrente + 1)).replace('{var1}', String(righe.length))
                 : window.t('trasc_status_lines', '{var0} righe').replace('{var0}', String(righe.length));
-            stato.textContent = testoRiga + ' · ' + testoParole;
+            stato.textContent = [testoRiga, testoParole, window.statoSalvataggioTesto].filter(Boolean).join(' · ');
         };
         window.aggiornaStatoTesto = aggiornaStatoTesto;
         document.getElementById('trascrizione-editor')?.addEventListener('input', aggiornaStatoTesto);

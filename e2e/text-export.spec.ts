@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import { stubDialog } from './fixtures';
-import { createLocalWorkspace, getAppData } from './helpers';
+import { createLocalWorkspace, fallisciSalvataggio, getAppData } from './helpers';
 import * as path from 'path';
 import * as fs from 'fs';
 
@@ -172,7 +172,29 @@ test.describe('Export della trascrizione e citazioni', () => {
     expect(testo).not.toContain('vecchio testo');
   });
 
-  test('2.5.4 — l\'annullamento non scrive nulla e non è un errore', async ({ page, electronApp, userDataDir }) => {
+  test('se la trascrizione non si salva, l\'esportazione si ferma invece di scrivere il testo vecchio', async ({ page, electronApp, userDataDir }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Export');
+    await seed(page, [{ segnatura: 'BLOCCATA', trascrizione: '<p>vecchio testo</p>' }]);
+    const id = (await getAppData(page)).manoscritti[0].id;
+    await page.evaluate((recId) => (window as any).apriTrascrizione(recId), id);
+    await expect(page.locator('#view-trascrizione')).toBeVisible();
+    await page.evaluate(() => (window as any).flushSalvataggio());
+    await fallisciSalvataggio(electronApp);
+    await page.locator('#trascrizione-editor').click();
+    await page.keyboard.type('testo nuovo');
+
+    const out = path.join(userDataDir, 'bloccata.md');
+    await stubDialog(electronApp, { canceled: false, filePath: out });
+    const esito = await page.evaluate(async () => {
+      const w = window as any;
+      w.apriEsportaTesto('corrente', 'md');
+      return await w.esportaTesto();
+    });
+    expect(esito.success).toBe(false);
+    expect(fs.existsSync(out)).toBe(false);
+  });
+
+  test('2.5.4 — l\'annullamento non scrive nulla e non è un errore',async ({ page, electronApp, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Export');
     await seed(page, [{ segnatura: 'ANN-1', trascrizione: '<p>x</p>' }]);
     const dati = await getAppData(page);

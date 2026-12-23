@@ -1,5 +1,5 @@
-import { test, expect } from './fixtures';
-import { createLocalWorkspace, createItemWithAttachment, getAppData } from './helpers';
+import { test, expect, launchApp, closeApp } from './fixtures';
+import { createLocalWorkspace, createItemWithAttachment, getAppData, fallisciSalvataggio, ripristinaSalvataggio } from './helpers';
 import * as path from 'path';
 import * as fs from 'fs';
 import type { ElectronApplication, Page } from '@playwright/test';
@@ -7,6 +7,24 @@ import type { ElectronApplication, Page } from '@playwright/test';
 const FIXTURE_PNG = path.join(__dirname, 'fixtures', 'sample.png');
 const FIXTURE_PDF = path.join(__dirname, 'fixtures', 'sample.pdf');
 const FIXTURE_PDF3 = path.join(__dirname, 'fixtures', 'multipage.pdf');
+
+function carteDiScheda(ws: string, id: string): any {
+  try {
+    const db = JSON.parse(fs.readFileSync(path.join(ws, 'database_manoscritti.json'), 'utf8'));
+    return db.manoscritti.find((m: any) => m.id === id) || {};
+  } catch {
+    return {};
+  }
+}
+
+const testoSuDisco = (ws: string, id: string) => JSON.stringify(carteDiScheda(ws, id));
+const carta = (ws: string, id: string, i: number) => carteDiScheda(ws, id).allegati?.[i]?.trascrizione || '';
+
+async function annullaModifiche(page: Page) {
+  await page.locator('#btn-annulla-trasc').click();
+  await page.locator('#btn-bottom-confirm-yes').click();
+  await expect(page.locator('#btn-annulla-trasc')).toBeDisabled();
+}
 
 async function finestraLarga(electronApp: ElectronApplication, page: Page) {
   await electronApp.evaluate(({ BrowserWindow }) => {
@@ -412,19 +430,18 @@ test.describe('Vista Trascrizione', () => {
     await expect.poll(isHidden).toBe(false);
   });
 
-  test('uscire con modifiche non salvate mostra il modal di conferma', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Trasc');
+  test('uscire subito dopo aver scritto salva da sé, senza domande', async ({ page, userDataDir }) => {
+    const ws = await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Trasc');
     const id = await createItemWithAttachment(page, 'MS-TRASC-DIRTY', FIXTURE_PNG);
     await page.evaluate((recId) => (window as any).apriTrascrizione(recId), id);
 
     await page.locator('#trascrizione-editor').click();
-    await page.keyboard.type('Non salvato');
+    await page.keyboard.type('Scritto e uscito');
 
     await page.locator('#btn-back-to-list-trasc').click();
-    await expect(page.locator('#unsaved-modal')).toBeVisible();
-
-    await page.evaluate(() => (window as any).confermaUscitaTrascrizione());
     await expect(page.locator('#view-list')).toBeVisible();
+    await expect(page.locator('#unsaved-modal')).toBeHidden();
+    expect(testoSuDisco(ws, id)).toContain('Scritto e uscito');
   });
 
   async function creaConDueAllegati(page: any, segnatura: string): Promise<string> {
@@ -454,7 +471,7 @@ test.describe('Vista Trascrizione', () => {
     await page.keyboard.type(testo);
   }
 
-  test('F5 — «Esci senza salvare» scarta anche il testo delle carte lasciate, pure dopo un altro salvataggio', async ({ page, userDataDir }) => {
+  test('F5 — «Annulla modifiche» scarta anche il testo delle carte lasciate, pure dopo un altro salvataggio', async ({ page, userDataDir }) => {
     const ws = await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Trasc');
     const id = await creaConDueAllegati(page, 'MS-SCARTA');
     await page.evaluate((recId: string) => (window as any).apriTrascrizione(recId), id);
@@ -462,9 +479,9 @@ test.describe('Vista Trascrizione', () => {
 
     await scriviNellEditor(page, 'Bozza da buttare');
     await vaiAllaCarta(page, 'MS-SCARTA', 1);
+    await expect.poll(() => testoSuDisco(ws, id)).toContain('Bozza da buttare');
+    await annullaModifiche(page);
     await page.locator('#btn-back-to-list-trasc').click();
-    await expect(page.locator('#unsaved-modal')).toBeVisible();
-    await page.locator('#unsaved-modal button', { hasText: /Esci senza salvare|Exit without saving/ }).click();
     await expect(page.locator('#view-list')).toBeVisible();
 
     await page.evaluate(async () => {
@@ -1551,13 +1568,13 @@ test.describe('Trascrizione: carte tolte, spostate o riordinate', () => {
     await expect(page.locator('#trasc-carta-nome')).toHaveText('c.png');
   }
 
-  test('RN5 — «Esci senza salvare» non annulla il testo arrivato dal collega su un\'altra carta', async ({ page, userDataDir }) => {
+  test('RN5 — «Annulla modifiche» non annulla il testo arrivato dal collega su un\'altra carta', async ({ page, userDataDir }) => {
     const id = await apriTreCarteSuB(page, userDataDir, 'MS-RN5-USCITA');
     await scrivi(page, 'Bozza di B');
     await passaDaBaC(page);
     await sincronizzaDalCollega(page, id, ['a.png', 'b.png', 'c.png'], { 'a.png': '<p>Testo del collega</p>' });
+    await annullaModifiche(page);
     await page.locator('#btn-back-to-list-trasc').click();
-    await page.locator('#unsaved-modal').getByRole('button', { name: /Esci senza salvare|Exit without Saving/ }).click();
     await expect(page.locator('#view-list')).toBeVisible();
     await expect.poll(async () => (await carteSuDisco(page, id))['b.png'].testo).not.toContain('Bozza di B');
     expect((await carteSuDisco(page, id))['a.png'].testo).toContain('Testo del collega');
@@ -1573,6 +1590,23 @@ test.describe('Trascrizione: carte tolte, spostate o riordinate', () => {
     const carte = await carteSuDisco(page, id);
     expect(carte['c.png'].testo).toContain('Testo del collega');
     expect(carte['b.png'].testo).toContain('Testo di B');
+  });
+
+  test('salvataggio automatico: una sync non ricarica la vista mentre la sessione è modificata', async ({ page, userDataDir }) => {
+    const id = await apriTreCarteSuB(page, userDataDir, 'MS-AUTO-SYNC');
+    await scrivi(page, 'Testo di B');
+    await expect(page.locator('#trasc-stato-testo')).toContainText(/Salvata alle|Saved at/, { timeout: 10_000 });
+    await sincronizzaDalCollega(page, id, ['a.png', 'b.png', 'c.png'], { 'a.png': '<p>Testo del collega</p>' });
+    await expect(page.locator('#trasc-carta-nome')).toHaveText('b.png');
+    await expect(editor(page)).toBeFocused();
+    await page.keyboard.type(' continua');
+    await expect(editor(page)).toHaveText('Testo di B continua');
+    await expect(page.locator('#btn-annulla-trasc')).toBeEnabled();
+    await annullaModifiche(page);
+    await expect(editor(page)).not.toContainText('Testo di B');
+    const carte = await carteSuDisco(page, id);
+    expect(carte['a.png'].testo).toContain('Testo del collega');
+    expect(carte['b.png'].testo).not.toContain('Testo di B');
   });
 
   test('RN9 — rinomina di una carta mentre la sync sostituisce la scheda', async ({ page, userDataDir }) => {
@@ -1602,5 +1636,233 @@ test.describe('Trascrizione: carte tolte, spostate o riordinate', () => {
     await expect(page.locator('#trasc-carte-totale')).toHaveText('/ 4');
     expect(await ordine(page, id)).toEqual(['a.png', 'b.png', 'c.png', 'd.png']);
     expect(Object.keys(await carteSuDisco(page, id))).toContain('d.png');
+  });
+});
+
+test.describe('Trascrizione: salvataggio automatico e ripresa', () => {
+  test.use({ seedWorkspace: 'Trasc' });
+
+  const editor = (page: Page) => page.locator('#trascrizione-editor');
+  const stato = (page: Page) => page.locator('#trasc-stato-testo');
+
+  async function creaConCarte(page: Page, userDataDir: string, segnatura: string, n = 2) {
+    const ws = await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Trasc');
+    const file = Array.from({ length: n }, (_, i) => {
+      const dest = test.info().outputPath(`carta${i + 1}.png`);
+      fs.writeFileSync(dest, Buffer.concat([fs.readFileSync(FIXTURE_PNG), Buffer.alloc(i + 1)]));
+      return dest;
+    });
+    await page.locator('#btn-tab-add').click();
+    await page.locator('#form-segnatura').fill(segnatura);
+    await page.locator('#form-allegato').setInputFiles(file);
+    await page.locator('#btn-submit-form').click();
+    await expect(page.locator('#view-list')).toContainText(segnatura);
+    const id = (await getAppData(page)).manoscritti.find((m: any) => m.segnatura === segnatura).id as string;
+    await apri(page, id);
+    await expect(page.locator('#trasc-carte-totale')).toHaveText(`/ ${n}`);
+    return { ws, id };
+  }
+
+  const apri = (page: Page, id: string) => page.evaluate((recId) => (window as any).apriTrascrizione(recId), id);
+
+  async function scrivi(page: Page, testo: string) {
+    await editor(page).click();
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type(testo);
+  }
+
+  async function esci(page: Page) {
+    await page.locator('#btn-back-to-list-trasc').click();
+    await expect(page.locator('#view-list')).toBeVisible();
+  }
+
+  test('il testo scritto sopravvive alla chiusura forzata del processo', async ({ page, electronApp, userDataDir }) => {
+    const { ws, id } = await creaConCarte(page, userDataDir, 'MS-AUTO-KILL');
+    await scrivi(page, 'Testo prima del blocco');
+    await expect.poll(() => carta(ws, id, 0), { timeout: 10_000 }).toContain('Testo prima del blocco');
+    await expect(stato(page)).toContainText(/· (Salvata alle|Saved at) \d/);
+    const processo = electronApp.process();
+    const pid = await electronApp.evaluate(() => process.pid);
+    await new Promise((finito) => { processo.once('exit', finito); process.kill(pid, 'SIGKILL'); });
+
+    let riaperta: Awaited<ReturnType<typeof launchApp>> | null = null;
+    await expect(async () => { riaperta = await launchApp(userDataDir); }).toPass({ timeout: 30_000 });
+    const { app, page: page2 } = riaperta!;
+    try {
+      await page2.waitForFunction(() => (window as any).__appPronta === true, null, { timeout: 30_000 });
+      await apri(page2, id);
+      await expect(editor(page2)).toContainText('Testo prima del blocco');
+    } finally {
+      await closeApp(app);
+    }
+  });
+
+  test('al cambio di carta il testo va subito su disco, sotto la carta giusta', async ({ page, userDataDir }) => {
+    const { ws, id } = await creaConCarte(page, userDataDir, 'MS-AUTO-CARTA');
+    await scrivi(page, 'Testo della prima');
+    await page.locator('#btn-carta-succ').click();
+    await expect.poll(() => carta(ws, id, 0), { timeout: 2000 }).toContain('Testo della prima');
+    expect(carta(ws, id, 1)).not.toContain('Testo della prima');
+    await expect(editor(page)).not.toContainText('Testo della prima');
+  });
+
+  test('al cambio di pagina di un PDF il testo va subito su disco, sotto la pagina giusta', async ({ page, userDataDir }) => {
+    const ws = await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Trasc');
+    const id = await createItemWithAttachment(page, 'MS-AUTO-PDF', FIXTURE_PDF3);
+    await apri(page, id);
+    await expect(page.locator('#trasc-pdf-totale')).toHaveText('/ 3');
+    await scrivi(page, 'Testo della pagina uno');
+    await page.locator('#btn-pdf-pagina-succ').click();
+    await expect.poll(() => carteDiScheda(ws, id).allegati?.[0]?.pagine?.[0] || '', { timeout: 2000 }).toContain('Testo della pagina uno');
+    expect(carteDiScheda(ws, id).allegati[0].pagine[1] || '').toBe('');
+  });
+
+  test('scrivendo senza pause il testo va comunque su disco', async ({ page, userDataDir }) => {
+    test.setTimeout(90_000);
+    const { ws, id } = await creaConCarte(page, userDataDir, 'MS-AUTO-LUNGO');
+    await editor(page).click();
+    const fine = Date.now() + 36_000;
+    while (Date.now() < fine && !carta(ws, id, 0).includes('a')) {
+      await page.keyboard.type('a');
+      await page.waitForTimeout(500);
+    }
+    expect(carta(ws, id, 0)).toContain('a');
+  });
+
+  test('il cursore resta dov era: si continua a scrivere dopo il salvataggio automatico', async ({ page, userDataDir }) => {
+    const { ws, id } = await creaConCarte(page, userDataDir, 'MS-AUTO-CURSORE');
+    await scrivi(page, 'inizio fine');
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft');
+    await expect.poll(() => carta(ws, id, 0), { timeout: 10_000 }).toContain('inizio fine');
+    await page.keyboard.type('e ');
+    await expect(editor(page)).toHaveText('inizio e fine');
+    await expect(editor(page)).toBeFocused();
+  });
+
+  test('se il salvataggio non riesce si chiede, e riuscito il salvataggio si esce puliti', async ({ page, electronApp, userDataDir }) => {
+    const { ws, id } = await creaConCarte(page, userDataDir, 'MS-AUTO-ERRORE');
+    await fallisciSalvataggio(electronApp);
+    await scrivi(page, 'Testo ostinato');
+    await page.locator('#btn-back-to-list-trasc').click();
+    const modale = page.locator('#unsaved-modal');
+    await expect(modale).toBeVisible();
+    await expect(modale).toContainText(/non è stata salvata|was not saved/);
+    await modale.getByRole('button', { name: /Continua a scrivere|Continue writing/ }).click();
+    await expect(editor(page)).toContainText('Testo ostinato');
+    await expect(stato(page)).toContainText(/Non salvata: riprova|Not saved: try again/);
+
+    await ripristinaSalvataggio(electronApp);
+    await esci(page);
+    await expect(modale).toBeHidden();
+    expect(carta(ws, id, 0)).toContain('Testo ostinato');
+  });
+
+  test('«Annulla modifiche» riporta le carte all apertura o all ultimo Ctrl+S', async ({ page, userDataDir }) => {
+    const { ws, id } = await creaConCarte(page, userDataDir, 'MS-AUTO-ANNULLA');
+    const annulla = page.locator('#btn-annulla-trasc');
+    await expect(annulla).toBeDisabled();
+    await scrivi(page, 'Sulla prima');
+    await expect(annulla).toBeEnabled();
+    await expect.poll(() => carta(ws, id, 0), { timeout: 10_000 }).toContain('Sulla prima');
+    await page.locator('#btn-carta-succ').click();
+    await scrivi(page, 'Sulla seconda');
+    await expect.poll(() => carta(ws, id, 1), { timeout: 10_000 }).toContain('Sulla seconda');
+
+    await annullaModifiche(page);
+    await expect(editor(page)).toHaveText('');
+    await expect(editor(page)).toBeFocused();
+    await expect.poll(() => carta(ws, id, 0)).not.toContain('Sulla prima');
+    await expect.poll(() => carta(ws, id, 1)).not.toContain('Sulla seconda');
+    await page.locator('#btn-carta-prec').click();
+    await expect(editor(page)).toHaveText('');
+
+    await scrivi(page, 'Confermato');
+    await page.keyboard.press('Control+s');
+    await expect(annulla).toBeDisabled();
+    await scrivi(page, ' e poi altro');
+    await expect.poll(() => carta(ws, id, 0), { timeout: 10_000 }).toContain('e poi altro');
+    await annullaModifiche(page);
+    await expect(editor(page)).toHaveText('Confermato');
+    await expect.poll(() => carta(ws, id, 0)).not.toContain('poi altro');
+    expect(carta(ws, id, 0)).toContain('Confermato');
+  });
+
+  test('il salvataggio della tab Scheda non toglie «Annulla modifiche»', async ({ page, userDataDir }) => {
+    const { ws, id } = await creaConCarte(page, userDataDir, 'MS-AUTO-SCHEDA');
+    const annulla = page.locator('#btn-annulla-trasc');
+    await scrivi(page, 'Da annullare');
+    await expect(annulla).toBeEnabled();
+    await page.locator('#tab-trasc-scheda').click();
+    await page.locator('#form-segnatura').fill('MS-AUTO-SCHEDA bis');
+    await expect(page.locator('#trasc-scheda-stato')).toContainText(/Salvata alle|Saved at/, { timeout: 10_000 });
+    await page.locator('#tab-trasc-testo').click();
+    await expect(annulla).toBeEnabled();
+    await expect.poll(() => testoSuDisco(ws, id), { timeout: 10_000 }).toContain('MS-AUTO-SCHEDA bis');
+    await expect.poll(() => testoSuDisco(ws, id), { timeout: 10_000 }).toContain('Da annullare');
+    await annullaModifiche(page);
+    await expect(editor(page)).toHaveText('');
+    await expect.poll(() => testoSuDisco(ws, id)).not.toContain('Da annullare');
+    expect(testoSuDisco(ws, id)).toContain('MS-AUTO-SCHEDA bis');
+  });
+
+  test('riaprendo si torna alla carta dov eri, anche dopo il riavvio', async ({ page, electronApp, userDataDir }) => {
+    const { id } = await creaConCarte(page, userDataDir, 'MS-RIPRESA', 3);
+    const numero = (p: Page) => p.locator('#trasc-carta-numero');
+    await page.locator('#btn-carta-succ').click();
+    await page.locator('#btn-carta-succ').click();
+    await expect(numero(page)).toHaveValue('3');
+    await esci(page);
+    await apri(page, id);
+    await expect(numero(page)).toHaveValue('3');
+    await esci(page);
+    await closeApp(electronApp);
+
+    const { app, page: page2 } = await launchApp(userDataDir);
+    try {
+      await page2.waitForFunction(() => (window as any).__appPronta === true, null, { timeout: 30_000 });
+      await apri(page2, id);
+      await expect(numero(page2)).toHaveValue('3');
+      await esci(page2);
+
+      await page2.evaluate(({ recId }) => (window as any).apriTrascrizioneSuCarta(recId, 1), { recId: id });
+      await expect(numero(page2)).toHaveValue('2');
+      await esci(page2);
+
+      await page2.evaluate((recId) => {
+        const m = (window as any).appData.manoscritti.find((x: any) => x.id === recId);
+        m.allegati.splice(1, 1);
+      }, id);
+      await apri(page2, id);
+      await expect(page2.locator('#trasc-carte-totale')).toHaveText('/ 2');
+      await expect(numero(page2)).toHaveValue('1');
+      await esci(page2);
+
+      await page2.evaluate((recId) => {
+        const w = window as any;
+        w.prefLocale(`ultimaCarta:${w.percorsoWorkspace}:${recId}`, '{rotto');
+      }, id);
+      await apri(page2, id);
+      await expect(numero(page2)).toHaveValue('1');
+    } finally {
+      await closeApp(app);
+    }
+  });
+
+  test('riaprendo un PDF si torna alla pagina dov eri', async ({ page, userDataDir }) => {
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Trasc');
+    const id = await createItemWithAttachment(page, 'MS-RIPRESA-PDF', FIXTURE_PDF3);
+    await apri(page, id);
+    const pagina = page.locator('#trasc-pdf-pagina');
+    await expect(page.locator('#trasc-pdf-totale')).toHaveText('/ 3');
+    await pagina.fill('3');
+    await pagina.press('Enter');
+    await expect(page.locator('#trascrizione-carta')).toContainText('p. 3');
+    await esci(page);
+    await page.evaluate(() => (window as any).flushSalvataggio());
+    await page.reload();
+    await page.waitForFunction(() => (window as any).__appPronta === true, null, { timeout: 30_000 });
+    await apri(page, id);
+    await expect(pagina).toHaveValue('3');
+    await expect(page.locator('#trascrizione-carta')).toContainText('p. 3');
   });
 });

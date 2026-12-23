@@ -435,7 +435,8 @@ async function fondiInMemoria(nuovoDati, aggiornaBase, base) {
     if (isTrascrizioneOpen && idInTrascrizione && !window.trascrizioneNonSalvata) {
         const checkEsiste = appData.manoscritti.some(x => String(x.id) === String(idInTrascrizione));
         if (checkEsiste) {
-            if (typeof apriTrascrizione === 'function') apriTrascrizione(idInTrascrizione);
+            if (window.trascrizioneModificata?.()) window.riallineaCartaTrascrizione?.();
+            else if (typeof apriTrascrizione === 'function') apriTrascrizione(idInTrascrizione);
         } else {
             mostraMessaggio(window.t("msg_il_documento_corrente_sta", "Il documento corrente è stato eliminato da un altro utente."), "warning");
             switchTab('list');

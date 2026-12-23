@@ -71,7 +71,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 async function chiediUscita() {
     if (window.moduloInTrascrizione()) await window.salvaSchedaTrascrizioneOra();
     if (window.svuotaFinestraStaccata) await window.svuotaFinestraStaccata();
-    if (window.trascrizioneNonSalvata) return window.chiediUscitaTrascrizione();
+    if (!(await window.salvaTestoPrimaDiUscire())) return false;
     if (window.isFormDirty && (window.moduloInTrascrizione() || !document.getElementById('view-add')?.classList.contains('hidden-tab'))) {
         return new Promise((risolvi) => {
             window.mostraBottomConfirm(window.t('unsaved_prompt', 'Ci sono modifiche non salvate alla scheda. Sei sicuro di voler uscire perdendo le modifiche?'),
@@ -247,6 +247,7 @@ async function avviaApp() {
     window.trascrizioneNonSalvata = false;
     document.getElementById('trascrizione-editor').addEventListener('input', () => {
         window.trascrizioneNonSalvata = true;
+        window.programmaSalvataggioTesto();
     });
 
 
