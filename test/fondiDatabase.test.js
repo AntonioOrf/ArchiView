@@ -344,3 +344,15 @@ const ids = (lista) => lista.map(m => m.id).sort();
 }
 
 console.log('Tutti i test fondiDatabase passati con successo!');
+
+{
+  const fondi = (b, l, e) => Model.fondiDatabase({ formule: l, baseStruttura: { formule: b } }, { formule: e }).formule;
+  assert.deepStrictEqual(fondi({}, { a: '1' }, { b: '2' }), { a: '1', b: '2' }, 'aggiunta dai due lati');
+  assert.deepStrictEqual(fondi({ a: '1' }, {}, { a: '1' }), {}, 'tolta in locale');
+  assert.deepStrictEqual(fondi({ a: '1' }, { a: '1' }, {}), {}, 'tolta in remoto');
+  assert.deepStrictEqual(fondi({ a: '1' }, { a: '1' }, { a: '2' }), { a: '2' }, 'cambiata in remoto');
+  assert.deepStrictEqual(fondi({ a: '1' }, { a: '2' }, { a: '1' }), { a: '2' }, 'cambiata in locale');
+  assert.deepStrictEqual(fondi({}, {}, { constructor: 'c' }), { constructor: 'c' });
+  assert.deepStrictEqual(fondi({ a: '1' }, { a: '1' }, undefined), { a: '1' }, 'esterno senza la chiave');
+  console.log('✅ Formule a tre vie.');
+}

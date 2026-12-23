@@ -1762,7 +1762,7 @@ summary:focus:not(:focus-visible) { outline: none; }
     #btn-stacca-scheda > span { display: none; }
 }
 @container (max-width: 860px) {
-    #trascrizione-toolbar .btn-secondary > span { display: none; }
+    #trascrizione-toolbar :is(.btn-secondary, #btn-formule) > span { display: none; }
 }
 @media (width < 64rem) {
     #trascrizione-editor-panel { width: 100% !important; flex: 1 1 0; }
@@ -4293,3 +4293,13 @@ h1 {
 .conferma-barra .btn-ghost:hover { background-color: color-mix(in srgb, currentColor 14%, transparent); color: inherit; }
 .conferma-barra :focus-visible { outline-color: currentColor; }
 @media (max-width: 640px) { .conferma-barra { flex-wrap: wrap; } .conferma-testo { flex-basis: 100%; } }
+
+.trasc-formula { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; margin-left: auto; color: var(--color-primary-hover); }
+.trasc-formula[hidden] { display: none; }
+.trasc-formula-testo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.formule-testa, .formule-riga, .formule-nuova { display: grid; grid-template-columns: 8rem minmax(0, 1fr) auto; gap: 0.75rem; align-items: center; }
+.formule-testa { font-size: 0.75rem; color: var(--color-text-muted); padding: 0 0.25rem 0.25rem; }
+.formule-nuova { align-items: end; margin-top: 0.75rem; }
+.formule-nuova .form-input { height: 2.375rem; }
+.formule-sigla { font-family: var(--font-mono); font-size: 0.8125rem; overflow: hidden; text-overflow: ellipsis; }
+.formule-testo { font-family: var(--font-serif); font-size: 0.9375rem; text-align: left; background: transparent; border: 0; padding: 0; color: var(--color-text-main); cursor: text; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

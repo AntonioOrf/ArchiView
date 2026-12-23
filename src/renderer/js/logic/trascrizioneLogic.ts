@@ -50,6 +50,33 @@ document.addEventListener('paste', (e) => {
     else if (testo) document.execCommand('insertText', false, testo);
 });
 
+window.formulaAlCursore = function() {
+    const editor = document.getElementById('trascrizione-editor');
+    const sel = window.getSelection();
+    if (!editor || editor.getAttribute('contenteditable') === 'false' || !sel || !sel.isCollapsed) return null;
+    const nodo = sel.anchorNode;
+    if (!nodo || nodo.nodeType !== 3 || !editor.contains(nodo)) return null;
+    return window.Model.formulaPrima(appData, nodo.textContent!.slice(0, sel.anchorOffset));
+};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+    const editor = document.getElementById('trascrizione-editor');
+    if (!editor || e.target !== editor) return;
+    const formula = window.formulaAlCursore();
+    if (!formula) return;
+    e.preventDefault();
+    const sel = window.getSelection()!;
+    sel.setBaseAndExtent(sel.anchorNode!, sel.anchorOffset - formula.sigla.length, sel.anchorNode!, sel.anchorOffset);
+    document.execCommand('insertText', false, formula.testo);
+});
+
+document.addEventListener('input', (e) => {
+    if ((e as InputEvent).inputType !== 'historyUndo' || (e.target as HTMLElement).id !== 'trascrizione-editor') return;
+    const sel = window.getSelection();
+    if (sel && Object.hasOwn(appData.formule || {}, sel.toString())) sel.collapseToEnd();
+});
+
 const SEGNI_FILOLOGICI = {
     lacuna: { apri: '[', chiudi: ']', vuoto: '...' },
     espansione: { apri: '(', chiudi: ')', vuoto: '' },

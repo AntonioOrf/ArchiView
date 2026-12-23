@@ -7,6 +7,7 @@ const modalClosers = {
     'settings-modal': 'chiudiImpostazioni',
     'folder-modal': 'chiudiFolderModal',
     'stile-cartella-modal': 'chiudiStileCartella',
+    'formule-modal': 'chiudiFormule',
     'new-type-modal': 'chiudiNewTypeModal',
     'campo-proprio-modal': 'chiudiCampoProprioModal',
     'manage-types-modal': 'chiudiManageTypesModal',

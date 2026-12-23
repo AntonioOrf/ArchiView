@@ -25,6 +25,7 @@ const AZIONI_CONSENTITE: ReadonlySet<string> = new Set([
     'apriDuplicati',
     'apriEditorDaDocumento',
     'apriEsportaTesto',
+    'apriFormule',
     'apriGestioneLingueOcr',
     'apriGestioneTag',
     'apriGooglePicker',

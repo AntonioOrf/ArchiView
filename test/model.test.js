@@ -364,4 +364,29 @@ const Model = require('../out/shared/model');
   assert.deepStrictEqual(db.stiliCartelle, { A: 'pisano', 'A/x': 'veneto', AB: 'nativita' });
 }
 
-console.log('model: 26 gruppi di test OK');
+{
+  const db = {};
+  assert.strictEqual(Model.salvaFormula(db, ' ', 'x'), false);
+  assert.strictEqual(Model.salvaFormula(db, 'a', '  '), false);
+  assert.strictEqual(Model.salvaFormula(db, 'a b', 'x'), false);
+  assert.strictEqual(Model.salvaFormula(db, 'a'.repeat(41), 'x'), false);
+  assert.strictEqual(Model.salvaFormula(db, 'a', 'x'.repeat(2001)), false);
+  assert.strictEqual(Model.salvaFormula(db, '__proto__', 'x'), false);
+  assert.strictEqual('formule' in db, false);
+  assert.strictEqual(Model.formulaPrima(db, 'constructor'), null);
+  assert.strictEqual(Model.salvaFormula(db, 'pt', 'post'), true);
+  assert.strictEqual(Model.salvaFormula(db, ' ppt ', ' presentibus testibus '), true);
+  assert.strictEqual(Model.salvaFormula(db, 'ppt', 'presentibus testibus'), false);
+  assert.strictEqual(Model.salvaFormula(db, 'p.pt', 'per procuratorem'), true);
+  assert.deepStrictEqual(Model.formulaPrima(db, 'Actum, ppt'), { sigla: 'ppt', testo: 'presentibus testibus' });
+  assert.deepStrictEqual(Model.formulaPrima(db, 'p.pt'), { sigla: 'p.pt', testo: 'per procuratorem' });
+  assert.deepStrictEqual(Model.formulaPrima(db, '(pt'), { sigla: 'pt', testo: 'post' });
+  for (const t of ['appt', 'èppt', '1ppt', 'PPT', 'ppt ', '']) assert.strictEqual(Model.formulaPrima(db, t), null, t);
+  assert.strictEqual(Model.eliminaFormula(db, 'constructor'), false);
+  assert.strictEqual(Model.salvaFormula(db, 'constructor', 'c'), true);
+  assert.deepStrictEqual(Model.formulaPrima(db, 'constructor'), { sigla: 'constructor', testo: 'c' });
+  for (const s of Object.keys(db.formule)) assert.strictEqual(Model.eliminaFormula(db, s), true);
+  assert.deepStrictEqual(db.formule, {});
+}
+
+console.log('model: 27 gruppi di test OK');

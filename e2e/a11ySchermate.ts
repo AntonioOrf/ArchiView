@@ -76,6 +76,7 @@ export async function preparaSchermateSecondarie(page: Page, app: ElectronApplic
     }, id)),
     modale('condivisione', '#share-modal', () => w('apriShareModal')),
     modale('stile-cartella', '#stile-cartella-modal', () => w('apriStileCartella', 'Imbreviature/Ser Giovanni')),
+    modale('formule', '#formule-modal', () => w('apriFormule')),
     modale('grafo', '#grafo-modal', () => w('apriGrafo')),
     modale('anagrafiche', '#authority-modal', () => w('apriAnagrafica')),
     modale('esporta-testo', '#export-text-modal', () => w('apriEsportaTesto', 'tutto')),

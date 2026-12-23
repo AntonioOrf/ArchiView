@@ -8,6 +8,20 @@ window.initLang = async function() {
 };
 
 const customEn = {
+    "formulas_title": "Formulas and abbreviations",
+    "formulas_button": "Formulas",
+    "formulas_hint": "In the transcription, type the short form and press Tab. The list applies to the whole archive.",
+    "formulas_short": "Short form",
+    "formulas_full": "Expanded text",
+    "formulas_new": "New short form",
+    "formulas_add": "Add",
+    "formulas_empty": "No short forms yet. Add one below, for example «ppt» for «presentibus testibus».",
+    "formulas_err_empty": "Type both the short form and the expanded text.",
+    "formulas_err_exists": "The short form «{var0}» already exists.",
+    "formulas_edit": "Edit text",
+    "formulas_delete": "Delete short form",
+    "formulas_deleted": "Short form «{var0}» deleted.",
+    "formulas_undo": "Deletion of short form «{var0}»",
     "hub_err_revocato": "Your access to this repository has been revoked by the administrator.",
     "hub_err_chiave": "Invalid access key for this repository.",
     "hub_err_ricezione": "Error while receiving from the Hub.",
@@ -2095,6 +2109,20 @@ const customEn = {
 };
 
 const customIt = {
+    "formulas_title": "Formule e abbreviazioni",
+    "formulas_button": "Formule",
+    "formulas_hint": "Nella trascrizione scrivi la sigla e premi Tab. L'elenco vale per tutto l'archivio.",
+    "formulas_short": "Sigla",
+    "formulas_full": "Testo esteso",
+    "formulas_new": "Nuova sigla",
+    "formulas_add": "Aggiungi",
+    "formulas_empty": "Nessuna sigla. Aggiungine una qui sotto: per esempio «ppt» per «presentibus testibus».",
+    "formulas_err_empty": "Scrivi la sigla e il testo esteso.",
+    "formulas_err_exists": "La sigla «{var0}» esiste già.",
+    "formulas_edit": "Modifica il testo",
+    "formulas_delete": "Elimina la sigla",
+    "formulas_deleted": "Sigla «{var0}» eliminata.",
+    "formulas_undo": "Eliminazione della sigla «{var0}»",
     "hub_err_revocato": "Il tuo accesso a questo repository è stato revocato dall'amministratore.",
     "hub_err_chiave": "Chiave di accesso non valida per questo repository.",
     "hub_err_ricezione": "Errore durante la ricezione dall'Hub.",

@@ -124,6 +124,12 @@ function comandiAzione() {
         chiavi: ['reset', 'pulisci'],
         esegui: () => { window.azzeraFiltriRicerca(); if (_disponibile('renderMain')) renderMain(); }
     });
+    agg(_disponibile('apriFormule'), {
+        id: 'formule', icon: 'list-end',
+        label: _T('formulas_title', 'Formule e abbreviazioni'),
+        chiavi: ['sigla', 'abbreviazione', 'trascrizione'],
+        esegui: () => window.apriFormule()
+    });
     agg(_disponibile('apriGestioneLingueOcr'), {
         id: 'ocr-lingue', icon: 'languages',
         label: _T('ocr_langs_title', 'Lingue del riconoscimento'),

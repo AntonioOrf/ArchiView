@@ -125,6 +125,7 @@
                     <button data-on-mousedown="nonRubareFuoco" data-cmd="insertOrderedList" aria-pressed="false" data-on-click="formatta" data-args-click="[&quot;insertOrderedList&quot;]" class="btn btn-ghost btn-icon" data-i18n-title="tooltip_ol" data-i18n-aria-label="tooltip_ol"><i data-lucide="list-ordered" class="w-4 h-4"></i></button>
                     <span class="trasc-sep" aria-hidden="true"></span>
                     <button id="btn-caratteri-speciali" data-on-mousedown="nonRubareFuoco" data-on-click="toggleCaratteriSpeciali" aria-expanded="false" aria-controls="trasc-caratteri" aria-keyshortcuts="Alt+K" class="btn btn-ghost btn-icon" data-i18n-title="tooltip_special_chars" data-i18n-aria-label="tooltip_special_chars"><i data-lucide="omega" class="w-4 h-4"></i></button>
+                    <button type="button" id="btn-formule" data-on-mousedown="nonRubareFuoco" data-on-click="apriFormule" class="btn btn-ghost" data-i18n-title="formulas_title" title="Formule e abbreviazioni"><i data-lucide="list-end" class="w-4 h-4"></i> <span data-i18n="formulas_button">Formule</span></button>
                     <span class="trasc-sep" aria-hidden="true"></span>
                     <button type="button" data-on-mousedown="nonRubareFuoco" data-on-click="segnoFilologico" data-args-click="[&quot;lacuna&quot;]" class="btn btn-ghost trasc-segno" data-i18n-aria-label="trasc_mark_gap" aria-label="[lacuna]" data-i18n-title="trasc_mark_gap_title" title="Lacuna o integrazione: la selezione tra quadre, oppure [...]"><span class="segno-esteso" data-i18n="trasc_mark_gap">[lacuna]</span><span class="segno-breve" aria-hidden="true">[…]</span></button>
                     <button type="button" data-on-mousedown="nonRubareFuoco" data-on-click="segnoFilologico" data-args-click="[&quot;espansione&quot;]" class="btn btn-ghost trasc-segno" data-i18n-aria-label="trasc_mark_expan" aria-label="(espansione)" data-i18n-title="trasc_mark_expan_title" title="Scioglimento di abbreviazione: la selezione tra tonde"><span class="segno-esteso" data-i18n="trasc_mark_expan">(espansione)</span><span class="segno-breve" aria-hidden="true">( )</span></button>
@@ -144,7 +145,10 @@
                 <div class="trasc-editor-area flex-1 overflow-y-auto cursor-text" data-on-click="fuocoEditorDaSfondo">
                     <div id="trascrizione-editor" contenteditable="true" class="min-h-full outline-none select-text"></div>
                 </div>
-                <div id="trasc-stato-testo" class="trasc-stato shrink-0" aria-live="off"></div>
+                <div class="trasc-stato shrink-0">
+                    <span id="trasc-stato-testo" aria-live="off"></span>
+                    <span id="trasc-formula" class="trasc-formula" hidden><kbd class="kbd">Tab</kbd><span class="trasc-formula-testo"></span></span>
+                </div>
                 </div>
                 <div id="trasc-pannello-scheda" role="tabpanel" aria-labelledby="tab-trasc-scheda" class="hidden-tab flex-1 min-h-0 overflow-y-auto p-3">
                     <div id="trasc-scheda-staccata" class="hidden-tab riquadro-info p-3 flex flex-wrap items-center justify-between gap-3 text-sm">
@@ -178,6 +182,10 @@
                 ? window.t('trasc_status_line', 'riga {var0} di {var1}').replace('{var0}', String(corrente + 1)).replace('{var1}', String(righe.length))
                 : window.t('trasc_status_lines', '{var0} righe').replace('{var0}', String(righe.length));
             stato.textContent = [testoRiga, testoParole, window.statoSalvataggioTesto].filter(Boolean).join(' · ');
+            const suggerimento = document.getElementById('trasc-formula')!;
+            const formula = corrente >= 0 ? window.formulaAlCursore() : null;
+            suggerimento.hidden = !formula;
+            suggerimento.lastElementChild!.textContent = formula ? formula.testo : '';
         };
         window.aggiornaStatoTesto = aggiornaStatoTesto;
         document.getElementById('trascrizione-editor')?.addEventListener('input', aggiornaStatoTesto);

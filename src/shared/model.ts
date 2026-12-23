@@ -67,6 +67,7 @@ type AVDatabase = {
   deletedIds?: string[];
   deletedCartelle?: string[];
   stiliCartelle?: { [percorsoCartella: string]: string };
+  formule?: { [sigla: string]: string };
   baseObjects?: { [id: string]: AVScheda };
   tagsAnagrafica?: { [chiave: string]: AVVoceTag };
   vocabolari?: { [id: string]: AVVocabolario };
@@ -1523,6 +1524,31 @@ function avFondiStiliCartelle(base: any, locale: any, esterno: any, eliminate: S
   return fuso;
 }
 
+function avSalvaFormula(db: any, sigla: string, testo: string): boolean {
+  const s = String(sigla || '').trim();
+  const t = String(testo || '').trim();
+  if (!s || !t || /\s/.test(s) || s === '__proto__' || s.length > 40 || t.length > 2000) return false;
+  if (db.formule && Object.hasOwn(db.formule, s) && db.formule[s] === t) return false;
+  db.formule = { ...db.formule, [s]: t };
+  return true;
+}
+
+function avEliminaFormula(db: any, sigla: string): boolean {
+  if (!db.formule || !Object.hasOwn(db.formule, sigla)) return false;
+  delete db.formule[sigla];
+  return true;
+}
+
+function avFormulaPrima(db: any, testo: string): { sigla: string; testo: string } | null {
+  const formule = (db && db.formule) || {};
+  const prima = String(testo || '');
+  let trovata = '';
+  for (const sigla of Object.keys(formule)) {
+    if (sigla.length > trovata.length && prima.endsWith(sigla) && !/[\p{L}\p{N}]$/u.test(prima.slice(0, -sigla.length))) trovata = sigla;
+  }
+  return trovata ? { sigla: trovata, testo: formule[trovata] } : null;
+}
+
 function avFondiDatabase(locale: any, esterno: any, risolte: any[] = []) {
   const l = locale || {};
   const e = esterno || {};
@@ -1587,6 +1613,7 @@ function avFondiDatabase(locale: any, esterno: any, risolte: any[] = []) {
     cartelle: Array.from(cartelle).sort(),
     deletedCartelle: Array.from(deletedCartelle),
     stiliCartelle: avFondiStiliCartelle(bS?.stiliCartelle, l.stiliCartelle, e.stiliCartelle, deletedCartelle),
+    formule: avFondiStiliCartelle(bS?.formule, l.formule, e.formule, new Set()),
     tagsAnagrafica: avFondiMappa(bS && bS.tagsAnagrafica, l.tagsAnagrafica, e.tagsAnagrafica, avUnisciAnagraficheTag),
     vocabolari: avFondiMappa(bS && bS.vocabolari, l.vocabolari, e.vocabolari, avUnisciVocabolari),
     authority: avFondiMappa(bS && bS.authority, l.authority, e.authority, avUnisciAuthority),
@@ -1786,6 +1813,9 @@ function avMigraDatabase(grezzo: any): AVEsitoMigrazione {
 const ArchiViewModel = {
   SCHEMA_VERSION: ARCHIVIEW_SCHEMA_VERSION,
   CHIAVI_SERVIZIO: AV_CHIAVI_SERVIZIO,
+  salvaFormula: avSalvaFormula,
+  eliminaFormula: avEliminaFormula,
+  formulaPrima: avFormulaPrima,
   stileCartella: avStileCartella,
   stileData: avStileData,
   impostaStileCartella: avImpostaStileCartella,
