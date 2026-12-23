@@ -25,9 +25,11 @@ You can change the working folder at any time from **Settings**.
 
 ## The built-in tutorial
 
-The first time you open the program a guided tour highlights the main commands one at a time.
+The first time you open the program, ArchiView offers a guided tour that highlights the main commands
+one at a time. If the archive is empty, it offers to open a sample archive with a record, a PDF and a
+sample transcription.
 
-You can run it again whenever you like from the **?** icon.
+You can run it again whenever you like from the **?** icon, and close it at any time with the **X**.
 
 ## First model, first record
 

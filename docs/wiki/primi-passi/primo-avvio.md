@@ -25,9 +25,11 @@ Puoi cambiare cartella di lavoro in qualsiasi momento dalle **Impostazioni**.
 
 ## Il tutorial dentro il programma
 
-Alla prima apertura parte una visita guidata che evidenzia i comandi principali uno alla volta.
+Alla prima apertura ArchiView propone una visita guidata che evidenzia i comandi principali uno alla
+volta. Se l'archivio è vuoto, offre di aprire un archivio d'esempio, con una scheda, un PDF e una
+trascrizione di prova.
 
-Puoi rivederla quando vuoi dall'icona **?**.
+Puoi rivederla quando vuoi dall'icona **?**, e chiuderla in ogni momento con la **X**.
 
 ## Primo modello, prima scheda
 

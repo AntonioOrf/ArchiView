@@ -86,4 +86,4 @@ Vedi [Comandi rapidi e scorciatoie](/guida/scorciatoie).
 
 ## Il tutorial interno
 
-L'icona **?** nella testata riavvia in qualsiasi momento la visita guidata che parte al primo avvio.
+L'icona **?** nella testata riavvia in qualsiasi momento la visita guidata proposta al primo avvio.

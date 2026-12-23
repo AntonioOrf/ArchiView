@@ -86,4 +86,4 @@ See [Commands and shortcuts](/en/guide/shortcuts).
 
 ## The built-in tutorial
 
-The **?** icon in the header restarts the guided tour that runs on first launch at any time.
+The **?** icon in the header restarts, at any time, the guided tour offered on first launch.
