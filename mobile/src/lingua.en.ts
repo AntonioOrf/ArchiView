@@ -512,6 +512,8 @@ export const EN: Record<string, string> = {
   'Pagina {n} scattata · gira la pagina': 'Page {n} captured · turn the page',
   'Pagina trovata · tieni fermo': 'Page found · hold still',
   'Inquadra una pagina': 'Frame a page',
+  'Dettaglio · scatta tu': 'Detail · capture it yourself',
+  'Ingrandimento {n} per': 'Zoom {n}×',
   'Errore della fotocamera: {motivo}': 'Camera error: {motivo}',
   'Nuovo lotto · 1 pagina': 'New batch · 1 page',
   'Nuovo lotto · {n} pagine': 'New batch · {n} pages',

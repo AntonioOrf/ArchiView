@@ -6,6 +6,7 @@ import { useResizer } from 'react-native-vision-camera-resizer';
 import type { TensorflowModel } from 'react-native-fast-tflite';
 import Animated, { Easing, useAnimatedProps, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Svg, { Path } from 'react-native-svg';
 import { Directory, File, Paths } from 'expo-file-system';
 import { Pulsante } from '../ui/Pulsante';
@@ -17,6 +18,7 @@ import { INIZIO, P_PAGINA, dopoScatto, passo, type Autoscatto } from '../scanner
 import { useModelloBordi } from '../scanner/useModelloBordi';
 import { Zoom } from '../ui/Zoom';
 import { angoliFoto } from '../scanner/foto';
+import { limitaZoom, livelliZoom, livelloAttivo } from '../scanner/zoom';
 import { creaCoda, lavoraFoto, ritagliaScattata, type Modo, type PaginaScattata, type Scatto } from '../scanner/lavora';
 import type { Filtro } from '../filtri';
 import { filtrata, raddrizzata } from '../immagini';
@@ -36,6 +38,8 @@ const BLU_SCURO = '#23468f';
 const GRIGIO = '#6b675f';
 const CHIARO = '#c9c5bd';
 const RAGGIO_ANELLO = 39;
+const RAGGIO_FUOCO = 34;
+const DURATA_FUOCO = 1500;
 const CARTA_L = 52;
 const CARTA_A = 68;
 const CARTA_X = 8;
@@ -192,6 +196,10 @@ function Corpo({ model, titolo, singola, foto, riquadro, aggiungi, chiedi, fine,
   const scala = useSharedValue(1);
   const disco = useSharedValue(1);
   const lampo = useSharedValue(0);
+  const zoom = useSharedValue(1);
+  const zoomInizio = useSharedValue(1);
+  const [livello, setLivello] = useState(1);
+  const [fuoco, setFuoco] = useState<{ x: number; y: number } | null>(null);
   const inCorso = useRef(false);
   const seq = useRef(0);
   const prima = useRef(pausa);
@@ -356,6 +364,30 @@ function Corpo({ model, titolo, singola, foto, riquadro, aggiungi, chiedi, fine,
     }
   );
 
+  useAnimatedReaction(
+    () => livelloAttivo(zoom.value),
+    (l, prima) => {
+      if (l !== prima) scheduleOnRN(setLivello, l);
+    }
+  );
+
+  useEffect(() => {
+    if (!fuoco) return;
+    cameraRef.current?.focusTo(fuoco).catch((e: unknown) => console.warn('[scanner] fuoco non riuscito', e));
+    const id = setTimeout(() => setFuoco(null), DURATA_FUOCO);
+    return () => clearTimeout(id);
+  }, [fuoco]);
+
+  const maxZoom = device?.maxZoom ?? 1;
+  const livelli = livelliZoom(maxZoom);
+  const tocco = Gesture.Tap()
+    .enabled(!pausa && !!device?.supportsFocusMetering)
+    .onEnd(e => { scheduleOnRN(setFuoco, { x: e.x, y: e.y }); });
+  const pizzico = Gesture.Pinch()
+    .enabled(!pausa)
+    .onStart(() => { zoomInizio.set(zoom.get()); })
+    .onUpdate(e => { zoom.set(limitaZoom(zoomInizio.get() * e.scale, maxZoom)); });
+
   const propsPoligono = useAnimatedProps(() => {
     const v = vista.value;
     return { d: v.length < 8 ? '' : `M${v[0]} ${v[1]}L${v[2]} ${v[3]}L${v[4]} ${v[5]}L${v[6]} ${v[7]}Z` };
@@ -383,6 +415,7 @@ function Corpo({ model, titolo, singola, foto, riquadro, aggiungi, chiedi, fine,
     ? errore
     : scattata ? t('Pagina {n} scattata · gira la pagina', { n: foto.length })
     : pagina ? t('Pagina trovata · tieni fermo')
+    : livello !== 1 ? t('Dettaglio · scatta tu')
     : t('Inquadra una pagina');
   const conSpunta = !errore && (pagina || scattata);
 
@@ -414,23 +447,33 @@ function Corpo({ model, titolo, singola, foto, riquadro, aggiungi, chiedi, fine,
         {!rifacendo && <BottoneModo modo={modo} invertito={menuAperto} onPress={apriModo} />}
       </View>
 
-      <View ref={mirinoRef} collapsable={false} style={{ width: '100%', aspectRatio: 3 / 4, backgroundColor: '#000' }}>
-        <Camera ref={cameraRef} style={StyleSheet.absoluteFill} device={device} isActive={!spenta} outputs={[frameOutput, photoOutput]} orientationSource="interface" resizeMode="contain" />
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#fff' }, stileLampo]} />
-        {pagina && (
-          <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
-            <PercorsoAnimato animatedProps={propsPoligono} fill={BLU} fillOpacity={0.22} stroke={BLU} strokeWidth={3} strokeLinejoin="round" />
-            <PercorsoAnimato animatedProps={propsPallini} fill="#fff" stroke={BLU_SCURO} strokeWidth={2} />
-          </Svg>
-        )}
-        <View pointerEvents="none" style={{ position: 'absolute', top: 20, left: 0, right: 0, alignItems: 'center' }}>
-          <View accessibilityLiveRegion="polite" accessibilityRole="text"
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.66)' }}>
-            {conSpunta && <Spunta />}
-            <Testo style={{ color: '#fff', fontSize: 14, fontWeight: '600' }}>{testoStato}</Testo>
+      <GestureDetector gesture={Gesture.Race(pizzico, tocco)}>
+        <View ref={mirinoRef} collapsable={false} style={{ width: '100%', aspectRatio: 3 / 4, flexShrink: 1, backgroundColor: '#000' }}>
+          <Camera ref={cameraRef} style={StyleSheet.absoluteFill} device={device} isActive={!spenta} outputs={[frameOutput, photoOutput]} orientationSource="interface" resizeMode="contain" zoom={zoom}
+            onPreviewStarted={() => { cameraRef.current?.controller?.setZoom(zoom.get()).catch((e: unknown) => console.warn('[scanner] ingrandimento non ripristinato', e)); }} />
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#fff' }, stileLampo]} />
+          {pagina && (
+            <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+              <PercorsoAnimato animatedProps={propsPoligono} fill={BLU} fillOpacity={0.22} stroke={BLU} strokeWidth={3} strokeLinejoin="round" />
+              <PercorsoAnimato animatedProps={propsPallini} fill="#fff" stroke={BLU_SCURO} strokeWidth={2} />
+            </Svg>
+          )}
+          {fuoco && (
+            <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+              <Path d={cerchio(fuoco.x, fuoco.y, RAGGIO_FUOCO)} fill="none" stroke="#000" strokeOpacity={0.45} strokeWidth={5.5} />
+              <Path d={cerchio(fuoco.x, fuoco.y, RAGGIO_FUOCO)} fill="none" stroke="#fff" strokeWidth={2.5} />
+              <Path d={cerchio(fuoco.x, fuoco.y, 3)} fill="#fff" stroke="#000" strokeOpacity={0.45} strokeWidth={1.5} />
+            </Svg>
+          )}
+          <View pointerEvents="none" style={{ position: 'absolute', top: 20, left: 0, right: 0, alignItems: 'center' }}>
+            <View accessibilityLiveRegion="polite" accessibilityRole="text"
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.66)' }}>
+              {conSpunta && <Spunta />}
+              <Testo style={{ color: '#fff', fontSize: 14, fontWeight: '600' }}>{testoStato}</Testo>
+            </View>
           </View>
         </View>
-      </View>
+      </GestureDetector>
 
       <View style={{ marginTop: 'auto', paddingHorizontal: 16, paddingBottom: 28, gap: 16 }}>
         {rifacendo && (
@@ -438,6 +481,16 @@ function Corpo({ model, titolo, singola, foto, riquadro, aggiungi, chiedi, fine,
             <Testo style={{ color: CHIARO, fontSize: 13, textAlign: 'center' }}>
               {interna ? t('Una sola foto: sostituisce la pagina {n} e torna alla serie', { n: rifacendo.pagina }) : t('Una sola foto: sostituisce la pagina {n} e torna al lotto', { n: rifacendo.pagina })}
             </Testo>
+          </View>
+        )}
+        {livelli.length > 1 && (
+          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
+            {livelli.map(l => (
+              <Pressable key={l} testID={`scanner-zoom-${l}`} onPress={() => zoom.set(l)} accessibilityRole="button" accessibilityState={{ selected: livello === l }} accessibilityLabel={t('Ingrandimento {n} per', { n: l })}
+                style={{ width: 56, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: livello === l ? '#fff' : 'rgba(255,255,255,0.14)' }}>
+                <Testo style={{ color: livello === l ? '#141312' : '#fff', fontSize: 15, fontWeight: '700' }}>{`${l}×`}</Testo>
+              </Pressable>
+            ))}
           </View>
         )}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
