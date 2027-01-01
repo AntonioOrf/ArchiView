@@ -38,6 +38,27 @@ test.describe('Schede (manoscritti)', () => {
     await expect(page.locator('#btn-submit-form')).toBeEnabled();
   });
 
+  test('scheda eliminata da un collega mentre il modulo è aperto: Salva avvisa e non perde il testo', async ({ page, userDataDir }) => {
+    const { seedItems } = await import('./helpers');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Schede');
+    await seedItems(page, 2);
+    const id = await page.evaluate(() => String((window as any).appData.manoscritti[0].id));
+    await page.evaluate((id) => (window as any).editItem(id), id);
+    await page.locator('#form-segnatura').fill('MS-RISCRITTO');
+    await page.evaluate((id) => (window as any).Store.eliminaSchede([id]), id);
+
+    await page.locator('#btn-submit-form').click();
+    await expect(page.locator('#toast-container')).toContainText('è stata eliminata');
+    await expect(page.locator('#form-segnatura')).toBeVisible();
+    await expect(page.locator('#form-segnatura')).toHaveValue('MS-RISCRITTO');
+
+    await page.locator('#toast-container').getByRole('button', { name: 'Salva come nuova' }).click();
+    await expect(page.locator('#view-list')).toContainText('MS-RISCRITTO');
+    const salvate = await page.evaluate(() => (window as any).appData.manoscritti.filter((m: any) => m.segnatura === 'MS-RISCRITTO').map((m: any) => String(m.id)));
+    expect(salvate).toHaveLength(1);
+    expect(salvate[0]).not.toBe(id);
+  });
+
   test('crea, cerca e modifica una scheda', async ({ page, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Schede');
 

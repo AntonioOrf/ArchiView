@@ -189,9 +189,28 @@ async function salvaSchedaDalForm(automatico) {
         return { ok: false, messaggio: errore.messaggio };
     }
 
+    const eliminata = () => {
+        const messaggio = window.t('err_record_deleted_meanwhile', 'Questa scheda è stata eliminata, forse da un collega: le modifiche non sono salvate.');
+        if (!automatico) {
+            mostraMessaggio(messaggio, 'error', null, {
+                label: window.t('btn_save_as_new_record', 'Salva come nuova'),
+                onClick: () => {
+                    const campoId = document.getElementById('form-id') as HTMLInputElement;
+                    if (campoId.value !== idCorrente) return;
+                    campoId.value = '';
+                    (document.getElementById('manoscritto-form') as HTMLFormElement).requestSubmit();
+                }
+            });
+        }
+        return { ok: false, messaggio };
+    };
+    const trovaVecchia = () => appData.manoscritti.find(x => String(x.id) === String(idCorrente));
+    if (idCorrente && !trovaVecchia()) return eliminata();
+
     if (caricati && window.apiBrowser) allegatiCorrenti.push(...await caricaFileInAttesa(window.pendingFilesToUpload, documentoId));
 
-    const mVecchio = idCorrente ? appData.manoscritti.find(x => x.id === idCorrente) : null;
+    const mVecchio = idCorrente ? trovaVecchia() : null;
+    if (idCorrente && !mVecchio) return eliminata();
 
     let notaContesa = false;
     if (mVecchio && typeof window.noteBaseForm === 'string' && Object.prototype.hasOwnProperty.call(dynamicData, 'note')) {
