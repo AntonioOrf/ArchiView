@@ -24,7 +24,8 @@ async function withDriveRetry(fn: () => Promise<any>, maxRetries = 3, attesaBase
         throw new Error('DRIVE_PIENO: Spazio Google Drive esaurito: libera spazio sul Drive e sincronizza di nuovo.');
       }
       if (!riprovabile(e) || attempt >= maxRetries) throw e;
-      const retryAfter = Number(e?.response?.headers?.['retry-after']) * 1000;
+      const intestazioni = e?.response?.headers;
+      const retryAfter = Number(intestazioni?.get?.('retry-after') ?? intestazioni?.['retry-after']) * 1000;
       const backoff = attesaBaseMs * 2 ** attempt * (0.5 + Math.random());
       await new Promise(r => setTimeout(r, Number.isFinite(retryAfter) ? Math.max(retryAfter, backoff) : backoff));
     }
@@ -138,13 +139,15 @@ async function downloadFile(fileId: string, destPath: string): Promise<void> {
   await pipeline(res.data, dest);
 }
 
-module.exports = {
+const uploadFileConRetry = (localPath: string, nome: string, parentId: string, skipIfExist = false): Promise<number | undefined> =>
+  withDriveRetry(() => uploadFile(localPath, nome, parentId, skipIfExist));
+const uploadFileReturningIdConRetry = (localPath: string, nome: string, parentId: string): Promise<string> =>
+  withDriveRetry(() => uploadFileReturningId(localPath, nome, parentId));
+const makeFilePublicConRetry = (fileId: string): Promise<void> => withDriveRetry(() => makeFilePublic(fileId));
+const downloadFileConRetry = (fileId: string, destPath: string): Promise<void> => withDriveRetry(() => downloadFile(fileId, destPath));
+
+export {
   escapeDriveQuery, withDriveRetry, getOrCreateFolder, asyncPool,
-  uploadFile: (localPath: string, nome: string, parentId: string, skipIfExist = false) =>
-    withDriveRetry(() => uploadFile(localPath, nome, parentId, skipIfExist)),
-  uploadFileReturningId: (localPath: string, nome: string, parentId: string) =>
-    withDriveRetry(() => uploadFileReturningId(localPath, nome, parentId)),
-  makeFilePublic: (fileId: string) => withDriveRetry(() => makeFilePublic(fileId)),
-  downloadFile: (fileId: string, destPath: string) => withDriveRetry(() => downloadFile(fileId, destPath))
+  uploadFileConRetry as uploadFile, uploadFileReturningIdConRetry as uploadFileReturningId,
+  makeFilePublicConRetry as makeFilePublic, downloadFileConRetry as downloadFile
 };
-export {};

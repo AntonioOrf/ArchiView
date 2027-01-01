@@ -50,7 +50,7 @@ async function listDriveRevisions(fileId: string): Promise<any[]> {
 async function getDriveRevision(fileId: string, revisionId: string): Promise<any> {
   if (!loadSavedTokens()) throw new Error("Autenticazione Google Drive non effettuata.");
   try {
-    const res = await driveState.drive.revisions.get({ fileId, revisionId, alt: 'media' });
+    const res = await driveState.drive.revisions.get({ fileId, revisionId, alt: 'media' }, { responseType: 'text' });
     let data = res.data;
     if (typeof data === 'string') {
       try { data = JSON.parse(data); } catch (e) { console.error("Errore parse revisione Drive:", e); }

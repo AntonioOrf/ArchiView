@@ -131,6 +131,23 @@ async function run() {
   assert.deepStrictEqual(fs.readdirSync(dest9), [], 'un allegato troncato non prende il nome finale');
   console.log('✅ Test 9: voce corrotta, nessun file parziale.');
 
+  const conScadenza = (p) => {
+    let timer;
+    return Promise.race([p, new Promise((_, ko) => { timer = setTimeout(() => ko(new Error('APPESO')), 5000); })]).finally(() => clearTimeout(timer));
+  };
+  for (const [nome, voce, scarto] of [['allegato più corto del dichiarato', 'allegati/a.bin', 1000], ['allegato più lungo', 'allegati/a.bin', -1000], ['schedatura più corta', 'schedatura.json', 1000]]) {
+    const zip10 = path.join(tmpRoot, 'bugiardo.zip');
+    await creaZip(zip10, { [voce]: Buffer.alloc(4000, 'a') });
+    const byte10 = fs.readFileSync(zip10);
+    const centrale10 = byte10.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+    byte10.writeUInt32LE(byte10.readUInt32LE(centrale10 + 24) + scarto, centrale10 + 24);
+    fs.writeFileSync(zip10, byte10);
+    const dest10 = path.join(tmpRoot, 'allegati10');
+    await assert.rejects(() => conScadenza(extractZipStreaming(zip10, dest10)), (e) => e.message !== 'APPESO', nome);
+    assert.deepStrictEqual(fs.existsSync(dest10) ? fs.readdirSync(dest10) : [], [], nome + ': nessun file lasciato');
+  }
+  console.log('✅ Test 10: dimensione dichiarata falsa, errore e non attesa infinita.');
+
   console.log('Tutti i test zipStreaming passati con successo!');
 }
 
