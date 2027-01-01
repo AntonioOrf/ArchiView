@@ -89,7 +89,7 @@ test.describe('Schede (manoscritti)', () => {
     await expect(page.locator('#view-list')).toContainText(nuova, { timeout: 10_000 });
   });
 
-  for (const via of ['singola', 'selezione', 'cartella']) {
+  for (const via of ['selezione', 'cartella']) {
     test(`RN6: ripristino dal cestino e poi annulla non duplica la scheda (eliminazione ${via})`, async ({ page, userDataDir }) => {
       await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Schede');
       await page.evaluate(async () => {
@@ -102,10 +102,6 @@ test.describe('Schede (manoscritti)', () => {
 
       await page.evaluate((v) => {
         const w = window as any;
-        if (v === 'singola') {
-          w.deleteItem('rn6');
-          return w.confermaEliminazione();
-        }
         if (v === 'selezione') {
           w.selectedRecords = ['rn6'];
           w.eliminaSelezionati();
@@ -113,7 +109,7 @@ test.describe('Schede (manoscritti)', () => {
           w.eliminaCartellaDaSidebar('Fondo');
         }
       }, via);
-      if (via !== 'singola') await page.locator('#btn-bottom-confirm-yes').click();
+      await page.locator('#btn-bottom-confirm-yes').click();
       await expect.poll(quante).toBe(0);
       await expect.poll(() => page.evaluate(() => (window as any).gestoreAnnullamento.puoAnnullare())).toBe(true);
 

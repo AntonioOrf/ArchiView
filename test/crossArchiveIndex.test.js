@@ -8,39 +8,15 @@ const voce = require('../out/main/crossArchive/voce');
 const { IndiceMemoria } = require('../out/main/crossArchive/indiceMemoria');
 const { IndiceWorker } = require('../out/main/crossArchive/client');
 const vaultConfig = require('../out/main/vaultConfig');
+const { caricaDalRenderer } = require('./aiuti/renderer');
 
-const UTILS = path.join(__dirname, '..', 'src', 'renderer', 'js', 'logic', 'utils.ts');
 const WORKER = path.join(__dirname, '..', 'out', 'main', 'crossArchive', 'worker.js');
 
-function bloccoBilanciato(sorgente, inizio) {
-  let i = sorgente.indexOf('{', inizio);
-  let livello = 0;
-  for (; i < sorgente.length; i++) {
-    if (sorgente[i] === '{') livello++;
-    else if (sorgente[i] === '}' && --livello === 0) break;
-  }
-  assert.ok(livello === 0, 'Blocco non bilanciato in utils.ts: estrazione da aggiornare');
-  return sorgente.substring(inizio, i + 1);
-}
-
-function funzioniRenderer() {
-  const src = (fs.readFileSync(UTILS, 'utf8') + '\n' + fs.readFileSync(UTILS.replace('utils.ts', 'ricercaLogic.ts'), 'utf8'));
-  const estrai = (nome) => {
-    const marker = 'window.' + nome + ' = function';
-    const i = src.indexOf(marker);
-    assert.notStrictEqual(i, -1, `${nome} non trovata in utils.ts`);
-    return bloccoBilanciato(src, i) + ';';
-  };
-  const window = {};
-  new Function('window', estrai('normalizzaTesto') + estrai('testoIndicizzabile') + estrai('posizioneOriginale'))(window);
-  const i = src.indexOf('const CONFIG_CAMPI = {');
-  assert.notStrictEqual(i, -1, 'CONFIG_CAMPI non trovato in utils.ts');
-  const config = new Function(bloccoBilanciato(src, i).replace('const CONFIG_CAMPI =', 'return'))();
-  return { ...window, CONFIG_CAMPI: config };
-}
-
 function testCoerenzaRenderer() {
-  const r = funzioniRenderer();
+  const r = caricaDalRenderer({
+    'logic/utils.js': ['normalizzaTesto', 'CONFIG_CAMPI'],
+    'logic/ricercaLogic.js': ['testoIndicizzabile', 'posizioneOriginale']
+  });
   const campioni = ["Luca d'Abete", 'Luca d’Àbete', 'LUCA DʼABETE', 'Perùgia', 'São Miniato', 'ſanto', '  spazi  multipli ',
     'Ἀθῆναι', 'İstanbul', 'ﬁorini', '', null, undefined, 1340,
     'Vita Iesu', 'ſanctuſ maꝛtiꝛ', 'Ǽternæ uitæ', 'Œconomia', 'ꝺomini',

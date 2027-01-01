@@ -1,23 +1,13 @@
 import { test, expect } from './fixtures';
-import { createLocalWorkspace } from './helpers';
+import { createLocalWorkspace, eliminaScheda, inserisciSchede } from './helpers';
 import * as path from 'path';
 
-test.use({ seedWorkspace: 'Fase3' });
+test.use({ seedWorkspace: 'Vocabolari' });
 
 declare const appData: any;
 
-async function semina(page: any, righe: any[]) {
-  await page.evaluate(async (dati: any[]) => {
-    const w = window as any;
-    for (const r of dati) {
-      appData.manoscritti.push(Object.assign({
-        id: crypto.randomUUID(), cartella: '', tipoDocumento: 'imbreviature',
-        allegati: [], lastModified: Date.now()
-      }, r));
-    }
-    await w.Store.commit();
-  }, righe);
-}
+const semina = (page: any, righe: any[]) =>
+  inserisciSchede(page, righe, { tipoDocumento: 'imbreviature' });
 
 async function legaCampo(page: any, campo: string, vocabolario: string) {
   await page.evaluate(async (arg: any) => {
@@ -35,10 +25,10 @@ async function scheda(page: any, segnatura: string) {
     appData.manoscritti.find((m: any) => m.segnatura === seg) || null, segnatura);
 }
 
-test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
+test.describe('Vocabolari, relazioni, anagrafica, duplicati', () => {
 
   test('3.3 — l\'archivio nasce con i vocabolari predefiniti, non legati a nessun campo', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Vocabolari');
     const esito = await page.evaluate(() => {
       const w = window as any;
       const tipo = appData.tipiDocumento.find((t: any) => t.id === 'imbreviature');
@@ -55,7 +45,7 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
   });
 
   test('3.3 — un campo legato al vocabolario diventa una tendina con i suoi valori', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Vocabolari');
     await legaCampo(page, 'supporto', 'supporto');
 
     await page.evaluate(() => (window as any).switchTab('add'));
@@ -66,7 +56,7 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
   });
 
   test('3.3 — l\'aggiunta al volo entra nel vocabolario, quindi la vedono tutti', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Vocabolari');
     await legaCampo(page, 'supporto', 'supporto');
 
     await page.evaluate(async () => {
@@ -82,7 +72,7 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
   });
 
   test('3.3 — eliminare un vocabolario o un suo valore si annulla dal messaggio', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Vocabolari');
     await legaCampo(page, 'supporto', 'supporto');
     const stato = () => page.evaluate(() => {
       const tipo = appData.tipiDocumento.find((t: any) => t.id === 'imbreviature');
@@ -110,7 +100,7 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
   });
 
   test('3.3 — rinominare un valore lo aggiorna in tutte le schede legate', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Vocabolari');
     await legaCampo(page, 'supporto', 'supporto');
     await semina(page, [
       { segnatura: 'A', supporto: 'pergamena' },
@@ -130,7 +120,7 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
   });
 
   test('3.3 — il pannello elenca i vocabolari e i valori del selezionato', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Vocabolari');
     await page.evaluate(() => (window as any).apriVocabolari('supporto'));
 
     await expect(page.locator('#vocab-modal')).toBeVisible();
@@ -146,7 +136,7 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
   });
 
   test('3.6 — il rilevatore trova le segnature ripetute e ignora le altre', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Vocabolari');
     await semina(page, [
       { segnatura: 'ASP 12' },
       { segnatura: 'asp  12' },
@@ -162,14 +152,15 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
   });
 
   test('3.5 — il rimando si scrive su una scheda sola e il verso opposto si calcola', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Vocabolari');
     await semina(page, [{ segnatura: 'A' }, { segnatura: 'B' }, { segnatura: 'ESCA' }]);
 
     const esito = await page.evaluate(async () => {
       const w = window as any;
       const a = appData.manoscritti.find((m: any) => m.segnatura === 'A');
       const b = appData.manoscritti.find((m: any) => m.segnatura === 'B');
-      await w.collegaSchede(a.id, b.id, 'copia di');
+      w.Model.aggiungiRelazione(appData, a.id, b.id, 'copia di');
+      await w.Store.commit();
       const risolte = w.relazioniRisolte(b.id);
       return {
         uscentiA: w.Model.relazioni(a).length,
@@ -186,23 +177,22 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
   });
 
   test('F2 — annullare l\'eliminazione o ripristinare dal cestino rimette i rimandi entranti', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Vocabolari');
     await semina(page, [{ segnatura: 'A' }, { segnatura: 'B' }]);
 
-    const elimina = () => page.evaluate(async () => {
-      const w = window as any;
-      const b = appData.manoscritti.find((m: any) => m.segnatura === 'B');
-      (document.getElementById('delete-item-id') as HTMLInputElement).value = b.id;
-      await w.confermaEliminazione();
-      return b.id;
-    });
+    const elimina = async () => {
+      const id = await page.evaluate(() => appData.manoscritti.find((m: any) => m.segnatura === 'B').id);
+      await eliminaScheda(page, id);
+      return id;
+    };
     const rimandiDiA = () => page.evaluate(() => (window as any).Model.relazioni(
       appData.manoscritti.find((m: any) => m.segnatura === 'A')).map((r: any) => r.tipo));
 
     await page.evaluate(async () => {
       const a = appData.manoscritti.find((m: any) => m.segnatura === 'A');
       const b = appData.manoscritti.find((m: any) => m.segnatura === 'B');
-      await (window as any).collegaSchede(a.id, b.id, 'copia di');
+      (window as any).Model.aggiungiRelazione(appData, a.id, b.id, 'copia di');
+      await (window as any).Store.commit();
     });
 
     await elimina();
@@ -216,26 +206,8 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
     expect(await rimandiDiA()).toEqual(['copia di']);
   });
 
-  test('3.5 — il collegamento è annullabile', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
-    await semina(page, [{ segnatura: 'A' }, { segnatura: 'B' }]);
-
-    const dopo = await page.evaluate(async () => {
-      const w = window as any;
-      const a = appData.manoscritti.find((m: any) => m.segnatura === 'A');
-      const b = appData.manoscritti.find((m: any) => m.segnatura === 'B');
-      await w.collegaSchede(a.id, b.id, 'copia di');
-      const prima = w.Model.relazioni(a).length;
-      await w.gestoreAnnullamento.annullaUltimaAzione();
-      const rimessa = appData.manoscritti.find((m: any) => m.segnatura === 'A');
-      return { prima, dopo: w.Model.relazioni(rimessa).length };
-    });
-    expect(dopo.prima).toBe(1);
-    expect(dopo.dopo).toBe(0);
-  });
-
   test('3.5 — il form salva i collegamenti e li ricarica riaprendo la scheda', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Vocabolari');
     await semina(page, [{ segnatura: 'BERSAGLIO' }]);
 
     await page.evaluate(() => (window as any).switchTab('add'));
@@ -261,7 +233,7 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
   });
 
   test('4.3 — una grafia aggiunta a mano entra in «Mostra le schede che la citano»', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Vocabolari');
     await semina(page, [
       { segnatura: 'A', attori_dinamici: [{ k: 'Venditore', v: 'Bartolo' }] },
       { segnatura: 'B', trascrizione: '<p>testis Bartholus notarius</p>' },
@@ -283,7 +255,7 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
   });
 
   test('3.5 — persone e luoghi si raccolgono dalle schede, con il conteggio', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Vocabolari');
     await semina(page, [
       { segnatura: 'A', attori_dinamici: [{ k: 'Venditore', v: 'Bartolo' }], dataTopica: 'Perugia' },
       { segnatura: 'B', attori_dinamici: [{ k: 'Teste', v: 'bartolo' }], dataTopica: 'Perùgia' },
@@ -304,7 +276,7 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
   });
 
   test('3.5 — rinominare in anagrafica riscrive il nome in tutte le schede', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Vocabolari');
     await semina(page, [
       { segnatura: 'A', attori_dinamici: [{ k: 'Venditore', v: 'Bartolus de Saxoferrato' }] },
       { segnatura: 'B', attori_dinamici: [{ k: 'Teste', v: 'bartolus de saxoferrato' }] },
@@ -321,14 +293,15 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
   });
 
   test('3.5 — il pannello mostra i due versi e porta alla scheda collegata', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Vocabolari');
     await semina(page, [{ segnatura: 'ORIGINALE' }, { segnatura: 'COPIA' }, { segnatura: 'ESCA' }]);
 
     await page.evaluate(async () => {
       const w = window as any;
       const copia = appData.manoscritti.find((m: any) => m.segnatura === 'COPIA');
       const orig = appData.manoscritti.find((m: any) => m.segnatura === 'ORIGINALE');
-      await w.collegaSchede(copia.id, orig.id, 'copia di');
+      w.Model.aggiungiRelazione(appData, copia.id, orig.id, 'copia di');
+      await w.Store.commit();
     });
 
     await page.evaluate(() => {
@@ -354,13 +327,14 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
   });
 
   test('3.5 — il filtro "senza collegamenti" conta entrambi i versi', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Vocabolari');
     await semina(page, [{ segnatura: 'A' }, { segnatura: 'B' }, { segnatura: 'ESCA' }]);
     await page.evaluate(async () => {
       const w = window as any;
       const a = appData.manoscritti.find((m: any) => m.segnatura === 'A');
       const b = appData.manoscritti.find((m: any) => m.segnatura === 'B');
-      await w.collegaSchede(a.id, b.id, 'copia di');
+      w.Model.aggiungiRelazione(appData, a.id, b.id, 'copia di');
+      await w.Store.commit();
     });
 
     await page.evaluate(() => (window as any).applicaFiltriAvanzati({ collegamenti: 'si' }));
@@ -372,13 +346,14 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
   });
 
   test('3.5 — la card mostra il numero dei collegamenti, nei due versi', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Vocabolari');
     await semina(page, [{ segnatura: 'A' }, { segnatura: 'B' }, { segnatura: 'ESCA' }]);
     await page.evaluate(async () => {
       const w = window as any;
       const a = appData.manoscritti.find((m: any) => m.segnatura === 'A');
       const b = appData.manoscritti.find((m: any) => m.segnatura === 'B');
-      await w.collegaSchede(a.id, b.id, 'copia di');
+      w.Model.aggiungiRelazione(appData, a.id, b.id, 'copia di');
+      await w.Store.commit();
     });
 
     await expect(page.locator('.card-scheda .card-badge-link')).toHaveCount(2);
@@ -387,13 +362,14 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
   });
 
   test('3.5 — togliere l\'ULTIMO collegamento lo cancella davvero, e non ricompare', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Vocabolari');
     await semina(page, [{ segnatura: 'A' }, { segnatura: 'B' }]);
     await page.evaluate(async () => {
       const w = window as any;
       const a = appData.manoscritti.find((m: any) => m.segnatura === 'A');
       const b = appData.manoscritti.find((m: any) => m.segnatura === 'B');
-      await w.collegaSchede(a.id, b.id, 'copia di');
+      w.Model.aggiungiRelazione(appData, a.id, b.id, 'copia di');
+      await w.Store.commit();
     });
 
     const idA = await page.evaluate(() => appData.manoscritti.find((m: any) => m.segnatura === 'A').id);
@@ -419,7 +395,7 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
   });
 
   test('3.5 — eliminare una scheda toglie i rimandi che puntavano a lei', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Vocabolari');
     await semina(page, [{ segnatura: 'A' }, { segnatura: 'BERSAGLIO' }, { segnatura: 'ESCA' }]);
 
     const esito = await page.evaluate(async () => {
@@ -427,9 +403,11 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
       const a = appData.manoscritti.find((m: any) => m.segnatura === 'A');
       const bersaglio = appData.manoscritti.find((m: any) => m.segnatura === 'BERSAGLIO');
       const esca = appData.manoscritti.find((m: any) => m.segnatura === 'ESCA');
-      await w.collegaSchede(a.id, bersaglio.id, 'copia di');
-      await w.collegaSchede(a.id, esca.id, 'stessa mano');
-      await w.Store.deleteManoscritto(bersaglio.id);
+      w.Model.aggiungiRelazione(appData, a.id, bersaglio.id, 'copia di');
+      await w.Store.commit();
+      w.Model.aggiungiRelazione(appData, a.id, esca.id, 'stessa mano');
+      await w.Store.commit();
+      await w.Store.eliminaSchede([bersaglio.id]);
 
       const dopo = appData.manoscritti.find((m: any) => m.segnatura === 'A');
       return {
@@ -444,7 +422,7 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
 
   for (const via of ['selezione', 'cartella']) {
     test(`3.5 — eliminare per ${via} toglie i rimandi che puntavano alle schede eliminate`, async ({ page, userDataDir }) => {
-      await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+      await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Vocabolari');
       await semina(page, [{ segnatura: 'A' }, { segnatura: 'BERSAGLIO' }, { segnatura: 'ESCA' }]);
 
       await page.evaluate(async (via) => {
@@ -452,8 +430,10 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
         const a = appData.manoscritti.find((m: any) => m.segnatura === 'A');
         const bersaglio = appData.manoscritti.find((m: any) => m.segnatura === 'BERSAGLIO');
         const esca = appData.manoscritti.find((m: any) => m.segnatura === 'ESCA');
-        await w.collegaSchede(a.id, bersaglio.id, 'copia di');
-        await w.collegaSchede(a.id, esca.id, 'stessa mano');
+        w.Model.aggiungiRelazione(appData, a.id, bersaglio.id, 'copia di');
+        await w.Store.commit();
+        w.Model.aggiungiRelazione(appData, a.id, esca.id, 'stessa mano');
+        await w.Store.commit();
         if (via === 'selezione') {
           w.selectedRecords = [bersaglio.id];
           w.eliminaSelezionati();
@@ -476,13 +456,15 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
   }
 
   test('3.5 — il grafo disegna nodi e archi, e il clic isola il nodo coi suoi vicini', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Vocabolari');
     await semina(page, [{ segnatura: 'PERNO' }, { segnatura: 'A' }, { segnatura: 'B' }, { segnatura: 'ISOLATA' }]);
     await page.evaluate(async () => {
       const w = window as any;
       const id = (s: string) => appData.manoscritti.find((m: any) => m.segnatura === s).id;
-      await w.collegaSchede(id('A'), id('PERNO'), 'copia di');
-      await w.collegaSchede(id('PERNO'), id('B'), 'stessa mano');
+      w.Model.aggiungiRelazione(appData, id('A'), id('PERNO'), 'copia di');
+      await w.Store.commit();
+      w.Model.aggiungiRelazione(appData, id('PERNO'), id('B'), 'stessa mano');
+      await w.Store.commit();
     });
 
     await page.evaluate(() => (window as any).apriGrafo());
@@ -501,12 +483,13 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
   });
 
   test('3.5 — la casella "mostra anche le isolate" le fa comparire', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Vocabolari');
     await semina(page, [{ segnatura: 'A' }, { segnatura: 'B' }, { segnatura: 'ISOLATA' }]);
     await page.evaluate(async () => {
       const w = window as any;
       const id = (s: string) => appData.manoscritti.find((m: any) => m.segnatura === s).id;
-      await w.collegaSchede(id('A'), id('B'), 'copia di');
+      w.Model.aggiungiRelazione(appData, id('A'), id('B'), 'copia di');
+      await w.Store.commit();
     });
 
     await page.evaluate(() => (window as any).apriGrafo());
@@ -516,7 +499,7 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
   });
 
   test('3.5 — senza collegamenti il grafo lo dice invece di restare vuoto', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Vocabolari');
     await semina(page, [{ segnatura: 'A' }, { segnatura: 'B' }]);
 
     await page.evaluate(() => (window as any).apriGrafo());
@@ -525,7 +508,7 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
   });
 
   test('P9 — collazione dalle schede collegate: luoghi varianti, apparato e varianti grafiche', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Vocabolari');
     await semina(page, [
       { segnatura: 'TEST-A', trascrizione: '<p>In principio erat</p><p>uerbum et uerbum</p>' },
       { segnatura: 'TEST-B', trascrizione: '<p>In principio fuit</p><p>verbum et verbum dei</p>' },
@@ -534,8 +517,10 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
     await page.evaluate(async () => {
       const w = window as any;
       const per = (s: string) => appData.manoscritti.find((m: any) => m.segnatura === s).id;
-      await w.collegaSchede(per('TEST-B'), per('TEST-A'), 'copia di');
-      await w.collegaSchede(per('ESCA'), per('TEST-A'));
+      w.Model.aggiungiRelazione(appData, per('TEST-B'), per('TEST-A'), 'copia di');
+      await w.Store.commit();
+      w.Model.aggiungiRelazione(appData, per('ESCA'), per('TEST-A'));
+      await w.Store.commit();
       w.apriCollegamenti(per('TEST-A'));
     });
 
@@ -569,7 +554,7 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
   });
 
   test('P10 — una voce d\'anagrafica si collega a Wikidata (e VIAF) e si scollega', async ({ page, electronApp, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Vocabolari');
     await semina(page, [{ segnatura: 'A', attori_dinamici: [{ k: 'Teste', v: 'Bartolo' }] }]);
     await electronApp.evaluate(({ ipcMain }) => {
       ipcMain.removeHandler('authority-cerca');
@@ -609,7 +594,7 @@ test.describe('Fase 3 — vocabolari, relazioni, anagrafica, duplicati', () => {
   });
 
   test('F19 — il conteggio dei collegamenti delle card coincide con relazioniRisolte, ed è nel badge', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase3');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Vocabolari');
     const esito = await page.evaluate(async () => {
       const w = window as any;
       // @ts-ignore

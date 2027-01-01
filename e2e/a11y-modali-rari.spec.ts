@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { createLocalWorkspace } from './helpers';
+import { createLocalWorkspace, w } from './helpers';
 import { scansiona, TEMI, TEMI_SCURI } from './contrasto';
 import type { Page } from '@playwright/test';
 import * as path from 'path';
@@ -7,9 +7,6 @@ import * as path from 'path';
 test.use({ seedWorkspace: 'Rari' });
 
 type Schermata = { nome: string; radice: string; apri: () => Promise<void>; chiudi: () => Promise<void> };
-
-const w = (page: Page, f: string, ...args: unknown[]) =>
-  page.evaluate(([f, args]) => (window as any)[f as string](...(args as unknown[])), [f, args] as const);
 
 function schermate(page: Page): Schermata[] {
   const rimuovi = (id: string) => page.evaluate((i) => document.getElementById(i)?.remove(), id);

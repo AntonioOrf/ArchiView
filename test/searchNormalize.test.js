@@ -1,38 +1,10 @@
 const assert = require('assert');
-const fs = require('fs');
-const path = require('path');
+const { caricaDalRenderer } = require('./aiuti/renderer');
 
-const UTILS = path.join(__dirname, '..', 'src', 'renderer', 'js', 'logic', 'utils.ts');
-
-function estraiFunzione(sorgente, nome) {
-  const marker = 'window.' + nome + ' = function';
-  const inizio = sorgente.indexOf(marker);
-  assert.notStrictEqual(inizio, -1, `Funzione ${nome} non trovata in utils.ts: estrazione da aggiornare`);
-
-  let i = sorgente.indexOf('{', inizio);
-  let livello = 0;
-  for (; i < sorgente.length; i++) {
-    if (sorgente[i] === '{') livello++;
-    else if (sorgente[i] === '}') {
-      livello--;
-      if (livello === 0) break;
-    }
-  }
-  assert.ok(livello === 0 && i < sorgente.length, `Corpo di ${nome} non bilanciato`);
-  return sorgente.substring(inizio, i + 1) + ';';
-}
-
-function caricaFunzioni() {
-  const src = (fs.readFileSync(UTILS, 'utf8') + '\n' + fs.readFileSync(UTILS.replace('utils.ts', 'ricercaLogic.ts'), 'utf8'));
-  const codice = estraiFunzione(src, 'normalizzaTesto') + '\n' + estraiFunzione(src, 'tokenizzaRicerca')
-    + '\n' + estraiFunzione(src, 'posizioneOriginale');
-  const window = {};
-  // eslint-disable-next-line no-new-func
-  new Function('window', codice)(window);
-  assert.strictEqual(typeof window.normalizzaTesto, 'function');
-  assert.strictEqual(typeof window.tokenizzaRicerca, 'function');
-  return window;
-}
+const caricaFunzioni = () => caricaDalRenderer({
+  'logic/utils.js': ['normalizzaTesto'],
+  'logic/ricercaLogic.js': ['tokenizzaRicerca', 'posizioneOriginale']
+});
 
 function runTests() {
   console.log('Running searchNormalize tests...');
@@ -113,9 +85,7 @@ function runTests() {
   for (const q of ['Reg. (3)', '(3)', '3']) {
     assert.ok(tokenizzaRicerca(q).every(t => reg.includes(t)), `"${q}" deve trovare Reg. (3)`);
   }
-  const src = fs.readFileSync(UTILS.replace('utils.ts', 'ricercaLogic.ts'), 'utf8');
-  const finestra = caricaFunzioni();
-  new Function('window', require('typescript').transpile(estraiFunzione(src, 'analizzaQuery')))(finestra);
+  const finestra = caricaDalRenderer({ 'logic/ricercaLogic.js': ['analizzaQuery'] }, caricaFunzioni());
   const scheda = finestra.normalizzaTesto('in d(omi)no');
   for (const q of ['d(omi)no', 'domino', '"d(omi)no"']) {
     const termini = finestra.analizzaQuery(q).testo;

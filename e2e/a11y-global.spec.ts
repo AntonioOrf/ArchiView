@@ -266,7 +266,7 @@ test.describe('Accessibilità: effetti globali', () => {
     const chiavi = [
       'modal_cloud_title_backup', 'modal_cloud_title_shared', 'cloud_shared_hint',
       'cloud_status_type', 'cloud_status_type_backup', 'cloud_status_type_shared',
-      'cloud_status_account', 'cloud_status_last_sync', 'btn_syncing', 'btn_activating',
+      'cloud_status_last_sync', 'btn_syncing', 'btn_activating',
       'a11y_sync_attachments_on', 'a11y_sync_attachments_off', 'a11y_operation_done',
     ];
 

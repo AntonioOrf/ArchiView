@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import { stubDialog } from './fixtures';
-import { createLocalWorkspace, seedItems, getAppData } from './helpers';
+import { createLocalWorkspace, seedItems, getAppData, segnature } from './helpers';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -25,10 +25,6 @@ async function apriWizard(page: any) {
   await expect(page.locator('#import-csv-step-modello')).toBeVisible();
   await page.locator('#import-csv-continua').click();
   await expect(page.locator('#import-csv-step-mappatura')).toBeVisible();
-}
-
-async function segnature(page: any): Promise<string[]> {
-  return page.evaluate(() => appData.manoscritti.map((m: any) => String(m.segnatura)).sort());
 }
 
 test.describe('Import CSV (2.4)', () => {

@@ -100,6 +100,16 @@ export async function seedItems(
   }, { count, opts });
 }
 
+export async function eliminaScheda(page: Page, id: string): Promise<void> {
+  await page.evaluate((rid) => {
+    const w = window as any;
+    w.selectedRecords = [rid];
+    w.eliminaSelezionati();
+  }, id);
+  await page.locator('#btn-bottom-confirm-yes').click();
+  await page.waitForFunction(() => (window as any).selectedRecords.length === 0);
+}
+
 export async function createItemViaForm(page: Page, segnatura: string): Promise<void> {
   await page.locator('#btn-tab-add').click();
   await expect(page.locator('#manoscritto-form')).toBeVisible();
@@ -194,3 +204,37 @@ export async function injectConflict(page: Page, campo = 'segnatura'): Promise<v
   }, campo);
   await expect(page.locator('#merge-conflict-modal')).toBeVisible();
 }
+
+export async function inserisciSchede(
+  page: Page,
+  righe: Record<string, any>[],
+  comuni: Record<string, any> = {},
+): Promise<void> {
+  await page.evaluate(async ({ righe, comuni }) => {
+    // @ts-ignore
+    const data = appData;
+    for (const r of righe) {
+      data.manoscritti.push(Object.assign({
+        id: crypto.randomUUID(),
+        cartella: '',
+        tipoDocumento: 'manoscritto',
+        tags: '',
+        allegati: [],
+        trascrizione: '',
+        lastModified: Date.now(),
+        creatoDa: 'Anonimo',
+        modificatoDa: 'Anonimo',
+      }, comuni, r));
+      if (r.cartella && !data.cartelle.includes(r.cartella)) data.cartelle.push(r.cartella);
+    }
+    await (window as any).Store.commit();
+  }, { righe, comuni });
+}
+
+export async function segnature(page: Page): Promise<string[]> {
+  // @ts-ignore
+  return page.evaluate(() => appData.manoscritti.map((m: any) => String(m.segnatura)).sort());
+}
+
+export const w = (page: Page, f: string, ...args: unknown[]) =>
+  page.evaluate(([f, args]) => (window as any)[f as string](...(args as unknown[])), [f, args] as const);

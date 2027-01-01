@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { createLocalWorkspace, createItemWithAttachment, createItemViaForm } from './helpers';
+import { createLocalWorkspace, createItemWithAttachment, createItemViaForm, eliminaScheda } from './helpers';
 import * as path from 'path';
 
 test.use({ seedWorkspace: 'Modals' });
@@ -105,8 +105,7 @@ test.describe('Modali minori', () => {
       // @ts-ignore
       return appData.manoscritti.find((m: any) => m.segnatura === 'MS-MODAL-TOAST').id;
     });
-    await page.evaluate((recId) => (window as any).deleteItem(recId), id);
-    await page.evaluate(() => (window as any).confermaEliminazione());
+    await eliminaScheda(page, id);
 
     await expect(page.locator('#toast-container')).toBeVisible();
     await expect(page.locator('#toast-container')).toBeHidden({ timeout: 15_000 });
@@ -120,8 +119,7 @@ test.describe('Modali minori', () => {
       // @ts-ignore
       return appData.manoscritti.find((m: any) => m.segnatura === 'MS-MODAL-UNDO').id;
     });
-    await page.evaluate((recId) => (window as any).deleteItem(recId), id);
-    await page.evaluate(() => (window as any).confermaEliminazione());
+    await eliminaScheda(page, id);
 
     await expect(page.locator('#toast-container')).toContainText(/eliminat/i);
   });

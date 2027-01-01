@@ -197,9 +197,10 @@ test.describe('Schema versionato e migrazioni', () => {
         // @ts-ignore
         return (appData as any).manoscritti.map((m: any) => m.segnatura).sort();
       });
-      await page2.evaluate(() => (window as any).deleteItem('42'));
-      await page2.evaluate(() => (window as any).confermaEliminazione());
-      expect(await segnature()).toEqual(['Esca']);
+      await page2.locator('.card-scheda', { hasText: 'Numerica' }).click({ button: 'right' });
+      await page2.locator('#custom-context-menu button', { hasText: /^\s*Elimina/ }).click();
+      await page2.locator('#btn-bottom-confirm-yes').click();
+      await expect.poll(segnature).toEqual(['Esca']);
       await page2.evaluate(() => (window as any).gestoreAnnullamento.annullaUltimaAzione());
       await expect.poll(segnature).toEqual(['Esca', 'Numerica']);
     } finally {

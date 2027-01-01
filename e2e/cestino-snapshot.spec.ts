@@ -1,8 +1,8 @@
 import { test, expect } from './fixtures';
-import { createLocalWorkspace, seedItems, getAppData, expectToast } from './helpers';
+import { createLocalWorkspace, seedItems, getAppData, expectToast, eliminaScheda, segnature } from './helpers';
 import * as path from 'path';
 
-test.use({ seedWorkspace: 'Fase4' });
+test.use({ seedWorkspace: 'Cestino' });
 
 declare const appData: any;
 
@@ -12,21 +12,14 @@ async function eliminaPerSegnatura(page: any, segnatura: string): Promise<string
     return m ? String(m.id) : '';
   }, segnatura);
   expect(id).not.toBe('');
-  await page.evaluate((rid: string) => (window as any).deleteItem(rid), id);
-  await expect(page.locator('#delete-modal')).toBeVisible();
-  await page.evaluate(() => (window as any).confermaEliminazione());
-  await expect(page.locator('#delete-modal')).toBeHidden();
+  await eliminaScheda(page, id);
   return id;
-}
-
-async function segnature(page: any): Promise<string[]> {
-  return page.evaluate(() => appData.manoscritti.map((m: any) => String(m.segnatura)).sort());
 }
 
 test.describe('Cestino (4.1)', () => {
 
   test('una scheda eliminata finisce nel cestino e si può rimettere in archivio', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase4');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Cestino');
     await page.evaluate(async () => {
       appData.manoscritti.push(
         { id: 'a1', cartella: 'Notarile', tipoDocumento: 'imbreviature', segnatura: 'DA-BUTTARE', tags: '', allegati: [], lastModified: Date.now() },
@@ -55,7 +48,7 @@ test.describe('Cestino (4.1)', () => {
   });
 
   test('l\'eliminazione definitiva toglie la scheda anche dal cestino', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase4');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Cestino');
     await seedItems(page, 2);
     const id = await eliminaPerSegnatura(page, 'Seed-000');
 
@@ -72,7 +65,7 @@ test.describe('Cestino (4.1)', () => {
   });
 
   test('anche le schede travolte dall\'eliminazione di un archivio finiscono nel cestino', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase4');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Cestino');
     await page.evaluate(async () => {
       appData.cartelle.push('Fondo');
       appData.manoscritti.push(
@@ -93,7 +86,7 @@ test.describe('Cestino (4.1)', () => {
 test.describe('Snapshot locali (4.2)', () => {
 
   test('uno snapshot creato a mano compare nel pannello e riporta indietro l\'archivio', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase4');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Cestino');
     await page.evaluate(async () => {
       appData.manoscritti.push({ id: 's1', cartella: '', tipoDocumento: 'imbreviature', segnatura: 'PRIMA', tags: '', allegati: [], lastModified: Date.now() });
       await (window as any).Store.commit();
@@ -130,7 +123,7 @@ test.describe('Snapshot locali (4.2)', () => {
   });
 
   test('il pannello cronologia mostra la sezione locale anche senza cloud', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase4');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Cestino');
     await page.evaluate(() => (window as any).switchSidebarTab('history'));
     await page.evaluate(() => (window as any).renderHistoryList());
     await expect(page.locator('#history-list')).toContainText('Snapshot locali');
@@ -141,7 +134,7 @@ test.describe('Snapshot locali (4.2)', () => {
 test.describe('Cronologia della scheda (4.3)', () => {
 
   test('le tappe sono solo i momenti in cui la scheda è cambiata', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase4');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Cestino');
     await page.evaluate(async () => {
       appData.manoscritti.push(
         { id: 'h1', cartella: '', tipoDocumento: 'imbreviature', segnatura: 'V1', tags: '', allegati: [], lastModified: 1 },
@@ -170,7 +163,7 @@ test.describe('Cronologia della scheda (4.3)', () => {
   });
 
   test('il ripristino agisce sulla sola scheda e si annulla', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase4');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Cestino');
     await page.evaluate(async () => {
       appData.manoscritti.push(
         { id: 'h1', cartella: '', tipoDocumento: 'imbreviature', segnatura: 'V1', tags: '', allegati: [], lastModified: 1 },
@@ -189,7 +182,7 @@ test.describe('Cronologia della scheda (4.3)', () => {
 test.describe('Merge campo per campo (4.4)', () => {
 
   test('due colleghi su campi diversi della stessa scheda non fanno più conflitto', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase4');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Cestino');
     const esito = await page.evaluate(() => {
       const w = window as any;
       const base = { id: 'c1', cartella: '', tipoDocumento: 'imbreviature', segnatura: 'ASP 1', notaio: 'Rossi', trascrizione: '<p>uno</p>', lastModified: 1000 };
@@ -205,7 +198,7 @@ test.describe('Merge campo per campo (4.4)', () => {
   });
 
   test('lo stesso campo cambiato da entrambi resta un conflitto, ma solo quel campo', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase4');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Cestino');
     const conflitti = await page.evaluate(() => {
       const w = window as any;
       const base = { id: 'c1', cartella: '', tipoDocumento: 'imbreviature', segnatura: 'ASP 1', notaio: 'Rossi', lastModified: 1000 };
@@ -222,7 +215,7 @@ test.describe('Merge campo per campo (4.4)', () => {
 test.describe('Annulla e ripeti (4.5)', () => {
 
   test('un\'eliminazione si annulla e si ripete', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase4');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Cestino');
     await seedItems(page, 2);
     await eliminaPerSegnatura(page, 'Seed-000');
     expect(await segnature(page)).toEqual(['Seed-001']);
@@ -235,7 +228,7 @@ test.describe('Annulla e ripeti (4.5)', () => {
   });
 
   test('la modifica di una scheda è annullabile', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase4');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Cestino');
     await seedItems(page, 2);
 
     const id = await page.evaluate(() => {
@@ -252,7 +245,7 @@ test.describe('Annulla e ripeti (4.5)', () => {
   });
 
   test('una nuova azione azzera la coda delle ripetizioni', async ({ page, userDataDir }) => {
-    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Fase4');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Cestino');
     await seedItems(page, 3);
     await eliminaPerSegnatura(page, 'Seed-000');
     await page.evaluate(() => (window as any).gestoreAnnullamento.annullaUltimaAzione());

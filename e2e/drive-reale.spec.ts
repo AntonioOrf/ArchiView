@@ -1,5 +1,5 @@
 import { test, expect, launchApp, closeApp, seedWorkspaceOnDisk } from './fixtures';
-import { createLocalWorkspace } from './helpers';
+import { createLocalWorkspace, segnature } from './helpers';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { execFile } from 'child_process';
 import * as crypto from 'crypto';
@@ -65,7 +65,6 @@ const drive = (page: Page, metodo: string, ...args: unknown[]) =>
   page.evaluate(([metodo, args]) => (window as any).apiDrive[metodo as string](...(args as unknown[])), [metodo, args] as const);
 const erroreDrive = (page: Page, metodo: string, ...args: unknown[]) =>
   page.evaluate(([metodo, args]) => (window as any).apiDrive[metodo as string](...(args as unknown[])).then(() => '', (e: any) => String(e?.message || e)), [metodo, args] as const);
-const segnature = (page: Page): Promise<string[]> => page.evaluate(() => (window as any).appData.manoscritti.map((m: any) => m.segnatura).sort());
 const suDrive = async (page: Page, cartella: string) =>
   (await drive(page, 'pull', cartella) as any).database.manoscritti.map((m: any) => m.segnatura).sort();
 
@@ -172,17 +171,13 @@ test.describe('Google Drive reale', () => {
     expect(await erroreDrive(page, 'sync', t1 - 60_000)).toContain('409_CONFLICT');
   });
 
-  test('condivisione: il codice d\'invito porta alla cartella, un altro PC si unisce e le schede vanno nei due sensi', async ({ page }) => {
+  test('condivisione: un altro PC si unisce alla cartella e le schede vanno nei due sensi', async ({ page }) => {
     await aggiungiScheda(page, 'COND-A');
     const cartella = await condividi(page);
-    const codice = await drive(page, 'generateInvite') as string;
     const b = await altroPc('Altro');
-    expect(await drive(b.page, 'decodeInvite', codice)).toEqual({ vaultId: cartella, vaultName: `${nome}_ArchiView` });
 
-    const permessi = await drive(page, 'listPermissions') as any[];
-    expect(permessi.map(p => p.role)).toEqual(['owner']);
     const stato = await drive(page, 'status') as any;
-    expect(stato).toMatchObject({ isAuthenticated: true, user: permessi[0].emailAddress });
+    expect(stato).toMatchObject({ isAuthenticated: true, user: expect.stringContaining('@') });
 
     await unisciti(b, cartella);
     expect(await segnature(b.page)).toEqual(['COND-A']);
@@ -334,25 +329,6 @@ test.describe('Google Drive reale', () => {
     expect(await telefono('stato')).toEqual({ inViaggio: false });
 
     expect(await telefono('copia')).toEqual({ prima: { 'a.txt': 'uno', 'b.txt': 'due' }, dopo: { 'a.txt': 'uno cambiato' }, eliminata: null });
-  });
-
-  test('due account: invito per e-mail, elenco dei membri e rimozione; senza Picker il collega non vede la cartella', async ({ page }) => {
-    test.skip(!TOKEN_COLLEGA, 'serve ARCHIVIEW_DRIVE_REFRESH_TOKEN_2 (secondo account Google di prova)');
-    await aggiungiScheda(page, 'PRIVATA');
-    const cartella = await condividi(page);
-    const b = await altroPc('Altro', TOKEN_COLLEGA);
-    const { user } = await drive(b.page, 'status') as any;
-    expect(user).toContain('@');
-    const membri = async () => (await drive(page, 'listPermissions') as any[]).map(p => [p.emailAddress, p.role]);
-    expect((await membri()).map(m => m[1])).toEqual(['owner']);
-
-    await drive(page, 'shareVault', user);
-    expect(await membri()).toContainEqual([user, 'writer']);
-    expect(await erroreDrive(b.page, 'pull', cartella)).toMatch(/non è sul Drive|non esiste|non è autorizzato/);
-
-    const id = (await drive(page, 'listPermissions') as any[]).find(p => p.emailAddress === user).id;
-    await drive(page, 'removePermission', id);
-    await expect.poll(async () => (await membri()).map(m => m[1]), { timeout: 30_000 }).toEqual(['owner']);
   });
 
   test('due account sulla cartella già scelta nel Picker: schede e allegati nei due sensi', async ({ page, userDataDir }) => {

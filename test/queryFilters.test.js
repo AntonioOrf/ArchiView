@@ -1,63 +1,13 @@
 const assert = require('assert');
-const fs = require('fs');
-const path = require('path');
-
-const UTILS = path.join(__dirname, '..', 'out', 'renderer', 'js', 'logic', 'utils.js');
-
-function estraiFunzione(sorgente, nome) {
-  const marker = 'window.' + nome + ' = function';
-  const inizio = sorgente.indexOf(marker);
-  assert.notStrictEqual(inizio, -1, `Funzione ${nome} non trovata in utils.ts: estrazione da aggiornare`);
-
-  let i = sorgente.indexOf('{', inizio);
-  let livello = 0;
-  for (; i < sorgente.length; i++) {
-    if (sorgente[i] === '{') livello++;
-    else if (sorgente[i] === '}') {
-      livello--;
-      if (livello === 0) break;
-    }
-  }
-  assert.ok(livello === 0 && i < sorgente.length, `Corpo di ${nome} non bilanciato`);
-  return sorgente.substring(inizio, i + 1) + ';';
-}
-
-function estraiCostante(sorgente, nome) {
-  const marker = 'const ' + nome + ' = {';
-  const inizio = sorgente.indexOf(marker);
-  assert.notStrictEqual(inizio, -1, `Costante ${nome} non trovata in utils.ts`);
-  const fine = sorgente.indexOf('};', inizio);
-  assert.notStrictEqual(fine, -1, `Costante ${nome} non chiusa`);
-  return sorgente.substring(inizio, fine + 2);
-}
-
-function caricaFunzioni() {
-  const src = (fs.readFileSync(UTILS, 'utf8') + '\n' + fs.readFileSync(UTILS.replace('utils.js', 'ricercaLogic.js'), 'utf8'));
-  const codice = [
-    estraiFunzione(src, 'normalizzaTesto'),
-    estraiFunzione(src, 'testoIndicizzabile'),
-    estraiFunzione(src, 'analizzaQuery'),
-    estraiCostante(src, 'ALIAS_CAMPI_QUERY'),
-    estraiFunzione(src, 'recordPassaCampi'),
-    estraiFunzione(src, 'recordPassaFiltri'),
-    estraiFunzione(src, 'cartellaNelSottoalbero'),
-    estraiFunzione(src, 'contaFiltriAvanzati'),
-    estraiFunzione(src, 'avanzamentoCartella'),
-    estraiFunzione(fs.readFileSync(UTILS.replace('utils.js', 'trascrizioneLogic.js'), 'utf8'), 'trascrizioneHaTesto')
-  ].join('\n');
-
-  const window = {};
-  // eslint-disable-next-line no-new-func
-  new Function('window', codice)(window);
-  for (const f of ['analizzaQuery', 'recordPassaCampi', 'recordPassaFiltri', 'cartellaNelSottoalbero', 'contaFiltriAvanzati']) {
-    assert.strictEqual(typeof window[f], 'function', `${f} non caricata`);
-  }
-  return window;
-}
+const { caricaDalRenderer } = require('./aiuti/renderer');
 
 function runTests() {
   console.log('Running queryFilters tests...');
-  const W = caricaFunzioni();
+  const W = caricaDalRenderer({
+    'logic/utils.js': ['normalizzaTesto', 'avanzamentoCartella'],
+    'logic/ricercaLogic.js': ['testoIndicizzabile', 'analizzaQuery', 'ALIAS_CAMPI_QUERY', 'recordPassaCampi', 'recordPassaFiltri', 'cartellaNelSottoalbero', 'contaFiltriAvanzati'],
+    'logic/trascrizioneLogic.js': ['trascrizioneHaTesto']
+  });
 
   let q = W.analizzaQuery('Notaio Perùgia');
   assert.deepStrictEqual(q.testo, ['notaio', 'perugia']);

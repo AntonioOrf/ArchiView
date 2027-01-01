@@ -1,29 +1,8 @@
 const assert = require('assert');
-const fs = require('fs');
-const path = require('path');
+const { caricaDalRenderer } = require('./aiuti/renderer');
 
-const UTILS = path.join(__dirname, '..', 'out', 'renderer', 'js', 'logic', 'utils.js');
-
-function estraiFunzione(sorgente, nome) {
-  const marker = 'window.' + nome + ' = function';
-  const inizio = sorgente.indexOf(marker);
-  assert.notStrictEqual(inizio, -1, `Funzione ${nome} non trovata in utils.ts: estrazione da aggiornare`);
-  let i = sorgente.indexOf('{', inizio);
-  let livello = 0;
-  for (; i < sorgente.length; i++) {
-    if (sorgente[i] === '{') livello++;
-    else if (sorgente[i] === '}') {
-      livello--;
-      if (livello === 0) break;
-    }
-  }
-  assert.ok(livello === 0 && i < sorgente.length, `Corpo di ${nome} non bilanciato`);
-  return sorgente.substring(inizio, i + 1) + ';';
-}
-
-function carica() {
-  const src = (fs.readFileSync(UTILS, 'utf8') + '\n' + fs.readFileSync(UTILS.replace('utils.js', 'trascrizioneLogic.js'), 'utf8'));
-  const nomi = [
+const w = caricaDalRenderer({
+  'logic/trascrizioneLogic.js': [
     'trascrizioneHaTesto',
     'leggiTrascrizioneAllegato',
     'scriviTrascrizioneAllegato',
@@ -32,18 +11,10 @@ function carica() {
     'componiPagineAllegato',
     'dividiTrascrizionePerPagine',
     'migraTrascrizionePdfSuPagine'
-  ];
-  const codice = nomi.map(n => estraiFunzione(src, n)).join('\n');
-  const window = {
-    escapeHTML: (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-  };
-  // eslint-disable-next-line no-new-func
-  new Function('window', codice)(window);
-  for (const n of nomi) assert.strictEqual(typeof window[n], 'function', `${n} non caricata`);
-  return window;
-}
-
-const w = carica();
+  ]
+}, {
+  escapeHTML: (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+});
 let test = 0;
 function ok(nome) { console.log(`  ok ${++test} — ${nome}`); }
 

@@ -1,34 +1,13 @@
 import { test, expect } from './fixtures';
 import { stubDialog } from './fixtures';
-import { createLocalWorkspace, fallisciSalvataggio, getAppData } from './helpers';
+import { createLocalWorkspace, fallisciSalvataggio, getAppData, inserisciSchede } from './helpers';
 import * as path from 'path';
 import * as fs from 'fs';
 
 test.use({ seedWorkspace: 'Export' });
 
-type Riga = { segnatura: string; cartella?: string; [k: string]: any };
-
-async function seed(page, righe: Riga[]) {
-  await page.evaluate(async (righe) => {
-    // @ts-ignore
-    const data = appData;
-    for (const r of righe) {
-      data.manoscritti.push(Object.assign({
-        id: crypto.randomUUID(),
-        cartella: '',
-        tipoDocumento: 'manoscritto',
-        tags: '',
-        allegati: [],
-        trascrizione: '',
-        lastModified: Date.UTC(2026, 0, 2),
-        creatoDa: 'Anonimo',
-        modificatoDa: 'Anonimo',
-      }, r));
-      if (r.cartella && !data.cartelle.includes(r.cartella)) data.cartelle.push(r.cartella);
-    }
-    await (window as any).Store.commit();
-  }, righe);
-}
+const seed = (page, righe: Record<string, any>[]) =>
+  inserisciSchede(page, righe, { lastModified: Date.UTC(2026, 0, 2) });
 
 async function leggiFile(percorso: string): Promise<string> {
   await expect.poll(() => fs.existsSync(percorso), { timeout: 15_000 }).toBe(true);

@@ -1,49 +1,13 @@
 const assert = require('assert');
-const fs = require('fs');
-const path = require('path');
+const { caricaDalRenderer } = require('./aiuti/renderer');
 
-const BULK = path.join(__dirname, '..', 'src', 'renderer', 'js', 'components', 'bulkActions.ts');
-const UTILS = path.join(__dirname, '..', 'src', 'renderer', 'js', 'logic', 'utils.ts');
-
-function estraiFunzione(sorgente, nome, file) {
-  const marker = 'window.' + nome + ' = function';
-  const inizio = sorgente.indexOf(marker);
-  assert.notStrictEqual(inizio, -1, `Funzione ${nome} non trovata in ${file}: estrazione da aggiornare`);
-
-  let i = sorgente.indexOf('{', inizio);
-  let livello = 0;
-  for (; i < sorgente.length; i++) {
-    if (sorgente[i] === '{') livello++;
-    else if (sorgente[i] === '}') {
-      livello--;
-      if (livello === 0) break;
-    }
-  }
-  assert.ok(livello === 0 && i < sorgente.length, `Corpo di ${nome} non bilanciato`);
-  return sorgente.substring(inizio, i + 1) + ';';
-}
-
-function carica() {
-  const bulk = fs.readFileSync(BULK, 'utf8');
-  const utils = fs.readFileSync(UTILS, 'utf8');
-  const nomi = [
+const w = caricaDalRenderer({
+  'logic/utils.js': ['normalizzaTesto'],
+  'components/bulkActions.js': [
     'regexSostituzione', 'sostituisciTesto', 'contaOccorrenze', 'anteprimaSostituzione',
     'dividiTag', 'unisciTag', 'aggiungiTagCsv', 'rimuoviTagCsv'
-  ];
-  const codice = [
-    estraiFunzione(utils, 'normalizzaTesto', 'utils.ts')
-  ].concat(nomi.map(n => estraiFunzione(bulk, n, 'bulkActions.ts'))).join('\n');
-
-  const window = { Model: require('../out/shared/model') };
-  // eslint-disable-next-line no-new-func
-  new Function('window', codice)(window);
-  for (const n of nomi) {
-    assert.strictEqual(typeof window[n], 'function', `${n} non caricata`);
-  }
-  return window;
-}
-
-const w = carica();
+  ]
+}, { Model: require('../out/shared/model') });
 let passati = 0;
 function test(nome, fn) {
   fn();

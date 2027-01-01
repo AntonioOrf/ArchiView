@@ -1,5 +1,5 @@
 import { test, expect, launchApp, closeApp, stubDialog } from './fixtures';
-import { createLocalWorkspace, createItemWithAttachment, seedItems, openView, openSidebarPanel } from './helpers';
+import { createLocalWorkspace, createItemWithAttachment, seedItems, openView, openSidebarPanel, eliminaScheda, w } from './helpers';
 import { scansiona, TEMI } from './contrasto';
 import type { Page } from '@playwright/test';
 import { execSync } from 'child_process';
@@ -8,9 +8,6 @@ import * as os from 'os';
 import * as path from 'path';
 
 const fixture = (f: string) => path.join(__dirname, 'fixtures', f);
-const w = (page: Page, f: string, ...args: unknown[]) =>
-  page.evaluate(([f, args]) => (window as any)[f as string](...(args as unknown[])), [f, args] as const);
-
 const connessioniSmb = (ip: string) => execSync('netstat -an -p TCP', { encoding: 'utf8' })
   .split('\n').filter(l => l.includes(` ${ip}:445 `) || l.trim().split(/\s+/)[2] === `${ip}:445`);
 
@@ -140,8 +137,7 @@ test.describe('Prove manuali automatizzate', () => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Pericolo');
     await seedItems(page, 3, { tagPrefix: 'notarile' });
     // @ts-ignore
-    await w(page, 'deleteItem', await page.evaluate(() => appData.manoscritti[0].id));
-    await w(page, 'confermaEliminazione');
+    await eliminaScheda(page, await page.evaluate(() => appData.manoscritti[0].id));
 
     const schermate: { nome: string; apri: () => Promise<unknown>; chiudi: () => Promise<unknown> }[] = [
       { nome: 'cestino', apri: () => w(page, 'apriCestino'), chiudi: () => page.keyboard.press('Escape') },

@@ -1,40 +1,5 @@
 const assert = require('assert');
-const fs = require('fs');
-const path = require('path');
-
-const PALETTE = path.join(__dirname, '..', 'src', 'renderer', 'js', 'components', 'commandPalette.ts');
-const UTILS = path.join(__dirname, '..', 'src', 'renderer', 'js', 'logic', 'utils.ts');
-
-function estraiFunzione(sorgente, nome, file) {
-  const marker = 'window.' + nome + ' = function';
-  const inizio = sorgente.indexOf(marker);
-  assert.notStrictEqual(inizio, -1, `Funzione ${nome} non trovata in ${file}: estrazione da aggiornare`);
-
-  let i = sorgente.indexOf('{', inizio);
-  let livello = 0;
-  for (; i < sorgente.length; i++) {
-    if (sorgente[i] === '{') livello++;
-    else if (sorgente[i] === '}') {
-      livello--;
-      if (livello === 0) break;
-    }
-  }
-  assert.ok(livello === 0 && i < sorgente.length, `Corpo di ${nome} non bilanciato`);
-  return sorgente.substring(inizio, i + 1) + ';';
-}
-
-function caricaFunzioni() {
-  const codice = [
-    estraiFunzione(fs.readFileSync(UTILS, 'utf8'), 'normalizzaTesto', 'utils.ts'),
-    estraiFunzione(fs.readFileSync(PALETTE, 'utf8'), 'filtraComandi', 'commandPalette.ts')
-  ].join('\n');
-
-  const window = {};
-  // eslint-disable-next-line no-new-func
-  new Function('window', codice)(window);
-  assert.strictEqual(typeof window.filtraComandi, 'function', 'filtraComandi non caricata');
-  return window;
-}
+const { caricaDalRenderer } = require('./aiuti/renderer');
 
 function comandi() {
   return [
@@ -52,7 +17,7 @@ const ids = (voci) => voci.map(v => v.id);
 
 function runTests() {
   console.log('Running commandPalette tests...');
-  const W = caricaFunzioni();
+  const W = caricaDalRenderer({ 'logic/utils.js': ['normalizzaTesto'], 'components/commandPalette.js': ['filtraComandi'] });
 
   assert.deepStrictEqual(ids(W.filtraComandi(comandi(), '')), ids(comandi()));
   assert.deepStrictEqual(ids(W.filtraComandi(comandi(), '   ')), ids(comandi()));

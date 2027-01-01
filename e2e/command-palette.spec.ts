@@ -1,32 +1,11 @@
 import { test, expect } from './fixtures';
-import { createLocalWorkspace, createFolder, fallisciSalvataggio } from './helpers';
+import { createLocalWorkspace, createFolder, fallisciSalvataggio, inserisciSchede } from './helpers';
 import * as path from 'path';
 
 test.use({ seedWorkspace: 'Palette' });
 
-async function seed(page, segnature: string[], cartella = '') {
-  await page.evaluate(async ({ segnature, cartella }) => {
-    // @ts-ignore
-    const data = appData;
-    for (const s of segnature) {
-      data.manoscritti.push({
-        id: crypto.randomUUID(),
-        cartella,
-        tipoDocumento: 'manoscritto',
-        segnatura: s,
-        titolo: '',
-        tags: '',
-        allegati: [],
-        trascrizione: '',
-        lastModified: Date.now(),
-        creatoDa: 'Anonimo',
-        modificatoDa: 'Anonimo',
-      });
-    }
-    if (cartella && !data.cartelle.includes(cartella)) data.cartelle.push(cartella);
-    await (window as any).Store.commit();
-  }, { segnature, cartella });
-}
+const seed = (page, segnature: string[], cartella = '') =>
+  inserisciSchede(page, segnature.map((segnatura) => ({ segnatura, cartella })));
 
 async function voci(page): Promise<string[]> {
   return page.locator('#cp-lista .cp-voce').evaluateAll((els) =>

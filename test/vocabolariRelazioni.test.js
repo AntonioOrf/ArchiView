@@ -8,7 +8,7 @@ function test(nome, fn) {
   console.log('  ok  ' + nome);
 }
 
-console.log('fase3.test.js — vocabolari, relazioni, anagrafica, duplicati');
+console.log('vocabolariRelazioni.test.js — vocabolari, relazioni, anagrafica, duplicati');
 
 const BASE = {
   attori_dinamici: { label: 'Persone / Attori', type: 'dynamic_list', authority: 'persona' },

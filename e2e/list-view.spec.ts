@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { createLocalWorkspace, createItemViaForm, seedItems, getAppData } from './helpers';
+import { createLocalWorkspace, createItemViaForm, seedItems, getAppData, eliminaScheda } from './helpers';
 import * as path from 'path';
 import * as fs from 'fs';
 
@@ -37,11 +37,8 @@ test.describe('Vista Lista', () => {
     const dataDel = await getAppData(page);
     const id = dataDel.manoscritti.find((m: any) => m.segnatura === 'MS-LIST-DEL').id;
 
-    await page.evaluate((recId) => (window as any).deleteItem(recId), id);
-    await expect(page.locator('#delete-modal')).toBeVisible();
-    await page.evaluate(() => (window as any).confermaEliminazione());
+    await eliminaScheda(page, id);
 
-    await expect(page.locator('#delete-modal')).toBeHidden();
     await expect(page.locator('#view-list')).not.toContainText('MS-LIST-DEL');
 
     const appData = await getAppData(page);
@@ -55,11 +52,15 @@ test.describe('Vista Lista', () => {
     const dataKeep = await getAppData(page);
     const id = dataKeep.manoscritti.find((m: any) => m.segnatura === 'MS-LIST-KEEP').id;
 
-    await page.evaluate((recId) => (window as any).deleteItem(recId), id);
-    await expect(page.locator('#delete-modal')).toBeVisible();
-    await page.evaluate(() => (window as any).chiudiDeleteModal());
+    await page.evaluate((recId) => {
+      const w = window as any;
+      w.selectedRecords = [recId];
+      w.eliminaSelezionati();
+    }, id);
+    await expect(page.locator('#bottom-confirm-banner')).toBeVisible();
+    await page.locator('#bottom-confirm-banner .btn-ghost').click();
 
-    await expect(page.locator('#delete-modal')).toBeHidden();
+    await expect(page.locator('#bottom-confirm-banner')).toBeHidden();
     await expect(page.locator('#view-list')).toContainText('MS-LIST-KEEP');
   });
 
@@ -73,7 +74,11 @@ test.describe('Vista Lista', () => {
 
     const dataExport = await getAppData(page);
     const id = dataExport.manoscritti.find((m: any) => m.segnatura === 'MS-LIST-EXPORT').id;
-    await page.evaluate((recId) => (window as any).esportaManoscritto(recId), id);
+    await page.evaluate((recId) => {
+      const w = window as any;
+      w.selectedRecords = [recId];
+      return w.esportaSelezionati();
+    }, id);
 
     await expect.poll(() => fs.existsSync(exportPath), { timeout: 10_000 }).toBe(true);
   });

@@ -8,7 +8,7 @@ function test(nome, fn) {
   console.log('  ok  ' + nome);
 }
 
-console.log('fase4.test.js — merge per campo, rotazione snapshot, scadenza cestino');
+console.log('fondiRecord.test.js — merge per campo, rotazione snapshot, scadenza cestino');
 
 function scheda(extra) {
   return Object.assign({

@@ -1,5 +1,5 @@
 import { test, expect, launchApp, closeApp } from './fixtures';
-import { createLocalWorkspace } from './helpers';
+import { createLocalWorkspace, segnature, w } from './helpers';
 import type { ElectronApplication, Page } from '@playwright/test';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
@@ -50,8 +50,6 @@ async function apriB(): Promise<{ app: ElectronApplication; page: Page; dir: str
   return { app, page, dir, ws };
 }
 
-const w = (page: Page, f: string, ...args: unknown[]) =>
-  page.evaluate(([f, args]) => (window as any)[f as string](...(args as unknown[])), [f, args] as const);
 const scheda = (page: Page, id: string, campi: Record<string, string>) => page.evaluate(async ([id, campi]) => {
   const w = window as any;
   const m = w.appData.manoscritti.find((x: any) => x.id === id);
@@ -59,7 +57,6 @@ const scheda = (page: Page, id: string, campi: Record<string, string>) => page.e
   else w.appData.manoscritti.push({ id, cartella: '', tipoDocumento: 'manoscritto', allegati: [], lastModified: Date.now(), ...campi });
   await w.Store.commit();
 }, [id, campi] as const);
-const segnature = (page: Page) => page.evaluate(() => (window as any).appData.manoscritti.map((m: any) => m.segnatura).sort());
 const campo = (page: Page, id: string, k: string) => page.evaluate(([id, k]) => (window as any).appData.manoscritti.find((m: any) => m.id === id)?.[k], [id, k]);
 const versione = (page: Page) => page.evaluate(() => (window as any).hubConfig.version);
 const toast = (page: Page, testo: string) => expect(page.locator('#toast-container', { hasText: testo })).toBeVisible({ timeout: 10_000 });

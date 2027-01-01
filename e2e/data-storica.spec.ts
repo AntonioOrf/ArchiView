@@ -1,29 +1,11 @@
 import { test, expect } from './fixtures';
-import { createLocalWorkspace, getAppData } from './helpers';
+import { createLocalWorkspace, getAppData, inserisciSchede } from './helpers';
 import * as path from 'path';
 
 test.use({ seedWorkspace: 'Date' });
 
-async function seed(page, righe: any[]) {
-  await page.evaluate(async (righe) => {
-    // @ts-ignore
-    const data = appData;
-    for (const r of righe) {
-      data.manoscritti.push(Object.assign({
-        id: crypto.randomUUID(),
-        cartella: '',
-        tipoDocumento: 'imbreviature',
-        tags: '',
-        allegati: [],
-        trascrizione: '',
-        lastModified: Date.UTC(2026, 0, 2),
-        creatoDa: 'Anonimo',
-        modificatoDa: 'Anonimo',
-      }, r));
-    }
-    await (window as any).Store.commit();
-  }, righe);
-}
+const seed = (page, righe: Record<string, any>[]) =>
+  inserisciSchede(page, righe, { tipoDocumento: 'imbreviature', lastModified: Date.UTC(2026, 0, 2) });
 
 async function segnature(page): Promise<string[]> {
   return page.evaluate(() =>

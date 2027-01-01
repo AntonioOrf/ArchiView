@@ -9,7 +9,7 @@ function carica(risposte) {
   const stato = { attive: 0, maxAttive: 0, chiamate: 0, salvate: [], fuse: [] };
   const window = {
     t: (_k, ripiego) => ripiego,
-    impostaModificheInEntrata: () => {}, azzeraErroreCloud: () => {}, impostaErroreCloud: () => {},
+    impostaModificheInEntrata: () => {}, renderSourceControl: () => {}, azzeraErroreCloud: () => {}, impostaErroreCloud: () => {},
     sincronizzaEUnisciDati: async (db) => { stato.fuse.push(db.n); return true; },
     apiBrowser: {
       hubPull: async () => {

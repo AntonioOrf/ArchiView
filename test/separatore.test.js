@@ -1,26 +1,7 @@
 const assert = require('assert');
-const fs = require('fs');
-const path = require('path');
+const { caricaDalRenderer } = require('./aiuti/renderer');
 
-const UTILS = path.join(__dirname, '..', 'src', 'renderer', 'js', 'logic', 'utils.ts');
-
-function estraiFunzione(sorgente, nome) {
-  const marker = 'window.' + nome + ' = function';
-  const inizio = sorgente.indexOf(marker);
-  assert.notStrictEqual(inizio, -1, `Funzione ${nome} non trovata in utils.ts: estrazione da aggiornare`);
-  let i = sorgente.indexOf('{', inizio);
-  let livello = 0;
-  for (; i < sorgente.length; i++) {
-    if (sorgente[i] === '{') livello++;
-    else if (sorgente[i] === '}' && --livello === 0) break;
-  }
-  return sorgente.substring(inizio, i + 1) + ';';
-}
-
-const window = {};
-// eslint-disable-next-line no-new-func
-new Function('window', estraiFunzione(fs.readFileSync(UTILS, 'utf8'), 'proporzioneSeparatore'))(window);
-const p = window.proporzioneSeparatore;
+const p = caricaDalRenderer({ 'logic/utils.js': ['proporzioneSeparatore'] }).proporzioneSeparatore;
 
 console.log('Running separatore tests...');
 assert.strictEqual(p(10), 25, 'sotto il limite: 25');

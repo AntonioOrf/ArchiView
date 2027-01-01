@@ -1,23 +1,13 @@
 import { test, expect } from './fixtures';
-import { createLocalWorkspace, openSidebarPanel } from './helpers';
+import { createLocalWorkspace, openSidebarPanel, inserisciSchede } from './helpers';
 import * as path from 'path';
 
 test.use({ seedWorkspace: 'TagEnt' });
 
 declare const appData: any;
 
-async function semina(page: any, righe: { segnatura: string; tags: string }[]) {
-  await page.evaluate(async (dati: any[]) => {
-    const w = window as any;
-    for (const r of dati) {
-      appData.manoscritti.push({
-        id: crypto.randomUUID(), cartella: '', tipoDocumento: 'imbreviature',
-        segnatura: r.segnatura, tags: r.tags, allegati: [], lastModified: Date.now()
-      });
-    }
-    await w.Store.commit();
-  }, righe);
-}
+const semina = (page: any, righe: any[]) =>
+  inserisciSchede(page, righe, { tipoDocumento: 'imbreviature' });
 
 async function tagsDi(page: any, segnatura: string): Promise<string> {
   return page.evaluate((seg: string) => {

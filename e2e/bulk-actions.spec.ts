@@ -1,34 +1,11 @@
 import { test, expect } from './fixtures';
-import { createLocalWorkspace, createFolder, dismissOverlays } from './helpers';
+import { createLocalWorkspace, createFolder, dismissOverlays, inserisciSchede } from './helpers';
 import * as path from 'path';
 
 test.use({ seedWorkspace: 'Massa' });
 
-type Riga = { segnatura: string; cartella?: string; tags?: string; tipoDocumento?: string; titolo?: string };
-
-async function seed(page, righe: Riga[]) {
-  await page.evaluate(async (righe) => {
-    // @ts-ignore
-    const data = appData;
-    for (const r of righe) {
-      data.manoscritti.push({
-        id: crypto.randomUUID(),
-        cartella: r.cartella ?? '',
-        tipoDocumento: r.tipoDocumento || 'manoscritto',
-        segnatura: r.segnatura,
-        titolo: r.titolo || '',
-        tags: r.tags || '',
-        allegati: [],
-        trascrizione: '',
-        lastModified: 1,
-        creatoDa: 'Anonimo',
-        modificatoDa: 'Anonimo',
-      });
-      if (r.cartella && !data.cartelle.includes(r.cartella)) data.cartelle.push(r.cartella);
-    }
-    await (window as any).Store.commit();
-  }, righe);
-}
+const seed = (page, righe: Record<string, any>[]) =>
+  inserisciSchede(page, righe, { lastModified: 1 });
 
 async function record(page, segnatura: string) {
   return page.evaluate((s) => {

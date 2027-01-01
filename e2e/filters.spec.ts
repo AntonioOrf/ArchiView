@@ -1,48 +1,8 @@
 import { test, expect } from './fixtures';
-import { seedItems, createLocalWorkspace, dismissOverlays } from './helpers';
+import { seedItems, createLocalWorkspace, dismissOverlays, inserisciSchede } from './helpers';
 import * as path from 'path';
 
 test.use({ seedWorkspace: 'Filtri' });
-
-type Riga = {
-  segnatura: string;
-  cartella?: string;
-  tipoDocumento?: string;
-  allegati?: any[];
-  trascrizione?: string;
-  lastModified?: number;
-  tags?: string;
-  extra?: Record<string, any>;
-};
-
-async function seed(page, righe: Riga[]) {
-  await page.evaluate(async (righe) => {
-    // @ts-ignore
-    const data = appData;
-    for (const r of righe) {
-      data.manoscritti.push(
-        Object.assign(
-          {
-            id: crypto.randomUUID(),
-            cartella: r.cartella ?? '',
-            tipoDocumento: r.tipoDocumento || 'manoscritto',
-            segnatura: r.segnatura,
-            titolo: '',
-            tags: r.tags || '',
-            allegati: r.allegati || [],
-            trascrizione: r.trascrizione || '',
-            lastModified: r.lastModified ?? Date.now(),
-            creatoDa: 'Anonimo',
-            modificatoDa: 'Anonimo',
-          },
-          r.extra || {}
-        )
-      );
-      if (r.cartella && !data.cartelle.includes(r.cartella)) data.cartelle.push(r.cartella);
-    }
-    await (window as any).Store.commit();
-  }, righe);
-}
 
 async function segnature(page): Promise<string[]> {
   return page.evaluate(() =>
@@ -63,7 +23,7 @@ async function cerca(page, testo: string) {
 test.describe('Filtri avanzati e ricerche salvate', () => {
   test('la barra azioni sta su una riga sola nella vista a schede', async ({ page, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Filtri');
-    await seed(page, [{ segnatura: 'MS 1' }]);
+    await inserisciSchede(page, [{ segnatura: 'MS 1' }]);
     await page.setViewportSize({ width: 1280, height: 800 });
 
     const misura = async () => page.evaluate(() => {
@@ -87,7 +47,7 @@ test.describe('Filtri avanzati e ricerche salvate', () => {
 
   test('il pannello si apre dal pulsante Filtri e si chiude con Esc', async ({ page, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Filtri');
-    await seed(page, [{ segnatura: 'MS 1' }]);
+    await inserisciSchede(page, [{ segnatura: 'MS 1' }]);
 
     await expect(page.locator('#pannello-filtri')).toHaveCount(0);
     await page.locator('#btn-filtri').click();
@@ -106,7 +66,7 @@ test.describe('Filtri avanzati e ricerche salvate', () => {
 
   test('filtro "con allegati": esclude le schede senza', async ({ page, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Filtri');
-    await seed(page, [
+    await inserisciSchede(page, [
       { segnatura: 'CON', allegati: [{ nome: 'a.jpg', tipo: 'image/jpeg' }] },
       { segnatura: 'SENZA' },
     ]);
@@ -123,7 +83,7 @@ test.describe('Filtri avanzati e ricerche salvate', () => {
 
   test('filtri che escludono tutto: lo stato vuoto non dice "cartella vuota"', async ({ page, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Filtri');
-    await seed(page, [{ segnatura: 'SENZA-1' }, { segnatura: 'SENZA-2' }]);
+    await inserisciSchede(page, [{ segnatura: 'SENZA-1' }, { segnatura: 'SENZA-2' }]);
     await expect.poll(() => segnature(page)).toEqual(['SENZA-1', 'SENZA-2']);
 
     await page.locator('#btn-filtri').click();
@@ -140,7 +100,7 @@ test.describe('Filtri avanzati e ricerche salvate', () => {
 
   test('filtro "con trascrizione": il markup vuoto non conta come trascritto', async ({ page, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Filtri');
-    await seed(page, [
+    await inserisciSchede(page, [
       { segnatura: 'TRASCRITTA', trascrizione: '<p>In nomine Domini</p>' },
       { segnatura: 'VUOTA', trascrizione: '<p><br></p>' },
     ]);
@@ -159,7 +119,7 @@ test.describe('Filtri avanzati e ricerche salvate', () => {
     );
     expect(tipi.length).toBeGreaterThan(1);
 
-    await seed(page, [
+    await inserisciSchede(page, [
       { segnatura: 'PRIMO', tipoDocumento: tipi[0] },
       { segnatura: 'SECONDO', tipoDocumento: tipi[1] },
     ]);
@@ -194,7 +154,7 @@ test.describe('Filtri avanzati e ricerche salvate', () => {
 
   test('intervallo di data modifica, inclusivo sugli estremi', async ({ page, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Filtri');
-    await seed(page, [
+    await inserisciSchede(page, [
       { segnatura: 'DENTRO', lastModified: Date.parse('2026-03-10T12:00:00') },
       { segnatura: 'PRIMA', lastModified: Date.parse('2026-01-01T12:00:00') },
       { segnatura: 'DOPO', lastModified: Date.parse('2026-06-01T12:00:00') },
@@ -211,7 +171,7 @@ test.describe('Filtri avanzati e ricerche salvate', () => {
 
   test('"includi sottoarchivi" allarga la cartella al suo ramo', async ({ page, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Filtri');
-    await seed(page, [
+    await inserisciSchede(page, [
       { segnatura: 'PADRE', cartella: 'Notarile' },
       { segnatura: 'FIGLIA', cartella: 'Notarile/Imbreviature' },
       { segnatura: 'ALTRO', cartella: 'Notarile2' },
@@ -231,7 +191,7 @@ test.describe('Filtri avanzati e ricerche salvate', () => {
 
   test('il badge conta i filtri attivi e sparisce quando si azzerano', async ({ page, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Filtri');
-    await seed(page, [{ segnatura: 'MS 1' }]);
+    await inserisciSchede(page, [{ segnatura: 'MS 1' }]);
 
     await expect(page.locator('#badge-filtri')).toBeHidden();
 
@@ -247,7 +207,7 @@ test.describe('Filtri avanzati e ricerche salvate', () => {
 
   test('ogni filtro attivo ha un chip che lo rimuove', async ({ page, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Filtri');
-    await seed(page, [
+    await inserisciSchede(page, [
       { segnatura: 'CON', allegati: [{ nome: 'a.jpg', tipo: 'image/jpeg' }] },
       { segnatura: 'SENZA' },
     ]);
@@ -268,9 +228,9 @@ test.describe('Filtri avanzati e ricerche salvate', () => {
 
   test('sintassi campo:valore nella ricerca', async ({ page, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Filtri');
-    await seed(page, [
-      { segnatura: 'NOTAIO', extra: { Notaio: 'Giovanni Rossi' } },
-      { segnatura: 'ESCA', extra: { titolo: 'terreno dei Rossi' } },
+    await inserisciSchede(page, [
+      { segnatura: 'NOTAIO', Notaio: 'Giovanni Rossi' },
+      { segnatura: 'ESCA', titolo: 'terreno dei Rossi' },
     ]);
 
     await cerca(page, 'rossi');
@@ -282,7 +242,7 @@ test.describe('Filtri avanzati e ricerche salvate', () => {
 
   test('una ricerca salvata si riapplica intera: query, filtri e cartella', async ({ page, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Filtri');
-    await seed(page, [
+    await inserisciSchede(page, [
       { segnatura: 'BERSAGLIO', cartella: 'Notarile', allegati: [{ nome: 'a.jpg', tipo: 'image/jpeg' }] },
       { segnatura: 'ESCA-SENZA-ALLEGATI', cartella: 'Notarile' },
       { segnatura: 'ESCA-ALTRA-CARTELLA', cartella: 'Fiscale', allegati: [{ nome: 'b.jpg', tipo: 'image/jpeg' }] },
@@ -317,7 +277,7 @@ test.describe('Filtri avanzati e ricerche salvate', () => {
 
   test('eliminare una ricerca salvata si annulla dal messaggio', async ({ page, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Filtri');
-    await seed(page, [{ segnatura: 'CON', allegati: [{ nome: 'a.jpg', tipo: 'image/jpeg' }] }]);
+    await inserisciSchede(page, [{ segnatura: 'CON', allegati: [{ nome: 'a.jpg', tipo: 'image/jpeg' }] }]);
     await page.locator('#btn-filtri').click();
     for (const nome of ['Prima', 'Seconda']) {
       await page.locator('#filtro-allegati').selectOption('si');
@@ -337,7 +297,7 @@ test.describe('Filtri avanzati e ricerche salvate', () => {
 
   test('le ricerche salvate e i filtri sopravvivono al riavvio', async ({ page, electronApp, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Filtri');
-    await seed(page, [
+    await inserisciSchede(page, [
       { segnatura: 'CON', allegati: [{ nome: 'a.jpg', tipo: 'image/jpeg' }] },
       { segnatura: 'SENZA' },
     ]);
@@ -373,7 +333,7 @@ test.describe('Filtri avanzati e ricerche salvate', () => {
 
   test('"Azzera tutti i filtri" azzera anche quelli avanzati', async ({ page, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Filtri');
-    await seed(page, [
+    await inserisciSchede(page, [
       { segnatura: 'CON', allegati: [{ nome: 'a.jpg', tipo: 'image/jpeg' }] },
       { segnatura: 'SENZA' },
     ]);

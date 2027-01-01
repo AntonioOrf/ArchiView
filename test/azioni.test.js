@@ -1,34 +1,7 @@
 const assert = require('assert');
-const fs = require('fs');
-const path = require('path');
+const { caricaDalRenderer } = require('./aiuti/renderer');
 
-const RADICE = path.join(__dirname, '..');
-const UTILS = path.join(RADICE, 'src', 'renderer', 'js', 'logic', 'utils.ts');
-const AZIONI = path.join(RADICE, 'out', 'renderer', 'js', 'logic', 'azioni.js');
-
-function estraiFunzione(sorgente, nome, file) {
-  const marker = 'window.' + nome + ' = function';
-  const inizio = sorgente.indexOf(marker);
-  assert.notStrictEqual(inizio, -1, `Funzione ${nome} non trovata in ${file}: estrazione da aggiornare`);
-  let i = sorgente.indexOf('{', inizio);
-  let livello = 0;
-  for (; i < sorgente.length; i++) {
-    if (sorgente[i] === '{') livello++;
-    else if (sorgente[i] === '}') {
-      livello--;
-      if (livello === 0) break;
-    }
-  }
-  assert.ok(livello === 0 && i < sorgente.length, `Corpo di ${nome} non bilanciato`);
-  return sorgente.substring(inizio, i + 1) + ';';
-}
-
-const window = {};
-// eslint-disable-next-line no-new-func
-new Function('window', [
-  estraiFunzione(fs.readFileSync(UTILS, 'utf8'), 'escapeHTML', 'utils.ts'),
-  estraiFunzione(fs.readFileSync(AZIONI, 'utf8'), 'azione', 'azioni.js'),
-].join('\n'))(window);
+const window = caricaDalRenderer({ 'logic/utils.js': ['escapeHTML'], 'logic/azioni.js': ['azione'] });
 
 const ENTITA = { amp: '&', lt: '<', gt: '>', quot: '"', '#039': "'", '#39': "'" };
 const decodificaAttributo = (s) => s.replace(/&(amp|lt|gt|quot|#039|#39);/g, (_, e) => ENTITA[e]);
