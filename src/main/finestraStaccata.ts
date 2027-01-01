@@ -108,7 +108,7 @@ function setupFinestraStaccata(opzioni: { principale: () => any; urlIndex: strin
       icon: icona,
       show: false,
       backgroundColor: nativeTheme.shouldUseDarkColors ? '#282828' : '#fafaf9',
-      webPreferences: { preload, contextIsolation: true, nodeIntegration: false }
+      webPreferences: { preload, contextIsolation: true, nodeIntegration: false, sandbox: true }
     });
     finestra = f;
     f.setMenuBarVisibility(false);
@@ -122,7 +122,7 @@ function setupFinestraStaccata(opzioni: { principale: () => any; urlIndex: strin
     f.loadURL(`${urlIndex}?finestra=${tipo}`);
     f.on('close', (ev: any) => {
       ultimaPosizione = f.getBounds();
-      if (chiusuraConfermata) return;
+      if (chiusuraConfermata || f.webContents.isCrashed()) return;
       ev.preventDefault();
       f.webContents.send('finestra-chiudi-richiesta');
     });

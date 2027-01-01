@@ -515,6 +515,15 @@ test.describe('Security Regression Tests', () => {
     expect((await page.evaluate(() => (window as any).apiSettings.get())).snapshotRecenti).toBeUndefined();
   });
 
+  test('la finestra principale gira nella sandbox', async ({ page, electronApp }) => {
+    await page.waitForLoadState();
+    const preferenze = await electronApp.evaluate(({ BrowserWindow }) => {
+      const p = (BrowserWindow.getAllWindows()[0].webContents as any).getLastWebPreferences();
+      return { sandbox: p.sandbox, contextIsolation: p.contextIsolation, nodeIntegration: p.nodeIntegration };
+    });
+    expect(preferenze).toEqual({ sandbox: true, contextIsolation: true, nodeIntegration: false });
+  });
+
   test('permessi: negati tutti tranne appunti e schermo intero della finestra principale', async ({ page, electronApp }) => {
     expect(await page.evaluate(() => Notification.requestPermission())).toBe('denied');
     const media = await page.evaluate(() => navigator.mediaDevices.getUserMedia({ audio: true }).then(() => 'concesso', (e) => e.name));

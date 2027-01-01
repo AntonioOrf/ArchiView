@@ -1,4 +1,4 @@
-import { app, BrowserWindow, shell, protocol, ipcMain, nativeTheme, net, nativeImage } from 'electron';
+import { app, BrowserWindow, shell, protocol, ipcMain, nativeTheme, net, nativeImage, dialog } from 'electron';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
 
@@ -38,6 +38,12 @@ import * as printHost from './print/printHost';
 import * as iiifImageHost from './iiif/imageHost';
 import * as iiifCache from './iiif/imageCache';
 import * as schemaApp from './schemaApp';
+import { installaGuardieErrori } from './guardieErrori';
+
+installaGuardieErrori({
+  app, dialog, principale: () => state.mainWindow,
+  file: path.join(app.getPath('userData'), 'logs', 'errori.log')
+});
 
 protocol.registerSchemesAsPrivileged([
   { scheme: schemaApp.SCHEMA, privileges: schemaApp.PRIVILEGI },
@@ -65,7 +71,8 @@ function createWindow() {
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      sandbox: true
     }
   });
   state.mainWindow = finestra;
