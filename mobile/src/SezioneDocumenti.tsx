@@ -21,6 +21,7 @@ import { raddrizzata, ruotata } from './immagini';
 import { Documenti } from './schermate/Documenti';
 import { Documento } from './schermate/Documento';
 import { Dividi } from './Dividi';
+import { raccoltaDocumento, type Raccolta } from './fotoLibera';
 import { paginaDaMandare, type PaginaDaMandare } from './mandaDocumento';
 import { Fotocamera } from './schermate/Fotocamera';
 import { Ritaglia } from './schermate/Ritaglia';
@@ -53,7 +54,7 @@ export function SezioneDocumenti({ invio, impostazioni, onCambiaArchivio, archiv
   const [foglio, setFoglio] = useState(false);
   const [testo, setTesto] = useState<number | null>(null);
   const [dividendo, setDividendo] = useState<string | null>(null);
-  const [libera, setLibera] = useState<{ d?: Doc } | null>(null);
+  const [libera, setLibera] = useState<{ d?: Doc; raccolta: Raccolta<Doc> } | null>(null);
 
   const ricarica = useCallback(() => {
     try {
@@ -63,7 +64,7 @@ export function SezioneDocumenti({ invio, impostazioni, onCambiaArchivio, archiv
       avviso(t('Errore'), t('Lettura dei documenti: {motivo}', { motivo: e?.message || String(e) }));
     }
   }, []);
-  useEffect(ricarica, [ricarica]);
+  useEffect(() => { queueMicrotask(ricarica); }, [ricarica]);
 
   useEffect(() => {
     const s = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -149,32 +150,17 @@ export function SezioneDocumenti({ invio, impostazioni, onCambiaArchivio, archiv
   const nuovo = () => apriScanner({ tipo: 'nuovo' });
 
   const apriLibera = (d?: Doc) => esegui(t('Foto libera'), async () => {
-    if (await prontoAScansionare()) setLibera({ d });
+    if (await prontoAScansionare()) setLibera({ d, raccolta: raccoltaDocumento(d, () => nomeAutomatico(new Date()), cartella || '') });
   });
 
-  const fineLibera = (l: { d?: Doc }, uris: string[]) => {
+  const fineLibera = (raccolta: Raccolta<Doc>, conserva: boolean) => {
     setLibera(null);
-    if (!uris.length) return;
     esegui(t('Foto libera'), async () => {
-      try {
-        if (l.d) aggiorna(await aggiungiPagine(l.d, uris, true));
-        else {
-          const d = await nuovoDocumento(nomeAutomatico(new Date()), cartella || '', uris, true);
-          if (d) { aggiorna(d); setAperto(d.id); }
-        }
-      } catch (e) {
-        const rimaste = uris.filter(u => new File(u).exists);
-        if (!rimaste.length) throw e;
-        ricarica();
-        avvisaNonSalvate(rimaste.length, e,
-          () => fineLibera(l.d ? { d: elencaDocumenti().find(x => x.id === l.d!.id) ?? l.d } : l, rimaste),
-          () => eliminaFoto(rimaste));
-      }
+      const d = await raccolta.fine(conserva);
+      if (!d) return ricarica();
+      aggiorna(d);
+      setAperto(d.id);
     });
-  };
-
-  const eliminaFoto = (uris: string[]) => {
-    for (const u of uris) { try { const f = new File(u); if (f.exists) f.delete(); } catch (e) { console.warn('[documenti] foto temporanea non eliminata', u, e); } }
   };
 
   const altrePagine = (d: Doc) => apriScanner({ tipo: 'aggiungi', d });
@@ -216,7 +202,7 @@ export function SezioneDocumenti({ invio, impostazioni, onCambiaArchivio, archiv
   if (libera) {
     return (
       <Schermo>
-        <Fotocamera titolo={libera.d ? libera.d.nome : cartella || t('Documenti')} onFine={uris => fineLibera(libera, uris)} />
+        <Fotocamera titolo={libera.d ? libera.d.nome : cartella || t('Documenti')} onScatto={libera.raccolta.aggiungi} onFine={conserva => fineLibera(libera.raccolta, conserva)} />
         <StatusBar style="light" />
       </Schermo>
     );

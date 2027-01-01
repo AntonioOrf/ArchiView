@@ -29,7 +29,7 @@ import { prossimaEtichetta } from './src/etichette';
 import { Abbina } from './src/Abbina';
 import { cercaAggiornamento, installaAggiornamento, noteVersione } from './src/aggiornaApp';
 import type { Nuova } from './src/aggiornamento';
-import { deveRipartire } from './src/ripartenza';
+import { deveRiaccedere, deveRipartire } from './src/ripartenza';
 import { abbinamentoPerso, inviaLottoWifi, type Abbinamento } from './src/wifi';
 import { ScannerLotto, type Modalita, type Pagina } from './src/contratto';
 import Nativo from './modules/nativo';
@@ -38,6 +38,7 @@ import type { PaginaDaMandare } from './src/mandaDocumento';
 import * as Clipboard from 'expo-clipboard';
 import { testoDiPiuPagine } from './src/testo';
 import { TestoPagina } from './src/schermate/TestoPagina';
+import { raccoltaLotto, type Raccolta } from './src/fotoLibera';
 import { Fotocamera } from './src/schermate/Fotocamera';
 import { Archivio, type RigaInvio, type SchedaInAttesa } from './src/schermate/Archivio';
 import { Benvenuto } from './src/schermate/Benvenuto';
@@ -85,6 +86,10 @@ const ORDINE_RIGA = ['caricamento', 'telefono', 'drive', 'arrivato'];
 
 const staPartendo = (id: string) => lottoInInvio() === id;
 
+const pagineDaInviare = () => elencaLotti().filter(l => l.stato === 'in_coda').reduce((n, l) => n + l.pagine.length, 0);
+
+const titoloDi = (s: SchedaScelta) => (s.tipo === 'smistare' ? t('Da smistare') : s.segnatura || s.id);
+
 const chiaveScelta = (s: SchedaScelta) => (s.tipo === 'smistare' ? '' : s.id);
 
 export default function App() {
@@ -129,7 +134,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
   const [visore, setVisore] = useState<number | null>(null);
   const [testo, setTesto] = useState<number | null>(null);
   const [foglio, setFoglio] = useState(false);
-  const [fotoLibera, setFotoLibera] = useState(false);
+  const [fotoLibera, setFotoLibera] = useState<{ s: SchedaScelta; raccolta: Raccolta<Bozza> } | null>(null);
   const [abbinando, setAbbinando] = useState(false);
   const [abbinamento, setAbbinamento] = useState<{ a: Abbinamento; archivio: string } | null>(null);
   const rete = useNetworkState();
@@ -192,13 +197,53 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
   const aggiorna = (b: Bozza) => setLotti(ls => (ls.some(l => l.id === b.id) ? ls.map(l => (l.id === b.id ? b : l)) : [...ls, b]));
   const scarta = (b: Bozza) => { eliminaLotto(b); setLotti(ls => ls.filter(l => l.id !== b.id)); };
 
+  const esegui = (etichetta: string, fn: () => Promise<void> | void) => primaDellInvio(eseguiOra(etichetta, fn));
+  async function eseguiOra(etichetta: string, fn: () => Promise<void> | void) {
+    setOccupato(etichetta);
+    try {
+      await fn();
+    } catch (e: any) {
+      if (annullato(e)) return;
+      console.error('[app]', etichetta, e);
+      avviso(t('Errore'), `${etichetta}: ${e?.message || String(e)}`);
+    } finally {
+      setOccupato(null);
+    }
+  }
+
+  const installaNuova = (n: Nuova) => esegui(t('Aggiornamento'), async () => {
+    const a = avvisoInCorso(`ArchiScanner ${n.versione}`, p => p === null ? t('Scarico l\'aggiornamento…') : t('Scarico l\'aggiornamento… {p}%', { p }));
+    try {
+      await installaAggiornamento(n, a.percento);
+    } catch (e: any) {
+      avviso(t('Aggiornamento non riuscito'), e?.message || String(e), [
+        { text: t('Chiudi'), style: 'cancel' },
+        { text: t('Scarica dal browser'), onPress: () => { Linking.openURL(noteVersione(n.versione)).catch(err => console.warn('[aggiornamento] browser non aperto', err)); } },
+        { text: t('Riprova'), onPress: () => installaNuova(n) }
+      ]);
+    } finally {
+      a.chiudi();
+    }
+  });
+
+  const entra = useCallback((u: Utente) => {
+    setUtente(u);
+    const i = leggiImpostazioni();
+    if (i.account !== u.email && !(i.account && pagineDaInviare())) cambiaImpostazioni({ ...i, account: u.email });
+  }, []);
+  const accediInSilenzio = useCallback(async () => {
+    const prima = uscite.current;
+    const u = await utenteSilenzioso();
+    if (u && prima === uscite.current) entra(u);
+  }, [entra]);
+
   useEffect(() => {
-    utenteSilenzioso().then(setUtente);
+    void accediInSilenzio();
     precaricaModelliBordi();
     try { chiudiAperti(); } catch (e) { console.warn('[app] lotti aperti non chiusi', e); }
     try { pulisciInviati(leggiImpostazioni().dopoInvio); } catch (e) { console.warn('[app] pulizia delle inviate non riuscita', e); }
     try { pulisciMiniature(); } catch (e) { console.warn('[app] pulizia delle miniature non riuscita', e); }
-    ricarica();
+    queueMicrotask(ricarica);
     cercaAggiornamento().then(n => {
       if (!n) return;
       setNuova(n);
@@ -207,7 +252,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
         { text: t('Aggiorna'), onPress: () => installaNuova(n) }
       ]);
     });
-  }, [ricarica]);
+  }, [ricarica, accediInSilenzio]);
 
   const osservaInvio = useRef<((e: EventoCoda) => void) | null>(null);
   const giroSeguito = useRef(false);
@@ -253,9 +298,8 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
   };
   useEffect(() => {
     if (!utente || impostazioni.account === utente.email) return;
-    const n = elencaLotti().filter(l => l.stato === 'in_coda').reduce((t, l) => t + l.pagine.length, 0);
+    const n = pagineDaInviare();
     if (impostazioni.account && n) chiediAccount(impostazioni.account, utente.email, n);
-    else cambiaImpostazioni({ ...leggiImpostazioni(), account: utente.email });
   }, [utente?.email]);
 
   const email = utente?.email;
@@ -359,12 +403,16 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     }
   }, [via, inviaWifi, utente, rete, evento, ricarica]);
 
+  const inCoda = lotti.filter(l => l.stato === 'in_coda');
+  const pagineInCoda = inCoda.reduce((n, l) => n + l.pagine.length, 0);
   const eraInLinea = useRef(reteAdatta(rete, false));
   useEffect(() => {
     const inLinea = reteAdatta(rete, false);
     const riparti = deveRipartire({ eraInLinea: eraInLinea.current, inLinea, suWifi: reteAdatta(rete, true), pagine: pagineInCoda, inCorso: !!invio, via, driveOk, abbinato: !!abbinamento });
+    const riaccedi = deveRiaccedere({ eraInLinea: eraInLinea.current, inLinea, conUtente: !!utente, uscito: uscite.current > 0 });
     eraInLinea.current = inLinea;
     if (riparti) giro();
+    if (riaccedi) void accediInSilenzio();
   }, [rete]);
 
   const copia = useCallback(async () => {
@@ -407,40 +455,9 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     return () => s.remove();
   }, [benvenuto, documenti, fotoLibera, daDividere, daRitagliare, abbinando, visore, sceltaCartella, scheda, vista]);
 
-  const esegui = (etichetta: string, fn: () => Promise<void> | void) => primaDellInvio(eseguiOra(etichetta, fn));
-  async function eseguiOra(etichetta: string, fn: () => Promise<void> | void) {
-    setOccupato(etichetta);
-    try {
-      await fn();
-    } catch (e: any) {
-      if (annullato(e)) return;
-      console.error('[app]', etichetta, e);
-      avviso(t('Errore'), `${etichetta}: ${e?.message || String(e)}`);
-    } finally {
-      setOccupato(null);
-    }
-  }
-
-  const installaNuova = (n: Nuova) => esegui(t('Aggiornamento'), async () => {
-    const a = avvisoInCorso(`ArchiScanner ${n.versione}`, p => p === null ? t('Scarico l\'aggiornamento…') : t('Scarico l\'aggiornamento… {p}%', { p }));
-    try {
-      await installaAggiornamento(n, a.percento);
-    } catch (e: any) {
-      avviso(t('Aggiornamento non riuscito'), e?.message || String(e), [
-        { text: t('Chiudi'), style: 'cancel' },
-        { text: t('Scarica dal browser'), onPress: () => { Linking.openURL(noteVersione(n.versione)).catch(err => console.warn('[aggiornamento] browser non aperto', err)); } },
-        { text: t('Riprova'), onPress: () => installaNuova(n) }
-      ]);
-    } finally {
-      a.chiudi();
-    }
-  });
-
   const delArchivio = lotti.filter(l => !l.archivio || l.archivio === archivio?.nome);
   const tracce = invii.lotti.filter(l => !l.archivio || l.archivio === archivio?.nome).sort((a, b) => b.partitoIl.localeCompare(a.partitoIl));
   const primoInvio = !!archivio && !invii.archivi.includes(archivio.nome) && (!!invio || tracce.some(l => !l.arrivatoIl));
-  const inCoda = lotti.filter(l => l.stato === 'in_coda');
-  const pagineInCoda = inCoda.reduce((n, l) => n + l.pagine.length, 0);
   const righeInvio: RigaInvio[] = [
     ...delArchivio.filter(l => l.stato !== 'inviato').map(l => ({
       chiave: l.id, scelta: sceltaDelLotto(l), pagine: l.pagine.length,
@@ -573,19 +590,27 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     setScannerScheda({ s, precedenti, appenaCreata });
   });
 
-  const salvaPagine = async (s: SchedaScelta, uris: string[], modalita: Modalita, precedenti: Pagina[], extra?: ExtraPagina) => {
-    if (!archivio) return;
+  const lottoPer = (s: SchedaScelta, archivio: { nome: string; nuovo: boolean }) => {
     const notaNuova = s.tipo === 'nuova'
       ? portatoreNota([...lottiNonInviati(s.id), { id: '' }], lottoInInvio() ?? undefined, schedeNuove().find(n => n.id === s.id)?.nota).get('')
       : undefined;
-    let b = nuovoLotto(destinazioneDi(s), {
+    return nuovoLotto(destinazioneDi(s), {
       archivio: archivio.nome,
       archivioNuovo: archivio.nuovo || undefined,
       titolo: (s.tipo === 'smistare' ? titoloSmistare.trim() : s.segnatura) || undefined,
       nota: s.tipo === 'nuova' ? notaNuova : s.tipo === 'smistare' ? notaSmistare.trim() || undefined : undefined
     });
+  };
+
+  const salvaPagine = async (s: SchedaScelta, uris: string[], precedenti: Pagina[], extra?: ExtraPagina) => {
+    if (!archivio) return;
+    const b = lottoPer(s, archivio);
     if (s.tipo === 'smistare') { setTitoloSmistare(''); setNotaSmistare(''); }
-    b = await riempiLotto(b, uris, modalita, x => (modalita === 'grezza' ? undefined : etichettaNuova([...precedenti, ...x.pagine])), true, extra);
+    dopoSalvate(s, await riempiLotto(b, uris, 'documento', x => etichettaNuova([...precedenti, ...x.pagine]), true, extra));
+  };
+
+  const dopoSalvate = (s: SchedaScelta, b: Bozza) => {
+    if (!archivio) return;
     misuraSfocate(b, b.pagine.map(p => p.file));
     if (b.pagine.length && s.tipo === 'esistente' && elenco?.schede.some(x => x.id === s.id && x.daVedere)) {
       const ora = leggiImpostazioni();
@@ -599,7 +624,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     if (!pagine.length) return;
     esegui(t('Scansione'), async () => {
       try {
-        await salvaPagine(s, pagine.map(p => p.filtrata ?? p.pagina), 'documento', precedenti, i => {
+        await salvaPagine(s, pagine.map(p => p.filtrata ?? p.pagina), precedenti, i => {
           const p = pagine[i];
           return { larghezza: p.larghezza, altezza: p.altezza, stat: statDa(p), ...conOriginale(p) };
         });
@@ -619,19 +644,18 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     return salvate.length ? salvate : precedenti;
   };
 
-  const fineFotoLibera = (s: SchedaScelta, uris: string[], precedenti: Pagina[]) => {
-    setFotoLibera(false);
-    if (!uris.length) return;
+  const apriFotoLibera = (s: SchedaScelta) => esegui(t('Foto libera'), async () => {
+    if (archivio && await prontoAScansionare()) setFotoLibera({ s, raccolta: raccoltaLotto(() => lottoPer(s, archivio)) });
+  });
+
+  const fineFotoLibera = ({ s, raccolta }: { s: SchedaScelta; raccolta: Raccolta<Bozza> }, conserva: boolean) => {
+    setFotoLibera(null);
     esegui(t('Foto libera'), async () => {
-      try { await salvaPagine(s, uris, 'grezza', precedenti); }
-      catch (e) {
-        const rimaste = uris.filter(u => new File(u).exists);
-        if (!rimaste.length) throw e;
-        ricarica();
-        avvisaNonSalvate(rimaste.length, e, () => fineFotoLibera(s, rimaste, giaSalvate(s, precedenti)), () => {
-          for (const u of rimaste) { try { const f = new File(u); if (f.exists) f.delete(); } catch (e2) { console.warn('[app] foto temporanea non eliminata', u, e2); } }
-        });
-      }
+      const b = await raccolta.fine(conserva);
+      if (!b) return ricarica();
+      if (s.tipo === 'smistare') { setTitoloSmistare(''); setNotaSmistare(''); }
+      aggiorna(b);
+      dopoSalvate(s, b);
     });
   };
 
@@ -765,9 +789,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
   };
   const [rimandate, setRimandate] = useState(0);
   useEffect(() => {
-    if (!rimandate) return;
-    setRimandate(0);
-    inviaOra();
+    if (rimandate) queueMicrotask(inviaOra);
   }, [rimandate]);
   const scegliVia = (v: 'drive' | 'wifi') => {
     cambiaImpostazioni({ ...impostazioni, via: v });
@@ -775,7 +797,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
   };
 
   const vaiImpostazioni = { etichetta: t('Impostazioni'), icona: SlidersHorizontal, onPress: () => { setScheda(null); setVista('impostazioni'); } };
-  const accedere = () => esegui(t('Accesso'), async () => setUtente(await accedi()));
+  const accedere = () => esegui(t('Accesso'), async () => { const u = await accedi(); if (u) entra(u); else setUtente(null); });
 
   const esciDavvero = () => esegui(t('Uscita'), async () => {
     if (lottoInInvio()) return avviso(t('Invio in corso'), t('Queste pagine stanno partendo: aspetta la fine dell\'invio.'));
@@ -876,7 +898,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     return (
       <Schermo>
         <Scanner
-          titolo={scannerScheda.s.tipo === 'smistare' ? t('Da smistare') : scannerScheda.s.segnatura || scannerScheda.s.id}
+          titolo={titoloDi(scannerScheda.s)}
           modo={impostazioni.modoScatto}
           onModo={modoScatto => cambiaImpostazioni({ ...leggiImpostazioni(), modoScatto })}
           onFine={pagine => {
@@ -901,6 +923,15 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
           onFine={pagine => fineRifai(lotti.find(l => l.id === rifaiScanner.b.id) ?? rifaiScanner.b, rifaiScanner.p, pagine)}
           onChiudi={() => setRifaiScanner(null)}
         />
+        <StatusBar style="light" />
+      </Schermo>
+    );
+  }
+
+  if (fotoLibera) {
+    return (
+      <Schermo>
+        <Fotocamera titolo={titoloDi(fotoLibera.s)} onScatto={fotoLibera.raccolta.aggiungi} onFine={conserva => fineFotoLibera(fotoLibera, conserva)} />
         <StatusBar style="light" />
       </Schermo>
     );
@@ -1003,7 +1034,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
     const inViaggioIds = new Set(tracce.filter(l => !l.arrivatoIl).map(l => l.id));
     const inviati = suoi.filter(l => l.stato === 'inviato');
     inviati.sort((a, b) => Number(inViaggioIds.has(b.id)) - Number(inViaggioIds.has(a.id)));
-    const titoloScheda = scheda.tipo === 'smistare' ? t('Da smistare') : scheda.segnatura || scheda.id;
+    const titoloScheda = titoloDi(scheda);
     const mioInvio = !!invio && suoi.some(l => l.id === invio.id);
     const sueTracce = tracce.filter(l => chiaveDestinazione(l.destinazione) === k);
     const traccia = sueTracce.find(l => !l.arrivatoIl) ?? sueTracce[0];
@@ -1011,15 +1042,6 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
       : traccia && { stato: traccia.arrivatoIl ? 'arrivato' : 'drive', partitoIl: traccia.partitoIl, arrivatoIl: traccia.arrivatoIl };
     const cartellaCambiabile = scheda.tipo === 'nuova' && !inviati.length && !suoi.some(l => staPartendo(l.id))
       && !nuove.find(n => n.id === scheda.id)?.partita && !elenco?.schede.some(s => s.id === scheda.id);
-
-    if (fotoLibera) {
-      return (
-        <Schermo>
-          <Fotocamera titolo={titoloScheda} onFine={uris => fineFotoLibera(scheda, uris, precedenti)} />
-          <StatusBar style="light" />
-        </Schermo>
-      );
-    }
 
     if (sceltaCartella && scheda.tipo === 'nuova' && cartellaCambiabile) {
       return (
@@ -1285,7 +1307,7 @@ function Principale({ riapriImpostazioni, onLingua }: { riapriImpostazioni: bool
           notaSmistare={notaSmistare}
           onNotaSmistare={v => { setNotaSmistare(v); smistareInAttesa(titoloSmistare, v); }}
           onCambiaCartella={cartellaCambiabile ? () => setSceltaCartella(true) : undefined}
-          onFotoLibera={() => esegui(t('Foto libera'), async () => { if (await prontoAScansionare()) setFotoLibera(true); })}
+          onFotoLibera={() => apriFotoLibera(scheda)}
           onCondividi={sorgenti.length ? () => setFoglio(true) : undefined}
           onEliminaPagine={eliminaPagine}
           onRiordina={suoi.some(l => staPartendo(l.id)) ? undefined : riordinaPagine}

@@ -13,32 +13,33 @@ import { Testo } from '../ui/Testo';
 
 type Props = {
   titolo: string;
-  onFine: (uris: string[]) => void;
+  onScatto: (uri: string) => Promise<void>;
+  onFine: (conserva: boolean) => void;
 };
 
 const scuro = colori.scuro;
 
-export function Fotocamera({ titolo, onFine }: Props) {
+export function Fotocamera({ titolo, onScatto, onFine }: Props) {
   useKeepAwake();
   const c = useColori();
   const device = useCameraDevice('back');
   const { hasPermission, requestPermission } = useCameraPermission();
   const foto = usePhotoOutput({ qualityPrioritization: 'quality' });
-  const [scattate, setScattate] = useState<string[]>([]);
+  const [n, setN] = useState(0);
   const [scatto, setScatto] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
 
   useEffect(() => {
     const s = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (!scattate.length) { onFine([]); return true; }
-      avviso(t('Conservare le foto?'), t('{n} foto non ancora salvate.', { n: scattate.length }), [
-        { text: t('Scarta'), style: 'destructive', onPress: () => onFine([]) },
-        { text: t('Conserva'), onPress: () => onFine(scattate) }
+      if (!n) { onFine(false); return true; }
+      avviso(t('Conservare le foto?'), t('{n} foto non ancora salvate.', { n }), [
+        { text: t('Scarta'), style: 'destructive', onPress: () => onFine(false) },
+        { text: t('Conserva'), onPress: () => onFine(true) }
       ]);
       return true;
     });
     return () => s.remove();
-  }, [scattate, onFine]);
+  }, [n, onFine]);
 
   const scatta = async () => {
     if (scatto) return;
@@ -47,7 +48,8 @@ export function Fotocamera({ titolo, onFine }: Props) {
     try {
       const { filePath } = await foto.capturePhotoToFile({ flashMode: 'off', enableShutterSound: false }, {});
       Vibration.vibrate(15);
-      setScattate(s => [...s, filePath.startsWith('file://') ? filePath : `file://${filePath}`]);
+      await onScatto(filePath.startsWith('file://') ? filePath : `file://${filePath}`);
+      setN(x => x + 1);
     } catch (e: any) {
       console.warn('[fotocamera] scatto non riuscito', e);
       setErrore(t('Scatto non riuscito: riprova.'));
@@ -59,7 +61,7 @@ export function Fotocamera({ titolo, onFine }: Props) {
   if (!hasPermission || !device) {
     return (
       <View style={{ flex: 1 }}>
-        <Intestazione titolo={t('Foto libera')} sotto={titolo} onIndietro={() => onFine([])} />
+        <Intestazione titolo={t('Foto libera')} sotto={titolo} onIndietro={() => onFine(false)} />
         <View style={{ flex: 1, padding: spazio.lg, gap: spazio.md, justifyContent: 'center' }}>
           <IconaCamera size={40} color={c.textMuted} />
           <Testo variante="sezione" accessibilityRole="header">{device ? t('Serve la fotocamera') : t('Nessuna fotocamera posteriore')}</Testo>
@@ -70,7 +72,6 @@ export function Fotocamera({ titolo, onFine }: Props) {
     );
   }
 
-  const n = scattate.length;
   return (
     <View style={{ flex: 1, backgroundColor: scuro.bgBase }}>
       <Camera style={StyleSheet.absoluteFill} device={device} isActive outputs={[foto]} />
@@ -79,13 +80,13 @@ export function Fotocamera({ titolo, onFine }: Props) {
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Pulsante variante="secondario" titolo={t('Annulla')} onPress={() => (n ? avviso(t('Scartare le foto?'), t('{n} foto non ancora salvate.', { n }), [
             { text: t('No'), style: 'cancel' },
-            { text: t('Scarta'), style: 'destructive', onPress: () => onFine([]) }
-          ]) : onFine([]))} />
+            { text: t('Scarta'), style: 'destructive', onPress: () => onFine(false) }
+          ]) : onFine(false))} />
           <Pressable accessibilityRole="button" accessibilityLabel={t('Scatta')} accessibilityState={{ disabled: scatto, busy: scatto }} disabled={scatto} onPress={scatta}
             style={({ pressed }) => ({ width: 72, height: 72, borderRadius: raggio.tondo, borderWidth: 4, borderColor: scuro.textMain, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.15)' })}>
             {scatto && <ActivityIndicator color={scuro.textMain} />}
           </Pressable>
-          <Pulsante variante="primario" titolo={t('Fine')} disabilitato={!n || scatto} onPress={() => onFine(scattate)} />
+          <Pulsante variante="primario" titolo={t('Fine')} disabilitato={!n || scatto} onPress={() => onFine(true)} />
         </View>
       </View>
     </View>

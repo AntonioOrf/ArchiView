@@ -1,6 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { deveRipartire } from '../src/ripartenza.ts';
+import { deveRiaccedere, deveRipartire } from '../src/ripartenza.ts';
+
+test('4.5: l\'accesso silenzioso si ritenta solo quando la rete torna, senza utente e senza un\'uscita voluta', () => {
+  const senza = { eraInLinea: false, inLinea: true, conUtente: false, uscito: false };
+  assert.equal(deveRiaccedere(senza), true);
+  for (const x of [{ uscito: true }, { conUtente: true }, { eraInLinea: true }, { inLinea: false }]) assert.equal(deveRiaccedere({ ...senza, ...x }), false, JSON.stringify(x));
+});
 
 const base = { eraInLinea: false, inLinea: true, suWifi: true, pagine: 2, inCorso: false, via: 'drive', driveOk: true, abbinato: false };
 

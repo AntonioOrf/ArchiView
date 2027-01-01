@@ -100,9 +100,14 @@ export function salvaCartelle(cartelle: string[]): void {
 export async function nuovoDocumento(nome: string, cartella: string, uris: string[], sposta = false): Promise<Documento | null> {
   const d: Documento = { id: Crypto.randomUUID(), nome, creatoIl: new Date().toISOString(), pagine: [], ...(cartella ? { cartella } : {}) };
   cartellaDoc(d.id).create({ intermediates: true });
-  const finale = await aggiungiPagine(d, uris, sposta);
-  if (finale.pagine.length) return finale;
-  eliminaDocumento(finale);
+  try {
+    const finale = await aggiungiPagine(d, uris, sposta);
+    if (finale.pagine.length) return finale;
+  } catch (e) {
+    if (elencaDocumenti().some(x => x.id === d.id && !x.pagine.length)) eliminaDocumento(d);
+    throw e;
+  }
+  eliminaDocumento(d);
   return null;
 }
 

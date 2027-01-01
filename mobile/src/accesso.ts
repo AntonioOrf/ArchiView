@@ -11,7 +11,14 @@ function configura(): void {
 
 export type Utente = { email: string; nome: string | null };
 
-export async function utenteSilenzioso(): Promise<Utente | null> {
+let silenzioso: Promise<Utente | null> | null = null;
+
+export function utenteSilenzioso(): Promise<Utente | null> {
+  silenzioso ??= leggiUtente().finally(() => { silenzioso = null; });
+  return silenzioso;
+}
+
+async function leggiUtente(): Promise<Utente | null> {
   configura();
   try {
     const r = await GoogleSignin.signInSilently();

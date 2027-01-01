@@ -27,6 +27,7 @@ class File {
   delete() { disco.delete(this.uri); }
   async copy(dest) { disco.set(dest.uri, { ...disco.get(this.uri), ora: orologio++ }); }
   moveSync(dest) {
+    if (!this.exists) throw new Error(`assente: ${this.uri}`);
     disco.set(dest.uri, disco.get(this.uri));
     disco.delete(this.uri);
   }
