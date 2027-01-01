@@ -99,12 +99,10 @@ test.describe('Security Regression Tests', () => {
           rifiutate: patch.rifiutate,
           crea: await api.createWorkspaceInPath(base, 'A', null),
           clona: await api.cloneWorkspaceHub(base, 'B', null, {}),
-          invito: await errore((window as any).apiDrive.joinInvite(btoa('a|b|c|d|0||x'), base, 'C')),
           cartella: await errore((window as any).apiDrive.joinByFolderId('', 'D', base, null)),
         };
       }, fuori);
       expect(esiti).toMatchObject({ rifiutate: ['lastVaultBasePath'], crea: false, clona: false });
-      expect(esiti.invito).toContain('Sfoglia');
       expect(esiti.cartella).toContain('Sfoglia');
       expect(fs.readdirSync(fuori)).toEqual([]);
     } finally {

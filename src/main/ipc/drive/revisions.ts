@@ -1,5 +1,5 @@
 import { getActiveVaultFlags } from '../../workspaceManager';
-import { driveState, loadSavedTokens, initGoogle } from './auth';
+import { driveState, loadSavedTokens } from './auth';
 import { trovaDbDrive } from './vaultOps';
 
 async function getDbFileId(): Promise<string> {

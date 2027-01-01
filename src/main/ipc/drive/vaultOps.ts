@@ -1,7 +1,7 @@
 import * as path from 'path';
 import * as fs from 'fs';
 import * as crypto from 'crypto';
-import { state, getAllSettings, saveAllSettings, getActiveVaultFlags } from '../../workspaceManager';
+import { state, saveAllSettings, getActiveVaultFlags } from '../../workspaceManager';
 import { driveState, loadSavedTokens, authenticateDrive, classifyDriveFolderError, ERR_VAULT_FORBIDDEN, ERR_VAULT_NOTFOUND, ERR_BACKUP_ALTRO_ACCOUNT } from './auth';
 const { getOrCreateFolder, uploadFile, withDriveRetry } = require('./fileOps');
 import { idDrive } from './pickerSecurity';
@@ -278,4 +278,4 @@ async function cestinaChunkInutili(projectFolderId: string, usedHashes: Set<stri
   return cestinati;
 }
 
-export { listVaultsFromDrive, checkUpdatesFromDrive, pullFromDrive, syncToDrive, cleanOrphanedAttachments, cartellaPerArchivioNuovo, trovaDbDrive };
+export { listVaultsFromDrive, checkUpdatesFromDrive, pullFromDrive, syncToDrive, cleanOrphanedAttachments, trovaDbDrive };

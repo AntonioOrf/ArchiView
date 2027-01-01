@@ -3,10 +3,10 @@ import * as fs from 'fs';
 import { avviaServerLoopback } from '../loopbackServer';
 import * as crypto from 'crypto';
 import { shell } from 'electron';
-import { state, initWorkspace, getActiveVaultFlags, saveAllSettings } from '../../workspaceManager';
+import { state, initWorkspace, saveAllSettings } from '../../workspaceManager';
 import { driveState, authenticateDrive, ERR_ACCESSO_SCADUTO, SCADENZA_BROWSER_MS } from './auth';
 const { getOrCreateFolder } = require('./fileOps');
-import { pullFromDrive, cartellaPerArchivioNuovo } from './vaultOps';
+import { pullFromDrive } from './vaultOps';
 import { pickerGetSecretOk, idDriveValido } from './pickerSecurity';
 import { safeChildDir, nomeCartellaSicuro } from '../pathSafety';
 import { scriviAtomicoSync } from '../../scritturaAtomica';
@@ -26,81 +26,6 @@ async function scaricaPrimoDatabase(cartella: string, scarica: () => Promise<any
     console.warn("Scaricamento iniziale del database fallito:", e?.message || e);
     saveAllSettings({ primoScaricamentoFallito: String(e?.message || e).slice(0, 500) });
   }
-}
-
-async function generateInviteCode(): Promise<string> {
-  try {
-    await authenticateDrive();
-    let settings: any = {};
-    try { settings = getActiveVaultFlags(); } catch (e) { console.error("Errore lettura settings:", e); }
-
-    let vaultFolderId = settings.sharedVaultId;
-    const projectName = path.basename(state.workspacePath) + '_ArchiView';
-
-    if (!vaultFolderId) {
-      vaultFolderId = await cartellaPerArchivioNuovo();
-      settings.sharedVaultId = vaultFolderId;
-      saveAllSettings(settings);
-    }
-
-    const parts = [
-      "",
-      "",
-      "",
-      "",
-      settings.driveAutofetch ? 1 : 0,
-      vaultFolderId,
-      projectName
-    ];
-
-    return Buffer.from(parts.join('|')).toString('base64').replace(/=/g, '');
-  } catch (e: any) {
-    throw new Error("Impossibile generare l'invito: " + e.message);
-  }
-}
-
-function decodeInviteCode(inviteCode: string): { vaultName: string; vaultId: string } {
-  let b64 = inviteCode;
-  while (b64.length % 4 !== 0) b64 += '=';
-  const parts = Buffer.from(b64, 'base64').toString('utf8').split('|');
-  if (parts.length < 5) throw new Error("Codice incompleto");
-  const [, , , , , vaultId, vaultName] = parts;
-  if (vaultId && !idDriveValido(vaultId)) throw new Error("Codice d'invito non valido");
-  return { vaultName: vaultName || "Vault_Condiviso", vaultId: vaultId || "" };
-}
-
-async function joinByInviteCode(inviteCode: string, basePath: string, name: string): Promise<boolean> {
-  let b64 = inviteCode;
-  while (b64.length % 4 !== 0) b64 += '=';
-  const parts = Buffer.from(b64, 'base64').toString('utf8').split('|');
-  if (parts.length < 5) throw new Error("Codice incompleto");
-  const [, , , , pAuto, vaultId] = parts;
-  if (vaultId && !idDriveValido(vaultId)) throw new Error("Codice d'invito non valido");
-
-  const newPath = safeChildDir(basePath, nomeCartellaSicuro(name));
-  if (fs.existsSync(newPath)) {
-    throw new Error(`La cartella "${name}" esiste già nel percorso selezionato. Per favore rinominala, cancellala o scegli un'altra posizione.`);
-  }
-  fs.mkdirSync(newPath, { recursive: true });
-
-  const settingsToSave: any = { isSharedVault: true, driveAutofetch: pAuto === "1" };
-  if (vaultId) {
-    settingsToSave.sharedVaultId = vaultId;
-    settingsToSave.promptCloudAuth = true;
-  }
-
-  initWorkspace(newPath);
-  saveAllSettings(settingsToSave);
-
-  if (vaultId) {
-    await scaricaPrimoDatabase(newPath, async () => {
-      await authenticateDrive();
-      return pullFromDrive(vaultId);
-    });
-  }
-
-  if (state.mainWindow) state.mainWindow.reload();
-  return true;
 }
 
 async function cartellaMia(folderId: string): Promise<boolean> {
@@ -136,54 +61,6 @@ async function joinByFolderId(vaultId: string, vaultName: string, basePath: stri
   if (vaultId) await scaricaPrimoDatabase(newPath, () => pullFromDrive(vaultId));
 
   if (state.mainWindow) state.mainWindow.reload();
-  return true;
-}
-
-async function shareVault(email: string): Promise<boolean> {
-  await authenticateDrive();
-  let settings: any = {};
-  try { settings = getActiveVaultFlags(); } catch (e) { console.error("Errore lettura settings:", e); }
-
-  const vaultFolderId = settings.sharedVaultId;
-  if (!vaultFolderId) throw new Error("ID dell'Archivio non trovato. Assicurati che sia un Archivio Condiviso.");
-
-  const inviteCode = await generateInviteCode();
-  const inviteLink = `archiview://join/${inviteCode}`;
-  const msg = `Sei stato invitato a collaborare a un Archivio Condiviso su ArchiView!\n\nClicca su questo link per aprirlo direttamente nell'app:\n${inviteLink}\n\nSe il link non funziona, apri ArchiView (Unisciti a un Archivio) e inserisci questo codice:\n${inviteCode}`;
-
-  await driveState.drive.permissions.create({
-    fileId: vaultFolderId,
-    sendNotificationEmail: true,
-    emailMessage: msg,
-    requestBody: { role: 'writer', type: 'user', emailAddress: email }
-  });
-  return true;
-}
-
-async function listPermissions(): Promise<any[]> {
-  await authenticateDrive();
-  let settings: any = {};
-  try { settings = getActiveVaultFlags(); } catch (e) { console.error("Errore lettura settings:", e); }
-
-  const vaultFolderId = settings.sharedVaultId;
-  if (!vaultFolderId) throw new Error("ID dell'Archivio non trovato.");
-
-  const res = await driveState.drive.permissions.list({
-    fileId: vaultFolderId,
-    fields: 'permissions(id, emailAddress, role, type, displayName, photoLink)'
-  });
-  return res.data.permissions || [];
-}
-
-async function removePermission(permissionId: string): Promise<boolean> {
-  await authenticateDrive();
-  let settings: any = {};
-  try { settings = getActiveVaultFlags(); } catch (e) { console.error("Errore lettura settings:", e); }
-
-  const vaultFolderId = settings.sharedVaultId;
-  if (!vaultFolderId) throw new Error("ID dell'Archivio non trovato.");
-
-  await driveState.drive.permissions.delete({ fileId: vaultFolderId, permissionId });
   return true;
 }
 
@@ -419,4 +296,4 @@ async function openExternalPicker(): Promise<any> {
   });
 }
 
-export { generateInviteCode, decodeInviteCode, joinByInviteCode, joinByFolderId, shareVault, listPermissions, removePermission, openExternalPicker };
+export { joinByFolderId, openExternalPicker };

@@ -1,10 +1,10 @@
 import { ipcMain } from 'electron';
-import { driveState, initGoogle, loadSavedTokens, authenticateDrive, logoutDrive, checkDriveStatus } from './auth';
+import { initGoogle, loadSavedTokens, authenticateDrive, logoutDrive, checkDriveStatus } from './auth';
 import { listVaultsFromDrive, checkUpdatesFromDrive, pullFromDrive, syncToDrive, cleanOrphanedAttachments } from './vaultOps';
 import { syncAttachmentsBidirectional } from './attachments';
 import { getDbFileId, listDriveRevisions, getDriveRevision } from './revisions';
 import { esigiBaseApprovata } from '../basiArchivio';
-import { generateInviteCode, decodeInviteCode, joinByInviteCode, joinByFolderId, shareVault, listPermissions, removePermission, openExternalPicker } from './sharing';
+import { joinByFolderId, openExternalPicker } from './sharing';
 
 function setupDriveIpc() {
   ipcMain.handle('drive-auth', async (event: any, forceLocal: boolean) => {
@@ -53,24 +53,6 @@ function setupDriveIpc() {
     return await getDriveRevision(fileId, revisionId);
   });
 
-  ipcMain.handle('drive-generate-invite', async () => {
-    return await generateInviteCode();
-  });
-  ipcMain.handle('drive-decode-invite', async (event: any, inviteCode: string) => {
-    try {
-      return decodeInviteCode(inviteCode);
-    } catch (e: any) {
-      throw new Error("Codice invito non valido: " + e.message);
-    }
-  });
-  ipcMain.handle('drive-join-invite', async (event: any, inviteCode: string, basePath: string, name: string) => {
-    try {
-      esigiBaseApprovata(basePath);
-      return await joinByInviteCode(inviteCode, basePath, name);
-    } catch (e: any) {
-      throw new Error("Codice invito non valido o errore nella creazione: " + e.message);
-    }
-  });
   ipcMain.handle('drive-join-folder-id', async (event: any, vaultId: string, vaultName: string, basePath: string, invito: any) => {
     try {
       esigiBaseApprovata(basePath);
@@ -79,31 +61,6 @@ function setupDriveIpc() {
       throw new Error("Errore connessione archivio: " + e.message);
     }
   });
-  ipcMain.handle('drive-share-vault', async (event: any, email: string) => {
-    try {
-      return await shareVault(email);
-    } catch (e: any) {
-      throw new Error("Errore durante la condivisione: " + e.message);
-    }
-  });
-  ipcMain.handle('drive-list-permissions', async () => {
-    try {
-      return await listPermissions();
-    } catch (e: any) {
-      if (e.message && e.message.includes("File not found")) {
-        throw new Error("La cartella condivisa non esiste più su Google Drive. Scollega questo archivio dal Cloud o ricaricalo.");
-      }
-      throw new Error("Impossibile caricare i membri: " + e.message);
-    }
-  });
-  ipcMain.handle('drive-remove-permission', async (event: any, permissionId: string) => {
-    try {
-      return await removePermission(permissionId);
-    } catch (e: any) {
-      throw new Error("Impossibile rimuovere il membro: " + e.message);
-    }
-  });
-
   ipcMain.handle('drive-open-external-picker', async () => {
     return await openExternalPicker();
   });

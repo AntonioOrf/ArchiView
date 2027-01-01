@@ -90,9 +90,7 @@ function caricaConCartella(ws, flags, dbRemoti) {
     authenticateDrive: async () => {}, classifyDriveFolderError: () => null });
   stub('ipc/drive/fileOps.js', { getOrCreateFolder: async (nome) => nome === 'ArchiView' ? 'radice' : 'omonima',
     withDriveRetry: (fn) => fn(), uploadFile: async (...a) => { caricati.push(a); return 1; } });
-  stub('ipc/loopbackServer.js', { avviaServerLoopback: async () => {} });
-  const carica = (nome) => require(path.join(OUT, 'ipc', 'drive', nome));
-  return { ...carica('vaultOps.js'), ...carica('sharing.js'), salvati, caricati };
+  return { ...require(path.join(OUT, 'ipc', 'drive', 'vaultOps.js')), salvati, caricati };
 }
 
 (async () => {
@@ -140,12 +138,10 @@ function caricaConCartella(ws, flags, dbRemoti) {
     const vecchio = { id: 'vecchio', modifiedTime: '2026-10-01T00:00:00.000Z' };
     const recente = { id: 'recente', modifiedTime: '2026-10-05T00:00:00.000Z' };
     const nonCollegato = { isPersonalCloud: true, sharedVaultId: null };
-    for (const [nome, azione] of [['syncToDrive', (v) => v.syncToDrive()], ['generateInviteCode', (v) => v.generateInviteCode()]]) {
-      const v = caricaConCartella(ws5, nonCollegato, [recente]);
-      await assert.rejects(() => azione(v), /CARTELLA_OMONIMA/, nome);
-      assert.strictEqual(v.caricati.length, 0, nome);
-      assert.ok(v.salvati.every(s => !s.sharedVaultId), nome + ': sharedVaultId non va salvato');
-    }
+    const omonima = caricaConCartella(ws5, nonCollegato, [recente]);
+    await assert.rejects(() => omonima.syncToDrive(), /CARTELLA_OMONIMA/);
+    assert.strictEqual(omonima.caricati.length, 0);
+    assert.ok(omonima.salvati.every(s => !s.sharedVaultId), 'sharedVaultId non va salvato');
     console.log('✅ Test 5: cartella omonima con DB → CARTELLA_OMONIMA, nulla caricato né salvato.');
 
     const riuso = caricaConCartella(ws5, nonCollegato, []);
