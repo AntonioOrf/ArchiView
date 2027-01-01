@@ -132,6 +132,11 @@ test.describe('Security Regression Tests', () => {
     expect(xssFired).toBe(false);
   });
 
+  test('DOMPurify caricato dall\'app è quello della dipendenza npm', async ({ page }) => {
+    const versione = await page.evaluate(() => (window as any).DOMPurify.version);
+    expect(versione).toBe(require('dompurify').version);
+  });
+
   test('config Hub: nessuna chiave nel renderer, hubUrl e segreti non riscrivibili da lì', async ({ page, userDataDir }) => {
     const { createLocalWorkspace } = await import('./helpers');
     const path = await import('path');

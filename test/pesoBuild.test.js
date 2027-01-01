@@ -48,6 +48,11 @@ function runTests() {
   assert.ok(!/sorgentePdfjs|pdfjs-dist/.test(copia), 'copy-pdf-viewer.js non deve copiare pdf.js.');
   console.log('✅ Test 4: pdf.js non duplicato in out/renderer/pdf.');
 
+  assert.ok(!pkg.dependencies.dompurify, 'dompurify si copia in out/renderer/vendor: deve stare fra le devDependencies.');
+  assert.ok(pkg.devDependencies.dompurify, 'dompurify manca dalle devDependencies.');
+  assert.ok(!fs.existsSync(path.join(radice, 'src', 'renderer', 'vendor', 'purify.min.js')), 'DOMPurify non va tenuto a mano in src/renderer/vendor: lo copia la build da node_modules.');
+  console.log('✅ Test 5: DOMPurify arriva dalla dipendenza npm, senza copie a mano.');
+
   console.log('Tutti i test pesoBuild passati con successo!');
 }
 
