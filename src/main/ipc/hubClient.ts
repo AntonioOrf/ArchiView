@@ -106,12 +106,25 @@ const gzip = promisify(zlib.gzip);
 const gunzip = promisify(zlib.gunzip);
 
 const FORMATO_CIFRATO = 1;
-const MAX_DB_DECOMPRESSO = 512 * 1024 * 1024;
+const MAX_DB_DECOMPRESSO = 128 * 1024 * 1024;
+const DB_TROPPO_GRANDE = 'L\'archivio è troppo grande per l\'Hub (oltre 128 MB di testo).';
 
-function chiaveDatabase(encKey: unknown): Buffer | null {
+function chiaveHub(encKey: unknown): Buffer | null {
   if (typeof encKey !== 'string' || !encKey) return null;
   const k = Buffer.from(encKey, 'base64url');
-  if (k.length !== 32) return null;
+  return k.length === 32 ? k : null;
+}
+
+function motivoSenzaChiave(cfg: any): string {
+  if (cfg.role === 'member' && cfg.dbCifrato) {
+    return 'Invio bloccato: su questo computer manca la chiave di cifratura dell\'archivio condiviso. Chiedi al proprietario un nuovo invito.';
+  }
+  return 'Invio bloccato: questo archivio condiviso non ha una chiave di cifratura. Il proprietario deve scollegarlo dal Cloud, condividerlo di nuovo e mandare un nuovo invito ai collaboratori.';
+}
+
+function chiaveDatabase(encKey: unknown): Buffer | null {
+  const k = chiaveHub(encKey);
+  if (!k) return null;
   return Buffer.from(crypto.hkdfSync('sha256', k, Buffer.alloc(0), 'archiview-hub-db-v1', 32));
 }
 
@@ -124,10 +137,12 @@ function eDatabaseCifrato(db: any): boolean {
 async function cifraDatabase(database: any, encKey: unknown, repoId: string, version: number): Promise<any> {
   const key = chiaveDatabase(encKey);
   if (!key) throw new Error('Chiave di cifratura dell\'archivio assente o non valida.');
+  const testo = Buffer.from(JSON.stringify(database), 'utf8');
+  if (testo.length > MAX_DB_DECOMPRESSO) throw new Error(DB_TROPPO_GRANDE);
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
   cipher.setAAD(aadDatabase(repoId, version));
-  const compresso: Buffer = await gzip(Buffer.from(JSON.stringify(database), 'utf8'));
+  const compresso: Buffer = await gzip(testo);
   const dati = Buffer.concat([cipher.update(compresso), cipher.final(), cipher.getAuthTag()]);
   return { archiviewCifrato: FORMATO_CIFRATO, iv: iv.toString('base64'), dati: dati.toString('base64') };
 }
@@ -152,8 +167,13 @@ async function decifraDatabase(db: any, encKey: unknown, repoId: string, version
   } catch {
     throw new Error('Impossibile decifrare l\'archivio: la chiave non corrisponde o i dati sul server sono stati alterati.');
   }
-  const json: Buffer = await gunzip(compresso, { maxOutputLength: MAX_DB_DECOMPRESSO });
+  let json: Buffer;
+  try {
+    json = await gunzip(compresso, { maxOutputLength: MAX_DB_DECOMPRESSO });
+  } catch (e: any) {
+    throw new Error(e?.code === 'ERR_BUFFER_TOO_LARGE' ? DB_TROPPO_GRANDE : 'Archivio cifrato danneggiato.');
+  }
   return JSON.parse(json.toString('utf8'));
 }
 
-export { chiamataHub, creaRepoHub, hubUrlValido, generaEncKey, codificaInvito, decodificaInvito, ID_HUB, cifraDatabase, decifraDatabase, eDatabaseCifrato };
+export { chiamataHub, creaRepoHub, hubUrlValido, generaEncKey, codificaInvito, decodificaInvito, ID_HUB, chiaveHub, motivoSenzaChiave, cifraDatabase, decifraDatabase, eDatabaseCifrato };

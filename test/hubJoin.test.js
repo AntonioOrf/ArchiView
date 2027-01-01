@@ -102,6 +102,23 @@ const { codificaInvito, generaEncKey } = require(path.join(OUT, 'ipc', 'hubClien
     assert.strictEqual(visti[0].segreto, 'segreto-crea');
     assert.ok(!visti.some((v) => v.m.endsWith('/altrove')), 'redirect seguito col segreto di creazione');
     console.log('✅ Test 6: la creazione non segue i redirect.');
+
+    visti.length = 0;
+    risposte = { 'POST /api/repos/r1/push': [200, { version: 4 }] };
+    const invia = () => canali['hub-push'](null, 3, db);
+    for (const encKey of [null, '', 'corta']) {
+      config = { hubUrl: url, repoId: 'r1', repoKey: 'k', encKey, role: 'owner' };
+      const r = await invia();
+      assert.strictEqual(r.ok, false);
+      assert.match(r.error, /condividerlo di nuovo/);
+    }
+    config = { hubUrl: url, repoId: 'r1', repoKey: 'k', encKey: null, role: 'member', dbCifrato: true };
+    assert.match((await invia()).error, /Chiedi al proprietario un nuovo invito/);
+    assert.deepStrictEqual(visti, [], 'senza chiave non parte nessuna richiesta');
+    config = { hubUrl: url, repoId: 'r1', repoKey: 'k', encKey: generaEncKey() };
+    assert.strictEqual((await invia()).ok, true);
+    assert.strictEqual(config.dbCifrato, true);
+    console.log('✅ Test 7: senza una chiave valida il database non parte.');
     console.log('Tutti i test hubJoin passati con successo!');
   } finally {
     console.error = origErr;

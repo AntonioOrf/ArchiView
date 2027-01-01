@@ -4,28 +4,20 @@ import * as crypto from 'crypto';
 import { state, finestraPrincipale, loadHubConfig } from '../workspaceManager';
 import { splitFileIntoChunks, leggiMappaChunk, scriviMappaChunk, conMappaChunk } from '../chunkingLogic';
 import { loadSavedTokens } from './drive/auth';
-const { getOrCreateFolder, uploadFileReturningId, makeFilePublic, asyncPool } = require('./drive/fileOps');
-const { GOOGLE_API_KEY } = require('./cloudCredentials');
+import { getOrCreateFolder, uploadFileReturningId, makeFilePublic, asyncPool } from './drive/fileOps';
+import { idDriveValido } from './drive/pickerSecurity';
+import { GOOGLE_API_KEY } from './cloudCredentials';
 import { safeAttachmentPathOrNull } from './pathSafety';
 import { fetchChunkGuardata, leggiConTetto } from './hubUrlChunk';
-import { chiamataHub } from './hubClient';
+import { chiamataHub, chiaveHub, motivoSenzaChiave } from './hubClient';
 
 const HTML_RE = /^\s*<(!doctype|html)/i;
-
-function encKeyBuffer(encKey: string | null): Buffer | null {
-  if (!encKey) return null;
-  try {
-    const b = Buffer.from(encKey, 'base64url');
-    return b.length === 32 ? b : null;
-  } catch { return null; }
-}
 
 function deriveNonce(key: Buffer, plaintextHash: string): Buffer {
   return crypto.createHmac('sha256', key).update(plaintextHash).digest().subarray(0, 12);
 }
 
-function encryptChunk(key: Buffer | null, plaintext: Buffer, plaintextHash: string): Buffer {
-  if (!key) return plaintext;
+function encryptChunk(key: Buffer, plaintext: Buffer, plaintextHash: string): Buffer {
   const nonce = deriveNonce(key, plaintextHash);
   const cipher = crypto.createCipheriv('aes-256-gcm', key, nonce);
   const ct = Buffer.concat([cipher.update(plaintext), cipher.final()]);
@@ -70,11 +62,13 @@ async function fetchVerifiedChunk(urls: string[], expectedHash: string): Promise
   return null;
 }
 
-async function collectUsedAttachments(dbPath: string, dir: string): Promise<Map<string, number>> {
+const infoFile = (p: string) => fs.promises.stat(p).catch(() => null);
+
+async function collectUsedAttachments(dbPath: string, dir: string): Promise<Map<string, number> | null> {
   const used = new Map<string, number>();
   let testo: string;
   try { testo = await fs.promises.readFile(dbPath, 'utf8'); } catch (e: any) {
-    if (e && e.code === 'ENOENT') return used;
+    if (e && e.code === 'ENOENT') return null;
     throw e;
   }
   const db = JSON.parse(testo);
@@ -108,7 +102,7 @@ async function syncHubAttachmentsImpl(): Promise<SyncAttachmentsResult> {
   if (!cfg || !cfg.hubUrl || !cfg.repoId || !cfg.repoKey) throw new Error("Configurazione Hub assente o incompleta.");
   if (cfg.attachmentsMode === 'off') return { uploaded: 0, downloaded: 0, unavailable: 0, skippedUpload: true, hasLocalAttachments: false, notPublished: 0, decryptFailed: 0, errors: [] };
 
-  const key = encKeyBuffer(cfg.encKey);
+  const key = chiaveHub(cfg.encKey);
   const dbPath = state.dataFilePath || path.join(state.workspacePath, 'database_manoscritti.json');
   const attDir = state.attachmentsDirPath || path.join(state.workspacePath, 'allegati_manoscritti');
   const plainCache = path.join(state.workspacePath, '.archiview-hubchunks-plain');
@@ -118,7 +112,9 @@ async function syncHubAttachmentsImpl(): Promise<SyncAttachmentsResult> {
   fs.mkdirSync(plainCache, { recursive: true });
   fs.mkdirSync(encCache, { recursive: true });
 
-  const used = await collectUsedAttachments(dbPath, attDir);
+  const inDatabase = await collectUsedAttachments(dbPath, attDir);
+  if (!inDatabase) console.warn('[hub-att] database locale assente: nessuna eliminazione dall\'indice condiviso');
+  const used = inDatabase || new Map<string, number>();
   let hasLocalAttachments = false;
   for (const fileName of used.keys()) {
     try { if ((await fs.promises.stat(path.join(attDir, fileName))).isFile()) { hasLocalAttachments = true; break; } } catch {}
@@ -136,7 +132,8 @@ async function syncHubAttachmentsImpl(): Promise<SyncAttachmentsResult> {
 
     const hasGoogle = loadSavedTokens();
     console.log(`[hub-att] index remoteFiles=${remoteFiles.size} remoteChunks=${remoteChunks.size} selfMemberId=${selfMemberId} hasGoogle=${!!hasGoogle}`);
-    if (hasGoogle) {
+    if (!key && hasLocalAttachments) errors.push(motivoSenzaChiave(cfg));
+    if (hasGoogle && key) {
       const chunkFolderId = await getHubChunkFolder(cfg.repoId);
       const mappa = leggiMappaChunk(state.workspacePath);
       const newChunks: any[] = [];
@@ -144,7 +141,7 @@ async function syncHubAttachmentsImpl(): Promise<SyncAttachmentsResult> {
 
       for (const [fileName, mtime] of used) {
         const localPath = safeAttachmentPathOrNull(attDir, fileName);
-        if (!localPath || !fs.existsSync(localPath) || !fs.statSync(localPath).isFile()) continue;
+        if (!localPath || !(await infoFile(localPath))?.isFile()) continue;
 
         const cifra = async (): Promise<string[]> => {
           const plainHashes: string[] = await splitFileIntoChunks(localPath, plainCache);
@@ -173,7 +170,7 @@ async function syncHubAttachmentsImpl(): Promise<SyncAttachmentsResult> {
           try {
             const id = await uploadFileReturningId(path.join(encCache, ctHash), ctHash, chunkFolderId);
             await makeFilePublic(id);
-            const entry = { hash: ctHash, url: primaryUrl(id), driveFileId: id, sizeBytes: (await fs.promises.stat(path.join(encCache, ctHash))).size };
+            const entry = { hash: ctHash, url: fallbackUrl(id), driveFileId: id, sizeBytes: (await fs.promises.stat(path.join(encCache, ctHash))).size };
             newChunks.push(entry);
             remoteChunks.set(ctHash, entry);
             uploaded++;
@@ -196,7 +193,7 @@ async function syncHubAttachmentsImpl(): Promise<SyncAttachmentsResult> {
       await scriviMappaChunk(state.workspacePath, mappa);
 
       const deletedFileNames = new Set<string>();
-      for (const [fileName, entry] of remoteFiles) {
+      for (const [fileName, entry] of inDatabase ? remoteFiles : []) {
         if (entry.deleted || used.has(fileName)) continue;
         const hashes: string[] = Array.isArray(entry.hashes) ? entry.hashes : [];
         if (hashes.length === 0) continue;
@@ -229,7 +226,7 @@ async function syncHubAttachmentsImpl(): Promise<SyncAttachmentsResult> {
           (Array.isArray(entry.hashes) ? entry.hashes : []).forEach((h: string) => stillReferenced.add(h));
         }
         const ownOrphanHashes = Array.from(remoteChunks.values())
-          .filter((c: any) => c.uploaderMemberId === selfMemberId && !stillReferenced.has(c.hash))
+          .filter((c: any) => !c.eliminato && c.uploaderMemberId === selfMemberId && !stillReferenced.has(c.hash))
           .map((c: any) => c.hash);
         await asyncPool(5, ownOrphanHashes, async (hash: string) => {
           try { await hubApi(cfg, 'DELETE', `/attachments/chunks/${hash}`); } catch (e: any) {
@@ -237,7 +234,7 @@ async function syncHubAttachmentsImpl(): Promise<SyncAttachmentsResult> {
           }
         });
       }
-    } else {
+    } else if (!hasGoogle) {
       skippedUpload = true;
     }
 
@@ -252,7 +249,7 @@ async function syncHubAttachmentsImpl(): Promise<SyncAttachmentsResult> {
     for (const [fileName] of used) {
       const localPath = safeAttachmentPathOrNull(attDir, fileName);
       if (!localPath) { console.warn(`[hub-att] download saltato, nome non sicuro: ${fileName}`); continue; }
-      if (fs.existsSync(localPath)) continue;
+      if (await infoFile(localPath)) continue;
       const entry = remoteFiles.get(fileName);
       if (!entry || entry.deleted || !Array.isArray(entry.hashes)) {
         console.warn(`[hub-att] download file="${fileName}" NON pubblicato (entry=${!!entry} deleted=${entry?.deleted})`);
@@ -262,10 +259,10 @@ async function syncHubAttachmentsImpl(): Promise<SyncAttachmentsResult> {
     }
 
     const scaricaChunk = async (ctHash: string): Promise<Buffer> => {
+      if (!key && cfg.dbCifrato) throw new Error('decrypt');
       const chunk = remoteChunks.get(ctHash);
-      const urls = chunk
-        ? [chunk.url, chunk.driveFileId ? fallbackUrl(chunk.driveFileId) : null].filter(Boolean) as string[]
-        : [];
+      const id = chunk?.driveFileId;
+      const urls: string[] = idDriveValido(id) ? [primaryUrl(id), fallbackUrl(id)] : chunk?.url ? [chunk.url] : [];
       if (!urls.length) console.warn(`[hub-att]   chunk ${ctHash.slice(0, 8)} assente dall'indice remoto`);
       const blob = urls.length ? await fetchVerifiedChunk(urls, ctHash) : null;
       if (!blob) throw new Error('chunk-non-scaricabile');
@@ -314,7 +311,7 @@ async function syncHubAttachmentsImpl(): Promise<SyncAttachmentsResult> {
     return { uploaded, downloaded, unavailable, skippedUpload, hasLocalAttachments, notPublished, decryptFailed, errors };
   } finally {
     for (const d of [plainCache, encCache]) {
-      try { if (fs.existsSync(d)) fs.rmSync(d, { recursive: true, force: true }); } catch {}
+      await fs.promises.rm(d, { recursive: true, force: true }).catch(() => {});
     }
   }
 }

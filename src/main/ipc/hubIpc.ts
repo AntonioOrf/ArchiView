@@ -3,7 +3,7 @@ import { syncHubAttachments } from './hubAttachments';
 const { HUB_URL, HUB_CREATE_SECRET, PUSHER_KEY, PUSHER_CLUSTER } = require('./cloudCredentials');
 import { loadHubConfig, loadHubConfigPubblica, saveHubConfig } from '../workspaceManager';
 import * as fs from 'fs';
-import { chiamataHub, creaRepoHub, generaEncKey, codificaInvito, decodificaInvito, ID_HUB, cifraDatabase, decifraDatabase, eDatabaseCifrato } from './hubClient';
+import { chiamataHub, creaRepoHub, generaEncKey, codificaInvito, decodificaInvito, ID_HUB, chiaveHub, motivoSenzaChiave, cifraDatabase, decifraDatabase, eDatabaseCifrato } from './hubClient';
 import { clonaWorkspace } from './workspaceIpc';
 import { nomeCartellaSicuro } from './pathSafety';
 import { baseApprovata } from './basiArchivio';
@@ -18,10 +18,7 @@ function configAttiva() {
 }
 
 async function corpoPush(cfg: any, parentVersion: number, database: any) {
-  if (!cfg.encKey) {
-    console.warn(`[hub] repo ${cfg.repoId}: nessuna encKey, database inviato in chiaro.`);
-    return { parentVersion, database };
-  }
+  if (!chiaveHub(cfg.encKey)) throw new Error(motivoSenzaChiave(cfg));
   return { parentVersion, database: await cifraDatabase(database, cfg.encKey, cfg.repoId, parentVersion + 1) };
 }
 
@@ -104,7 +101,7 @@ function setupHubIpc() {
     }
     try {
       const r = await chiamataHub(cfg, 'POST', '/push', { body: await corpoPush(cfg, parentVersion, database), timeoutMs: TIMEOUT_DB_MS });
-      if (r.ok && cfg.encKey) segnaDbCifrato();
+      if (r.ok) segnaDbCifrato();
       return r;
     } catch (e: any) {
       console.error('[hub] cifratura database:', e.message);

@@ -91,5 +91,13 @@ for (const c of [
   d.setAAD(Buffer.from('archiview-hub-db|r1|7')); d.setAuthTag(dati.subarray(dati.length - 16));
   assert.throws(() => Buffer.concat([d.update(dati.subarray(0, dati.length - 16)), d.final()]));
 
+  const enorme = { t: 'a'.repeat(128 * 1024 * 1024) };
+  await assert.rejects(cifraDatabase(enorme, k, 'r1', 1), /troppo grande/, 'non parte ciò che poi non si riapre');
+  const chiaveDb = Buffer.from(crypto.hkdfSync('sha256', Buffer.from(k, 'base64url'), Buffer.alloc(0), 'archiview-hub-db-v1', 32));
+  const c = crypto.createCipheriv('aes-256-gcm', chiaveDb, iv);
+  c.setAAD(Buffer.from('archiview-hub-db|r1|1'));
+  const gonfio = Buffer.concat([c.update(require('zlib').gzipSync(JSON.stringify(enorme), { level: 1 })), c.final(), c.getAuthTag()]);
+  await assert.rejects(decifraDatabase({ ...busta, dati: gonfio.toString('base64') }, k, 'r1', 1), /troppo grande/);
+
   console.log('hubClient tests passed.');
 })().catch((e) => { console.error(e); process.exit(1); });
