@@ -1,5 +1,5 @@
 import { File } from 'expo-file-system';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { ImageManipulator, SaveFormat, type ImageManipulatorContext, type ImageRef } from 'expo-image-manipulator';
 import { Images } from 'react-native-nitro-image';
 import { createWorkletRuntime, runOnRuntimeAsync, type WorkletRuntime } from 'react-native-worklets';
 import { canali, nitidezza, quadratoCentrale, SOGLIA_NITIDEZZA, type Filtro } from './filtri';
@@ -33,23 +33,30 @@ export async function sfocata(uri: string): Promise<boolean> {
 
 export type Immagine = { uri: string; width: number; height: number };
 
+async function conImmagine<T>(uri: string, prepara: (ctx: ImageManipulatorContext) => void, usa: (img: ImageRef) => T | Promise<T>): Promise<T> {
+  const ctx = ImageManipulator.manipulate(uri);
+  try {
+    prepara(ctx);
+    const img = await ctx.renderAsync();
+    try { return await usa(img); } finally { img.release(); }
+  } finally {
+    ctx.release();
+  }
+}
+
+const inJpeg = (img: ImageRef) => img.saveAsync({ format: SaveFormat.JPEG, compress: 1 });
+
 export async function dividiImmagine(uri: string, frazione: number): Promise<{ sx: Immagine; dx: Immagine }> {
-  const intera = await ImageManipulator.manipulate(uri).renderAsync();
-  const piega = Math.round(Math.min(0.9, Math.max(0.1, frazione)) * intera.width);
-  const meta = async (originX: number, width: number) => {
-    const ctx = ImageManipulator.manipulate(uri);
-    ctx.crop({ originX, originY: 0, width, height: intera.height });
-    return (await ctx.renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: 1 });
-  };
+  const { width: larghezza, height } = await conImmagine(uri, () => {}, img => ({ width: img.width, height: img.height }));
+  const piega = Math.round(Math.min(0.9, Math.max(0.1, frazione)) * larghezza);
+  const meta = (originX: number, width: number) => conImmagine(uri, ctx => { ctx.crop({ originX, originY: 0, width, height }); }, inJpeg);
   const sx = await meta(0, piega);
-  const dx = await meta(piega, intera.width - piega);
+  const dx = await meta(piega, larghezza - piega);
   return { sx, dx };
 }
 
 export async function ruotata(uri: string): Promise<Immagine> {
-  const ctx = ImageManipulator.manipulate(uri);
-  ctx.rotate(90);
-  return (await ctx.renderAsync()).saveAsync({ format: SaveFormat.JPEG, compress: 1 });
+  return conImmagine(uri, ctx => { ctx.rotate(90); }, inJpeg);
 }
 
 const LATO_PDF = 3000;

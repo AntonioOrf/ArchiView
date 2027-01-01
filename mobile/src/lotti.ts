@@ -354,8 +354,13 @@ export async function sostituisciPagina(b: Bozza, file: string, uriNuova: string
 }
 
 const dimensioni = async (uri: string) => {
-  const i = await ImageManipulator.manipulate(uri).renderAsync();
-  return { width: i.width, height: i.height };
+  const ctx = ImageManipulator.manipulate(uri);
+  try {
+    const i = await ctx.renderAsync();
+    try { return { width: i.width, height: i.height }; } finally { i.release(); }
+  } finally {
+    ctx.release();
+  }
 };
 
 async function applicaFiltro(b: Bozza, file: string, filtro: Filtro | null): Promise<Bozza> {
