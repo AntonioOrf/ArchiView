@@ -190,7 +190,7 @@ function _xOpzioniIpc() {
         testi: {
             tx_doc_title: _xT('tx_doc_title', 'Trascrizioni'),
             tx_field_folder: _xT('th_folder', 'Archivio'),
-            tx_field_type: _xT('th_type', 'Tipo documento'),
+            tx_field_type: _xT('col_type', 'Tipo documento'),
             tx_field_tags: _xT('th_tags', 'Tag'),
             tx_field_attachments: _xT('th_attachments', 'Allegati'),
             tx_untitled: _xT('print_untitled', 'Senza segnatura'),
