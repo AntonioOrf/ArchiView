@@ -1,4 +1,4 @@
-import type { Destinazione } from './contratto';
+import { ScannerLotto, type Destinazione } from './contratto';
 
 export type SchedaScelta =
   | { tipo: 'smistare' }
@@ -23,8 +23,6 @@ export function destinazioneDi(s: SchedaScelta): Destinazione {
   };
 }
 
-const CAMPI_TITOLO = ['dichiarante', 'Notaio', 'autore', 'attori_dinamici', 'titolo'];
-
 function rigaDi(v: unknown): string {
   if (typeof v === 'string' || typeof v === 'number') return String(v).replace(/<[^>]*>/g, '').trim();
   if (!Array.isArray(v)) return '';
@@ -36,7 +34,7 @@ function rigaDi(v: unknown): string {
 }
 
 function titoloDi(m: any): string {
-  for (const k of CAMPI_TITOLO) {
+  for (const k of ScannerLotto.CAMPI_TITOLO) {
     const s = rigaDi(m && m[k]);
     if (s) return s.slice(0, 500);
   }

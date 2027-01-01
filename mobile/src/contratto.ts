@@ -48,6 +48,7 @@ type ModuloScannerLotto = {
   VERSIONE: number;
   NOME_MANIFEST: string;
   MODALITA: Modalita[];
+  CAMPI_TITOLO: string[];
   CHIAVI_RISERVATE: string[];
   LIMITI: Record<string, number>;
   valida(json: unknown): EsitoValidazione;

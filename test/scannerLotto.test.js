@@ -214,4 +214,10 @@ assert.strictEqual(L.nomeArchivio('_ArchiView'), '_ArchiView');
 assert.strictEqual(L.nomeArchivio('Mio_ArchiView_x'), 'Mio_ArchiView_x');
 assert.strictEqual(L.nomeArchivio(undefined), '');
 
+{
+  const sidebar = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'renderer', 'js', 'components', 'sidebar.ts'), 'utf8');
+  const copia = [.../AV_AUTO_SECONDARIO = \[([^\]]*)\]/.exec(sidebar)[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
+  assert.deepStrictEqual(copia, L.CAMPI_TITOLO, 'albero secondario e scanner scelgono il titolo dagli stessi campi');
+}
+
 console.log('✓ scannerLotto: tutti i test superati');

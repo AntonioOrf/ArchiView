@@ -1,4 +1,6 @@
-import { registerHooks } from 'node:module';
+import { createRequire, registerHooks } from 'node:module';
+
+globalThis.require = createRequire(new URL('../src/contratto.ts', import.meta.url));
 
 registerHooks({
   resolve(spec, ctx, next) {

@@ -260,6 +260,7 @@ type AvslConfig = {
 
 type AvslEsitoConfig = { ok: true; config: AvslConfig } | { ok: false; errori: AvslErrore[] };
 
+const AVSL_CAMPI_TITOLO = ['dichiarante', 'Notaio', 'autore', 'attori_dinamici', 'titolo'];
 const AVSL_TAG_DA_VEDERE = ['da vedere', 'da consultare'];
 
 function avslDaVedere(tags: any): boolean {
@@ -310,6 +311,7 @@ const ArchiViewScannerLotto = {
   NOME_MANIFEST: 'lotto.json',
   MODALITA: AVSL_MODALITA.slice(),
   FILTRI: AVSL_FILTRI.slice(),
+  CAMPI_TITOLO: AVSL_CAMPI_TITOLO.slice(),
   CHIAVI_RISERVATE: AVSL_CHIAVI_RISERVATE.slice(),
   LIMITI: Object.assign({}, AVSL_LIMITI),
   valida: avslValida,
