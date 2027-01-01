@@ -8,9 +8,17 @@ on:
     paths-ignore: ["mobile/**"]
   workflow_call:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 jobs:
   security-check:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
 
     steps:
       - name: Checkout del codice
@@ -24,8 +32,66 @@ jobs:
       - name: npm audit (produzione)
         run: npm run security-check
 
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout del codice
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Prepara
+        uses: ./.github/actions/prepara
+        with:
+          electron: "false"
+
+      - name: Esegui i test unitari
+        run: npm run test:unit
+
   e2e:
     runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nome: smoke
+            progetti: --project=smoke --project=cloud --project=manuali
+          - nome: ui
+            progetti: --project=ui
+          - nome: data
+            progetti: --project=data
+          - nome: a11y
+            progetti: --project=a11y
+
+    steps:
+      - name: Checkout del codice
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Prepara
+        uses: ./.github/actions/prepara
+
+      - name: Esegui i test E2E
+        run: npx playwright test ${{ matrix.progetti }}
+        env:
+          CI: "true"
+
+      - name: Carica report in caso di fallimento
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-report-${{ matrix.nome }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  hub:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: cloudflare-hub
 
     steps:
       - name: Checkout del codice
@@ -36,66 +102,57 @@ jobs:
         with:
           node-version: 26
           cache: "npm"
+          cache-dependency-path: cloudflare-hub/package-lock.json
 
-      - name: Installa le dipendenze
-        run: npm ci
-        env:
-          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
-
-      - name: Scarica il binario di Electron
-        run: node node_modules/electron/install.js
-
-      - name: Stub cloudCredentials.ts
-        shell: bash
+      - name: Installa e controlla i tipi
         run: |
-          cat <<'EOF' > src/main/ipc/cloudCredentials.ts
-          export const GOOGLE_CLIENT_ID = "";
-          export const GOOGLE_CLIENT_SECRET = "";
-          export const GOOGLE_API_KEY = "";
-          export const PUSHER_KEY = "";
-          export const PUSHER_CLUSTER = "";
-          export const HUB_URL = "";
-          export const HUB_CREATE_SECRET = "";
-          EOF
-
-      - name: Build (CSS + TS)
-        run: |
-          npm run build-css
-          npm run build-ts
-
-      - name: Esegui i test unitari
-        run: npm run test:unit
-
-      - name: Esegui i test E2E
-        run: npx playwright test
-        env:
-          CI: "true"
-          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
-
-      - name: Hub locale (wrangler dev) e test E2E dell'app contro l'Hub
-        shell: bash
-        working-directory: cloudflare-hub
-        env:
-          CI: "true"
-          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
-        run: |
-          set -euo pipefail
           npm ci
           npm run typecheck
+
+      - name: Worker locale e i suoi test
+        env:
+          CI: "true"
+        run: |
+          set -euo pipefail
           avvia() {
-            npx wrangler d1 execute archiview-hub --local --persist-to "$RUNNER_TEMP/hub-$1" --file=./src/schema.sql > /dev/null
-            npx wrangler dev --local --ip 127.0.0.1 --port "$2" --persist-to "$RUNNER_TEMP/hub-$1" --var CREATE_SECRET:dev-secret "${@:3}" > "$RUNNER_TEMP/hub-$1.log" 2>&1 &
+            npx wrangler d1 migrations apply archiview-hub --local --persist-to "$RUNNER_TEMP/hub-$1" > /dev/null
+            npx wrangler dev --local --ip 127.0.0.1 --port "$2" --persist-to "$RUNNER_TEMP/hub-$1" --var CREATE_SECRET:dev-secret > "$RUNNER_TEMP/hub-$1.log" 2>&1 &
           }
           avvia smoke 8788
           avvia e2e 8789
-          avvia app 8790 --var CREATE_MAX_PER_IP_MIN:1000 --var CREATE_MAX_PER_IP_DAY:1000
-          for porta in 8788 8789 8790; do
+          for porta in 8788 8789; do
             for i in $(seq 1 90); do curl -s -m 5 -o /dev/null "http://127.0.0.1:$porta/" && break; sleep 1; done
             curl -s -m 5 -o /dev/null "http://127.0.0.1:$porta/" || { cat "$RUNNER_TEMP"/hub-*.log; exit 1; }
           done
           node test/smoke.mjs http://127.0.0.1:8788 dev-secret
+          node test/scanner.mjs http://127.0.0.1:8788
+          node test/produzione.mjs http://127.0.0.1:8789 dev-secret
           node test/e2e.mjs http://127.0.0.1:8789 dev-secret "$RUNNER_TEMP/hub-e2e"
-          node test/produzione.mjs http://127.0.0.1:8790 dev-secret
+          node test/realtime.mjs
+
+  hub-app:
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout del codice
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Prepara
+        uses: ./.github/actions/prepara
+
+      - name: Test E2E dell'app contro l'Hub locale
+        shell: bash
+        env:
+          CI: "true"
+        run: |
+          set -euo pipefail
+          cd cloudflare-hub
+          npm ci
+          npx wrangler d1 migrations apply archiview-hub --local --persist-to "$RUNNER_TEMP/hub-app" > /dev/null
+          npx wrangler dev --local --ip 127.0.0.1 --port 8790 --persist-to "$RUNNER_TEMP/hub-app" --var CREATE_SECRET:dev-secret --var CREATE_MAX_PER_IP_MIN:1000 --var CREATE_MAX_PER_IP_DAY:1000 > "$RUNNER_TEMP/hub-app.log" 2>&1 &
+          for i in $(seq 1 90); do curl -s -m 5 -o /dev/null "http://127.0.0.1:8790/" && break; sleep 1; done
+          curl -s -m 5 -o /dev/null "http://127.0.0.1:8790/" || { cat "$RUNNER_TEMP/hub-app.log"; exit 1; }
           cd ..
           ARCHIVIEW_HUB_LOCALE=http://127.0.0.1:8790 ARCHIVIEW_HUB_SECRET=dev-secret npx playwright test --project=manuali hub-locale
 
@@ -103,7 +160,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: playwright-report
+          name: playwright-report-hub
           path: |
             playwright-report/
             test-results/
@@ -111,8 +168,11 @@ jobs:
 
   drive:
     runs-on: windows-latest
+    timeout-minutes: 30
     env:
       ARCHIVIEW_DRIVE_REFRESH_TOKEN: ${{ secrets.GOOGLE_TEST_REFRESH_TOKEN }}
+      ARCHIVIEW_DRIVE_REFRESH_TOKEN_2: ${{ secrets.GOOGLE_TEST_REFRESH_TOKEN_2 }}
+      ARCHIVIEW_DRIVE_CARTELLA_CONDIVISA: ${{ secrets.GOOGLE_TEST_CARTELLA_CONDIVISA }}
       GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
       GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
 

@@ -23,6 +23,10 @@ function runTests() {
   const suDisco = specEsistenti();
   const neiGruppi = specRaggruppati();
 
+  const ci = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'e2e.yml'), 'utf8');
+  const fuoriCi = Object.keys(PROJECTS).filter(nome => !new RegExp(`progetti:.*--project=${nome}\\b`).test(ci));
+  assert.deepStrictEqual(fuoriCi, [], `Progetti Playwright assenti dalla matrice di e2e.yml: ${fuoriCi.join(', ')}.`);
+
   const orfani = suDisco.filter(s => !neiGruppi.includes(s));
   assert.deepStrictEqual(
     orfani, [],
