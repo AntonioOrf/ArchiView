@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, BackHandler, Linking, PermissionsAndroid, Platform } from 'react-native';
+import { AppState, BackHandler, Linking, PermissionsAndroid, Platform } from 'react-native';
 import { attesa as avvisoInCorso, Avvisi, avviso, notizia } from './src/ui/Avviso';
 import { useIncomingShare } from 'expo-sharing';
 import { nuovoDocumento } from './src/documenti';

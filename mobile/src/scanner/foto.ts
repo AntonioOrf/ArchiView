@@ -31,15 +31,6 @@ export function scartoMassimo(a: Angoli, b: Angoli, larghezza: number, altezza: 
   return m / Math.hypot(larghezza, altezza);
 }
 
-export function scartoEtichetta(a: Angoli, etichetta: Angoli, larghezza: number, altezza: number): number {
-  const punti = [0, 1, 2, 3].map(i => [etichetta[2 * i], etichetta[2 * i + 1]]);
-  let m = Infinity;
-  for (const verso of [punti, [...punti].reverse()]) {
-    for (let k = 0; k < 4; k++) m = Math.min(m, scartoMassimo(a, [0, 1, 2, 3].flatMap(i => verso[(i + k) % 4]), larghezza, altezza));
-  }
-  return m;
-}
-
 export function tieniZoom(p: Angoli, q: Angoli, larghezza: number, altezza: number): Angoli {
   return convesso(q) && scartoMassimo(q, p, larghezza, altezza) <= SPOSTAMENTO_ZOOM ? q : p;
 }

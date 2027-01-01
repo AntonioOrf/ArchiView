@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dalRitaglio, rettangoloZoom, scartoEtichetta, scartoMassimo, tieniZoom } from '../src/scanner/foto.ts';
+import { dalRitaglio, rettangoloZoom, scartoMassimo, tieniZoom } from '../src/scanner/foto.ts';
 
 const q = [0.2, 0.3, 0.8, 0.3, 0.8, 0.7, 0.2, 0.7];
 
@@ -24,16 +24,6 @@ test('scartoMassimo: in pixel, non normalizzato', () => {
   a[1] += 0.01;
   const s = scartoMassimo(a, q, 3000, 4000);
   assert.ok(Math.abs(s - 40 / 5000) < 1e-9);
-});
-
-test('scartoEtichetta: indipendente da inizio e verso dell\'etichetta', () => {
-  const rot = [...q.slice(4), ...q.slice(0, 4)];
-  const inv = [q[6], q[7], q[4], q[5], q[2], q[3], q[0], q[1]];
-  assert.equal(scartoEtichetta(q, rot, 1000, 1000), 0);
-  assert.equal(scartoEtichetta(q, inv, 1000, 1000), 0);
-  const a = q.slice();
-  a[0] += 0.01;
-  assert.ok(Math.abs(scartoEtichetta(a, rot, 1000, 1000) - 10 / Math.hypot(1000, 1000)) < 1e-9);
 });
 
 test('tieniZoom: tiene lo zoom solo se convesso ed entro il 5%', () => {
