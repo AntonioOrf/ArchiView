@@ -70,6 +70,7 @@ registerHooks({
 
 const coda = await import('../src/coda.ts');
 const lotti = await import('../src/lotti.ts');
+const { daControllare } = await import('../src/invii.ts');
 
 beforeEach(() => { disco.clear(); cartelle.clear(); guasti.clear(); });
 
@@ -107,6 +108,14 @@ test('M2: una modifica già cominciata finisce prima che il lotto parta', async 
   await modifica;
   const { inviati } = await partito;
   assert.deepEqual(inviati.map(l => l.nota), ['ritagliata']);
+});
+
+test('4.2: senza rete o con abbinamento perso il giro si ferma, con un errore di Drive prosegue', async () => {
+  inCoda();
+  inCoda();
+  const tentati = async esito => (await giro(esito)).inviati.length;
+  for (const m of ['timeout_rete', 'Unable to resolve host "www.googleapis.com"', 'java.net.SocketTimeoutException: timed out', 'wifi_rete: Connection refused', 'wifi_401: p0001.jpg']) assert.equal(await tentati(m), 1, m);
+  for (const m of ['drive_400: {"message":"Failed to fetch the network resource"}', 'wifi_422: altro']) assert.equal(await tentati(m), 2, m);
 });
 
 test('SC2: lotto consegnato e non confermato, non toccato: stesso id', async () => {
@@ -160,12 +169,25 @@ test('rinominaLotto: se la bozza non si riscrive, la cartella torna com\'era', (
   assert.equal(disco.get(`doc/lotti/${b.id}/p0001.jpg`), 'img');
 });
 
+const inViaggio = minutiFa => disco.set('doc/invii.json', JSON.stringify({ lotti: [{ id: 'L1', account: 'a', destinazione: { tipo: 'nessuna' }, pagine: 1, partitoIl: new Date(Date.now() - minutiFa * 60_000).toISOString() }], archivi: [] }));
+
 test('M7: cartella dei lotti introvabile: nulla risulta arrivato', async () => {
-  disco.set('doc/invii.json', JSON.stringify({ lotti: [{ id: 'L1', account: 'a', destinazione: { tipo: 'nessuna' }, pagine: 1, partitoIl: new Date().toISOString() }], archivi: [] }));
+  inViaggio(5);
   globalThis.suDrive = null;
   assert.equal((await coda.controllaArrivi('a')).lotti[0].arrivatoIl, undefined);
   globalThis.suDrive = new Set();
   assert.ok((await coda.controllaArrivi('a')).lotti[0].arrivatoIl);
+});
+
+test('4.4: un lotto appena partito e non ancora in elenco resta da controllare, e al giro dopo arriva', async () => {
+  globalThis.suDrive = new Set();
+  inViaggio(0);
+  const subito = await coda.controllaArrivi('a');
+  assert.equal(subito.lotti[0].arrivatoIl, undefined);
+  assert.equal(daControllare(subito, 'a'), true);
+  assert.equal(daControllare(coda.leggiInvii(), 'a'), true);
+  inViaggio(3);
+  assert.equal(daControllare(await coda.controllaArrivi('a'), 'a'), false);
 });
 
 test('S4m: all\'uscita si cancella la cache dell\'account, non il resto', () => {

@@ -22,8 +22,18 @@ test('registra: un invio parcheggiato sul PC non segna l\'archivio come già not
   assert.deepEqual(arrivati(s, new Set(), 'a@x', ora).archivi, []);
 });
 
+test('4.4: partito da meno di due minuti non è arrivato, poi sì; un orologio spostato indietro non lo blocca', () => {
+  const s = registra(NESSUN_INVIO, lotto('L1'), ora, false);
+  const dopo = secondi => arrivati(s, new Set(), 'a@x', new Date(ora.getTime() + secondi * 1000)).lotti[0].arrivatoIl;
+  assert.equal(dopo(0), undefined);
+  assert.equal(dopo(119), undefined);
+  assert.ok(dopo(120));
+  assert.ok(dopo(-3600));
+});
+
 test('arrivati: sparito da Drive → arrivato; ancora su Drive → in attesa', () => {
-  const s = registra(registra(NESSUN_INVIO, lotto('L1'), ora, false), lotto('L2'), ora, false);
+  const partenza = new Date(ora.getTime() - 5 * 60_000);
+  const s = registra(registra(NESSUN_INVIO, lotto('L1'), partenza, false), lotto('L2'), partenza, false);
   const dopo = arrivati(s, new Set(['L2']), 'a@x', ora);
   assert.equal(dopo.lotti.find(l => l.id === 'L1').arrivatoIl, ora.toISOString());
   assert.equal(dopo.lotti.find(l => l.id === 'L2').arrivatoIl, undefined);

@@ -4,6 +4,7 @@ import { NetworkStateType, type NetworkState } from 'expo-network';
 import { creaDatabase, elencaArchivi, inviaLotto, lottiSuDrive, scaricaConfig, type Avanzamento } from './drive';
 import { arrivati, daControllare, NESSUN_INVIO, recenti, registra, type Invii } from './invii';
 import { ScannerLotto, type ConfigScanner } from './contratto';
+import { eErroreRete } from './errori';
 import { elencaLotti, fileDellaPagina, leggiLotti, manifest, rinominaLotto, segnaInviato, type Bozza } from './lotti';
 import { DOPO_INVIO_PREDEFINITO, type DopoInvio } from './pagine';
 import { leggiJson, scriviJson } from './fileJson';
@@ -304,8 +305,9 @@ export async function svuotaCoda(dispositivo: string, evento: (e: EventoCoda) =>
         evento({ tipo: 'inviato', id: b.id });
       } catch (e: any) {
         console.error('[coda] invio fallito', b.id, e);
-        evento({ tipo: 'errore', id: b.id, messaggio: e?.message || String(e) });
-        if (/network|rete|fetch|wifi_401/i.test(String(e?.message))) break;
+        const messaggio = String(e?.message || e);
+        evento({ tipo: 'errore', id: b.id, messaggio });
+        if (eErroreRete(messaggio) || /^wifi_401\b/.test(messaggio)) break;
       } finally {
         corrente = null;
       }

@@ -1,6 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { messaggioErrore } from '../src/errori.ts';
+import { eErroreRete, messaggioErrore } from '../src/errori.ts';
+
+test('4.2: errore di rete solo per la rete, mai per il corpo di una risposta', () => {
+  for (const m of ['timeout_rete', 'wifi_rete: timeout_rete', 'wifi_rete: Connection refused', 'Network request failed', 'Unable to resolve host "www.googleapis.com"', 'java.net.SocketTimeoutException: timed out', 'Failed to fetch']) assert.equal(eErroreRete(m), true, m);
+  for (const m of ['drive_400: {"message":"Failed to fetch the network resource"}', 'upload_403: network timeout', 'wifi_422: fetch', 'wifi_401: p0001.jpg', 'token_assente', 'lotto_non_valido: x@y', '']) assert.equal(eErroreRete(m), false, m);
+  assert.match(messaggioErrore('drive_400: {"message":"network"}'), /Invio non riuscito/);
+});
 
 test('errori della coda: frasi leggibili, mai il testo grezzo', () => {
   const casi = [

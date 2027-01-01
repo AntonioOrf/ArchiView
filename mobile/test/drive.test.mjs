@@ -83,6 +83,35 @@ test('M6: impronta diversa dopo il caricamento: errore e niente manifest', async
   assert.equal(fatte.manifest, 0);
 });
 
+function driveConManifest(primaPost) {
+  const file = [];
+  let post = 0;
+  globalThis.fetch = async (url, o = {}) => {
+    const u = new URL(url);
+    if (u.searchParams.get('uploadType') === 'multipart') { if (++post === 1) return primaPost(file); file.push('lotto.json'); return risposta({ id: 'm' }); }
+    if (u.searchParams.get('uploadType') === 'resumable') return new Response('', { headers: { location: 'https://caricamento' } });
+    const q = u.searchParams.get('q');
+    if (q.includes("name='lotto.json'")) return risposta({ files: file.map(name => ({ id: 'm', name })) });
+    return risposta({ files: q.startsWith('name=') ? [{ id: 'c', name: 'x' }] : [] });
+  };
+  const fileDi = () => ({ upload: async () => ({ status: 200, body: JSON.stringify({ size: '10', sha256Checksum: SHA }) }) });
+  return { file, post: () => post, invia: () => inviaLotto(lotto, fileDi) };
+}
+
+test('4.7: manifest arrivato ma risposta persa: non se ne crea un secondo', async () => {
+  for (const guasto of [() => { throw new Error('Network request failed'); }, () => new Response('', { status: 503 })]) {
+    const d = driveConManifest(file => { file.push('lotto.json'); return guasto(); });
+    await d.invia();
+    assert.deepEqual([d.file, d.post()], [['lotto.json'], 1]);
+  }
+});
+
+test('4.7: manifest mai arrivato: la POST si ripete', async () => {
+  const d = driveConManifest(() => { throw new Error('Network request failed'); });
+  await d.invia();
+  assert.deepEqual([d.file, d.post()], [['lotto.json'], 2]);
+});
+
 test('M1: una richiesta appesa scade una volta sola', { timeout: 5000 }, async t => {
   let chiamate = 0;
   let segnale;

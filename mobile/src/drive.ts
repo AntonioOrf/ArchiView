@@ -38,10 +38,12 @@ export async function conScadenza<T>(ms: number, fn: (signal: AbortSignal) => Pr
 
 type Esito<T> = { guasto: unknown } | { valore: T } | { stato: number; corpo: string };
 
-async function chiama<T>(fn: (token: string, signal: AbortSignal) => Promise<Response>, leggi: (res: Response) => T | Promise<T>, byte = 0): Promise<T> {
+async function chiama<T>(fn: (token: string, signal: AbortSignal) => Promise<Response>, leggi: (res: Response) => T | Promise<T>, byte = 0, giaFatta?: () => Promise<T>): Promise<T> {
   let rinnovato = false;
   let ritardo = 1000;
   for (let tentativo = 1; ; tentativo++) {
+    const fatta = tentativo > 1 && await giaFatta?.();
+    if (fatta) return fatta;
     const token = await tokenDrive();
     const r = await conScadenza<Esito<T>>(tempoPer(byte), async signal => {
       let res: Response;
@@ -156,12 +158,12 @@ async function caricaJson(nome: string, contenuto: unknown, cartellaId: string):
     `\r\n--${confine}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n` +
     JSON.stringify(contenuto, null, 2) +
     `\r\n--${confine}--`;
-  await chiama((t, signal) => fetch(`${UPLOAD}/files?uploadType=multipart&fields=id`, {
+  await chiama<boolean>((t, signal) => fetch(`${UPLOAD}/files?uploadType=multipart&fields=id`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${t}`, 'Content-Type': `multipart/related; boundary=${confine}` },
     body: corpo,
     signal
-  }), () => {}, corpo.length);
+  }), () => true, corpo.length, async () => (await elenca(`name='${escape(nome)}' and '${cartellaId}' in parents and trashed=false`)).length > 0);
 }
 
 async function trovaCartella(percorso: string[]): Promise<string | null> {
