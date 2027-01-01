@@ -585,8 +585,16 @@ test.describe('Security Regression Tests', () => {
     await page.evaluate(() => (window as any).apriModal('local-asset://ostile.svg', 'pdf'));
     await page.waitForTimeout(1500);
     expect(await page.evaluate(() => (window as any).__eseguito)).toBe(0);
+  });
 
-    await page.keyboard.press('Escape');
+  test('local-asset: un PDF vero si apre nel visualizzatore', async ({ page, userDataDir }) => {
+    const { createLocalWorkspace } = await import('./helpers');
+    const path = await import('path');
+    const fs = await import('fs');
+    await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'LocalAsset');
+    const dir = path.dirname(await page.evaluate(() => (window as any).apiBrowser.getAllegatoPath('x')));
+    fs.copyFileSync(path.join(__dirname, 'fixtures', 'sample.pdf'), path.join(dir, 'doc.pdf'));
+
     await page.evaluate(() => (window as any).apriPdfInterno('doc.pdf'));
     await expect(page.locator('#modal-pdf')).toBeVisible();
     expect(await page.locator('#modal-pdf').getAttribute('src')).toContain('local-asset://doc.pdf');
