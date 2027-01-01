@@ -65,6 +65,28 @@ test.describe('Command palette e scorciatoie', () => {
     await page.keyboard.press('Escape');
   });
 
+  for (const conTesto of [false, true]) {
+    test(`una scheda scelta durante la trascrizione si mostra nella lista${conTesto ? ', col testo già scritto salvato' : ''}`, async ({ page, userDataDir }) => {
+      await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Palette');
+      await seed(page, ['MS UNO', 'MS DUE']);
+      const [uno, due] = await page.evaluate(() => (window as any).appData.manoscritti.map((m: any) => m.id));
+      await page.evaluate((id) => (window as any).apriTrascrizione(id), uno);
+      await expect(page.locator('#view-trascrizione')).toBeVisible();
+      if (conTesto) {
+        await page.locator('#trascrizione-editor').click();
+        await page.keyboard.type('incipit liber');
+      }
+
+      await page.keyboard.press('Control+k');
+      await page.locator('#cp-input').fill('MS DUE');
+      await page.locator('#cp-lista .cp-voce', { hasText: 'MS DUE' }).first().click();
+
+      await expect(page.locator('#view-list')).toBeVisible();
+      await expect(page.locator('#card-' + due)).toHaveClass(/scheda-raggiunta/);
+      if (conTesto) expect(await page.evaluate(() => JSON.stringify((window as any).appData.manoscritti[0]))).toContain('incipit liber');
+    });
+  }
+
   test('la palette non si apre sopra un modale', async ({ page, userDataDir }) => {
     await createLocalWorkspace(page, path.join(userDataDir, 'ws'), 'Palette');
 

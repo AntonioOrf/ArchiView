@@ -1393,7 +1393,14 @@ function renderSearchSuggestions() {
     container.appendChild(fragment);
 }
 
-window.rivelaRecordNellaGriglia = function(id) {
+window.rivelaRecordNellaGriglia = async function(id) {
+    const vLista = document.getElementById('view-list');
+    if (vLista && vLista.classList.contains('hidden-tab')) {
+        if (!(await window.lasciaTrascrizione())) return;
+        switchTab('list');
+        if (vLista.classList.contains('hidden-tab')) return;
+    }
+
     const filtrati = window.getManoscrittiFiltrati();
     const idx = filtrati.findIndex(x => x.id === id);
     if (idx !== -1) {

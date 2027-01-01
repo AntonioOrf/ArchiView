@@ -567,7 +567,7 @@ window.confermaCopiaAltroArchivio = async function() {
             errori.length ? 'info' : 'success',
             () => window.gestoreAnnullamento && window.gestoreAnnullamento.annullaUltimaAzione()
         );
-        if (window.rivelaRecordNellaGriglia) window.rivelaRecordNellaGriglia(nuovoId);
+        if (window.rivelaRecordNellaGriglia && !document.getElementById('view-list')?.classList.contains('hidden-tab')) window.rivelaRecordNellaGriglia(nuovoId);
     } catch (e) {
         console.error('Copia da un altro archivio non riuscita:', e);
         progresso.textContent = '';
