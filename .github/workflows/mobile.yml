@@ -31,8 +31,15 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Lint
+        run: npm run lint
+
       - name: Test
         run: npm test
+
+      - name: Expo Doctor
+        run: npx expo-doctor
+        continue-on-error: true
 
       - name: Bundle Android
         run: npx expo export --platform android --output-dir ../out-mobile

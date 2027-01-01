@@ -5,5 +5,9 @@ module.exports = defineConfig([
   expoConfig,
   {
     ignores: ["dist/*"],
+  },
+  {
+    files: [".maestro/**/*.mjs"],
+    languageOptions: { globals: { Buffer: "readonly" } },
   }
 ]);

@@ -37,11 +37,12 @@ export function Ritaglia({ titolo, uri, iniziali, onRitaglia, onAnnulla }: Props
     Image.getSize(uri, (w, h) => setProporzione(w / h), e => { console.warn('[ritaglia] dimensioni non lette', e); setProporzione(3 / 4); });
   }, [uri]);
 
-  const maniglie = useRef(INDICI.map(k => PanResponder.create({
+  // eslint-disable-next-line react-hooks/refs
+  const [maniglie] = useState(() => INDICI.map(k => PanResponder.create({
     onStartShouldSetPanResponder: () => true,
     onPanResponderGrant: () => { inizio.current = attuale.current; },
     onPanResponderMove: (_e, g) => imposta(spostaPunto(inizio.current, k, g.dx / misure.current.w, g.dy / misure.current.h))
-  }))).current;
+  })));
 
   async function conferma() {
     setOccupato(true);

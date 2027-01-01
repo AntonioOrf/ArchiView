@@ -85,6 +85,7 @@ function Cella({ i, n, lato, passo, alto, trascinabile, selezionabile, scegliend
   const sy = Math.floor(i / COLONNE) * passo;
 
   const rilascia = (a: number) => {
+    // eslint-disable-next-line react-hooks/purity
     finito.current = Date.now();
     if (a !== i) onRiordina(i, a);
     onTrascina(null);
@@ -99,6 +100,7 @@ function Cella({ i, n, lato, passo, alto, trascinabile, selezionabile, scegliend
       const a = Math.min(n - 1, Math.max(0, (Math.floor(i / COLONNE) + Math.round(e.translationY / passo)) * COLONNE + col));
       if (a !== posto.get()) { posto.set(a); scheduleOnRN(onPosto, a); }
     })
+    // eslint-disable-next-line react-hooks/refs
     .onEnd(() => { scheduleOnRN(rilascia, posto.get()); })
     .onFinalize(() => { x.set(withTiming(0, MOTO)); y.set(withTiming(0, MOTO)); su.set(withTiming(0, MOTO)); });
   const stile = useAnimatedStyle(() => ({

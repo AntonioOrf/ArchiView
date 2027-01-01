@@ -24,7 +24,8 @@ export function TestoPagina(p: Props) {
   const margini = useSafeAreaInsets();
   const [valore, setValore] = useState(p.testo ?? '');
   const campo = useRef<TextInputInstance>(null);
-  useEffect(() => { setValore(p.testo ?? ''); }, [p.testo]);
+  const [ultimo, setUltimo] = useState(p.testo);
+  if (p.testo !== ultimo) { setUltimo(p.testo); setValore(p.testo ?? ''); }
   useEffect(() => { if (p.testo !== null) setTimeout(() => campo.current?.setSelection(0, 0), 0); }, [p.testo]);
   const salva = () => { if (p.testo !== null && valore !== p.testo) p.onCorreggi(valore); };
   const chiudi = () => { salva(); p.onChiudi(); };

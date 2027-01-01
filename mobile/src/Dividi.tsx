@@ -36,11 +36,12 @@ export function Dividi({ uri, onDividi, onAnnulla }: Props) {
     return () => { vivo = false; };
   }, [uri]);
 
-  const trascina = useRef(PanResponder.create({
+  // eslint-disable-next-line react-hooks/refs
+  const [trascina] = useState(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true,
     onPanResponderGrant: () => { inizio.current = attuale.current; },
     onPanResponderMove: (_e, g) => imposta(inizio.current + g.dx / larghezza.current)
-  })).current;
+  }));
 
   async function conferma() {
     setOccupato(true);

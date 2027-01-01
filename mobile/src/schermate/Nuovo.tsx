@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Archive, Folder, ScanLine } from 'lucide-react-native';
@@ -28,7 +28,12 @@ export function Nuovo({ visibile, archivio, cartelle, cartellaIniziale, onChiudi
   const [nota, setNota] = useState('');
   const [cartella, setCartella] = useState(cartellaIniziale);
   const [scegli, setScegli] = useState(false);
-  useEffect(() => { if (visibile) { setCartella(cartellaIniziale); setScegli(false); } }, [visibile, cartellaIniziale]);
+  const iniziale = visibile ? cartellaIniziale : null;
+  const [ultima, setUltima] = useState<string | null>(null);
+  if (iniziale !== ultima) {
+    setUltima(iniziale);
+    if (iniziale !== null) { setCartella(iniziale); setScegli(false); }
+  }
   const chiudi = () => { setSegnatura(''); setNota(''); onChiudi(); };
   const Icona = cartella ? Folder : Archive;
 

@@ -13,7 +13,7 @@
     "test": "node --import ./test/ts.mjs --test \"test/*.test.mjs\"",
     "test:maestro": "node .maestro/esegui.mjs",
     "export": "expo export --platform android",
-    "lint": "expo lint"
+    "lint": "expo lint ."
   },
   "dependencies": {
     "@infinitered/react-native-mlkit-text-recognition": "^5.0.1",
