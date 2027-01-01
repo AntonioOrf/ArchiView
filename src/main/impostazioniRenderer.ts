@@ -17,6 +17,7 @@ const AMMESSE: { [chiave: string]: Validatore } = {
   syncAttachments: booleano,
   tutorialCompleted: booleano,
   promptCloudAuth: booleano,
+  primoScaricamentoFallito: testo(500),
   autofetchEnabled: booleano,
   autofetchInterval: intero(1, 24 * 60),
   autoStartCreaHub: booleano,

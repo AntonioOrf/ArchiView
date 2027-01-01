@@ -32,16 +32,16 @@ function clonaWorkspace(basePath: string, folderName: string, hubConfig: any, da
     }
 
     if (hubConfig && hubConfig.isSharedVault) {
-        fs.writeFileSync(path.join(newPath, '.archiview-drive.json'), JSON.stringify({
+        scriviAtomicoSync(path.join(newPath, '.archiview-drive.json'), JSON.stringify({
             isSharedVault: true, isPersonalCloud: false,
             sharedVaultId: hubConfig.sharedVaultId || null,
             pusherKey: null, pusherCluster: null, pusherWebhook: null, driveAutofetch: false
-        }, null, 2), 'utf8');
+        }, null, 2));
     }
 
     const { baseObjects, baseHashes, ...dbSenzaBase } = database || {};
     const dbPath = path.join(newPath, 'database_manoscritti.json');
-    fs.writeFileSync(dbPath, JSON.stringify(dbSenzaBase, null, 2), 'utf8');
+    scriviAtomicoSync(dbPath, JSON.stringify(dbSenzaBase, null, 2));
 
     const attPath = path.join(newPath, 'allegati_manoscritti');
     if (!fs.existsSync(attPath)) {

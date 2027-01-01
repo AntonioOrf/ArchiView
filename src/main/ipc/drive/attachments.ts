@@ -71,8 +71,9 @@ async function eseguiSyncAllegati(ws: string): Promise<{ mancanti: string[] }> {
   const usedAttachments = new Set<string>();
   const conFile = new Set<string>();
   try {
-    if (fs.existsSync(dbPath)) {
-      const db = JSON.parse(await fs.promises.readFile(dbPath, 'utf8'));
+    const testo = await fs.promises.readFile(dbPath, 'utf8').catch((e: any) => { if (e?.code === 'ENOENT') return null; throw e; });
+    if (testo !== null) {
+      const db = JSON.parse(testo);
       if (db.manoscritti) {
         for (const m of db.manoscritti) {
           if (m.allegati) { for (const a of m.allegati) { if (a.nome) { usedAttachments.add(a.nome); if (!a.remoto) conFile.add(a.nome); } } }
@@ -88,7 +89,7 @@ async function eseguiSyncAllegati(ws: string): Promise<{ mancanti: string[] }> {
 
   const remoteIndex = await leggiIndiceRemoto(projectFolderId);
 
-  const filesToUpload = fs.readdirSync(allegatiLocalDir).filter((f: string) => usedAttachments.has(f));
+  const filesToUpload = (await fs.promises.readdir(allegatiLocalDir)).filter((f: string) => usedAttachments.has(f));
   const allRequiredHashes = new Set<string>();
   const nostreVoci = new Set<string>();
   const mappa = leggiMappaChunk(ws);
@@ -96,7 +97,7 @@ async function eseguiSyncAllegati(ws: string): Promise<{ mancanti: string[] }> {
 
   for (const file of filesToUpload) {
     const filePath = path.join(allegatiLocalDir, file);
-    if (fs.statSync(filePath).isFile()) {
+    if ((await fs.promises.stat(filePath)).isFile()) {
       const { valore: hashes, ricalcolato } = await conMappaChunk(mappa, 'drive:' + file, filePath,
         () => splitFileIntoChunks(filePath, cacheDir));
       if (!ricalcolato) daMappa.set(filePath, hashes);

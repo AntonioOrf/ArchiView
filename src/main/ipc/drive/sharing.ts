@@ -9,11 +9,23 @@ const { getOrCreateFolder } = require('./fileOps');
 import { pullFromDrive, cartellaPerArchivioNuovo } from './vaultOps';
 import { pickerGetSecretOk, idDriveValido } from './pickerSecurity';
 import { safeChildDir, nomeCartellaSicuro } from '../pathSafety';
+import { scriviAtomicoSync } from '../../scritturaAtomica';
 
 function dbPerNuovoMembro(database: any): string {
   if (typeof database === 'string') return database;
   const { baseObjects, baseHashes, ...db } = database;
   return JSON.stringify(db, null, 2);
+}
+
+async function scaricaPrimoDatabase(cartella: string, scarica: () => Promise<any>): Promise<void> {
+  try {
+    const dati = await scarica();
+    if (!dati || !dati.database) throw new Error("DB_DRIVE_ASSENTE: nessun database nella cartella condivisa.");
+    scriviAtomicoSync(path.join(cartella, 'database_manoscritti.json'), dbPerNuovoMembro(dati.database));
+  } catch (e: any) {
+    console.warn("Scaricamento iniziale del database fallito:", e?.message || e);
+    saveAllSettings({ primoScaricamentoFallito: String(e?.message || e).slice(0, 500) });
+  }
 }
 
 async function generateInviteCode(): Promise<string> {
@@ -81,16 +93,10 @@ async function joinByInviteCode(inviteCode: string, basePath: string, name: stri
   saveAllSettings(settingsToSave);
 
   if (vaultId) {
-    try {
+    await scaricaPrimoDatabase(newPath, async () => {
       await authenticateDrive();
-      const driveData = await pullFromDrive(vaultId);
-      if (driveData && driveData.database) {
-        const dbContent = dbPerNuovoMembro(driveData.database);
-        fs.writeFileSync(path.join(newPath, 'database_manoscritti.json'), dbContent, 'utf8');
-      }
-    } catch (syncErr: any) {
-      console.warn("Auto-sync iniziale fallita (probabile scope drive.file su cartella altrui):", syncErr.message);
-    }
+      return pullFromDrive(vaultId);
+    });
   }
 
   if (state.mainWindow) state.mainWindow.reload();
@@ -127,17 +133,7 @@ async function joinByFolderId(vaultId: string, vaultName: string, basePath: stri
   initWorkspace(newPath);
   saveAllSettings(settingsToSave);
 
-  if (vaultId) {
-    try {
-      const driveData = await pullFromDrive(vaultId);
-      if (driveData && driveData.database) {
-        const dbContent = dbPerNuovoMembro(driveData.database);
-        fs.writeFileSync(path.join(newPath, 'database_manoscritti.json'), dbContent, 'utf8');
-      }
-    } catch (syncErr: any) {
-      console.warn("Scaricamento iniziale del database fallito, arriverà alla prima sincronizzazione:", syncErr.message);
-    }
-  }
+  if (vaultId) await scaricaPrimoDatabase(newPath, () => pullFromDrive(vaultId));
 
   if (state.mainWindow) state.mainWindow.reload();
   return true;

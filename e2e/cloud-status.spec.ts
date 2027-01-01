@@ -53,6 +53,20 @@ test.describe('Controllo cloud unico', () => {
     }
   });
 
+  test('primo scaricamento da Drive fallito: al riavvio si dice perché, una volta sola', async ({ page, electronApp, userDataDir }) => {
+    const { launchApp, closeApp } = await import('./fixtures');
+    await page.evaluate(() => (window as any).apiSettings.patch({ primoScaricamentoFallito: 'DB_DRIVE_ASSENTE' }));
+    await closeApp(electronApp);
+    const { app, page: page2 } = await launchApp(userDataDir);
+    try {
+      await expect(page2.locator('#toast-container')).toContainText('non c\'è ancora un database', { timeout: 15_000 });
+      await expect(page2.locator('#toast-container').getByRole('button', { name: 'Ricevi ora' })).toBeVisible();
+      expect(await page2.evaluate(async () => (await (window as any).apiSettings.get()).primoScaricamentoFallito ?? null)).toBeNull();
+    } finally {
+      await closeApp(app);
+    }
+  });
+
   test('MG7: registrare una sync tocca solo il valore di questo archivio', async ({ page, userDataDir }) => {
     const ws = path.join(userDataDir, 'ws', 'CloudState');
     const esito = await page.evaluate(async () => {

@@ -5,6 +5,8 @@ window.testoErroreDrive = function(e) {
     if (testo.includes('DRIVE_PIENO')) return window.t('err_drive_pieno', "Spazio Google Drive esaurito: libera spazio sul Drive e sincronizza di nuovo.");
     if (testo.includes('BACKUP_ALTRO_ACCOUNT')) return window.t('err_backup_altro_account', "La cartella di questo backup non è sul Drive dell'account Google collegato. Torna all'account di prima, oppure collega o crea un backup su questo account.");
     if (testo.includes('DB_DRIVE_ILLEGGIBILE')) return window.t('err_drive_db_illeggibile', "Il database su Google Drive è illeggibile o danneggiato: sincronizzazione interrotta, sul Cloud non è stato caricato nulla. Puoi ripristinare una versione precedente dalla cronologia del menu Cloud.");
+    if (testo.includes('DB_DRIVE_ASSENTE')) return window.t('err_drive_db_assente', "nella cartella condivisa non c'è ancora un database, o il tuo account non può leggerlo.");
+    if (testo.includes('VERSIONE_SOVRASCRITTA')) return window.t('err_drive_versione_sovrascritta', "Un collega ha salvato nello stesso momento e la sua versione è stata sostituita dalla tua. Chiedigli di inviare di nuovo.");
     if (testo.includes('CARTELLA_OMONIMA')) return window.t('err_cartella_omonima', "Sul tuo Drive c'è già una cartella col nome di questo archivio, e contiene un database: non è stato caricato nulla. Se è lo stesso archivio, usa «Collega a un archivio esistente su Drive» nel menu Cloud; altrimenti rinomina questo archivio e riprova.");
     return testo;
 };

@@ -403,6 +403,15 @@ async function eseguiAzioniRimandate(settings) {
         }, 1000);
     }
 
+    if (settings && settings.primoScaricamentoFallito) {
+        await window.apiSettings.patch({ primoScaricamentoFallito: null });
+        const motivo = window.testoErroreDrive({ message: settings.primoScaricamentoFallito });
+        setTimeout(() => {
+            mostraMessaggio(window.t("msg_primo_scaricamento_fallito", "Archivio collegato, ma i dati non sono ancora arrivati da Google Drive: {var0}").replace('{var0}', () => motivo), "error", null,
+                { label: window.t("share_conflict_action_label", "Ricevi ora"), onClick: () => window.scaricaDalCloud() });
+        }, 1000);
+    }
+
     if (settings && settings.promptCloudAuth) {
         await window.apiSettings.patch({ promptCloudAuth: false });
         

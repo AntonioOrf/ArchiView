@@ -1,5 +1,6 @@
 import * as path from 'path';
 import * as fs from 'fs';
+import * as crypto from 'crypto';
 import { state, getAllSettings, saveAllSettings, getActiveVaultFlags } from '../../workspaceManager';
 import { driveState, loadSavedTokens, authenticateDrive, classifyDriveFolderError, ERR_VAULT_FORBIDDEN, ERR_VAULT_NOTFOUND, ERR_BACKUP_ALTRO_ACCOUNT } from './auth';
 const { getOrCreateFolder, uploadFile, withDriveRetry } = require('./fileOps');
@@ -42,7 +43,7 @@ function cartellaVaultAttivo(): string | null {
 async function trovaDbDrive(cartella: string | null): Promise<any | null> {
   const cerca = (q: string) => withDriveRetry(() => driveState.drive.files.list({
     q, spaces: 'drive', orderBy: 'modifiedTime desc',
-    fields: 'files(id, modifiedTime, parents, lastModifyingUser)',
+    fields: 'files(id, modifiedTime, parents, lastModifyingUser, headRevisionId)',
     includeItemsFromAllDrives: true, supportsAllDrives: true
   })).then((r: any) => (r.data.files || [])[0] || null);
   const nome = `name='database_manoscritti.json' and trashed=false`;
@@ -122,8 +123,37 @@ async function syncToDrive(parentModifiedTime: number | null = null): Promise<nu
     throw new Error("409_CONFLICT: Un altro utente ha salvato modifiche più recenti sul Cloud. E' necessario prima ricevere gli aggiornamenti.");
   }
 
+  const md5 = crypto.createHash('md5').update(await fs.promises.readFile(dbPath)).digest('hex');
   const newDbTime = await uploadFile(dbPath, 'database_manoscritti.json', projectFolderId);
+  if (remoto && remoto.headRevisionId) await rimettiVersioneSovrascritta(remoto.id, remoto.headRevisionId, md5);
   return newDbTime || Date.now();
+}
+
+async function rimettiVersioneSovrascritta(fileId: string, revisionePrima: string, md5Nostro: string): Promise<void> {
+  let revisioni: any[];
+  try {
+    const r = await withDriveRetry(() => driveState.drive.revisions.list({ fileId, fields: 'revisions(id, md5Checksum)', pageSize: 1000 }));
+    revisioni = r.data.revisions || [];
+  } catch (e: any) {
+    console.warn("[drive] revisioni non leggibili, conflitto non verificato:", e?.message || e);
+    return;
+  }
+  const prima = revisioni.findIndex(r => r.id === revisionePrima);
+  const nostra = revisioni.map(r => r.md5Checksum).lastIndexOf(md5Nostro);
+  if (prima < 0 || nostra < 0) return;
+  const persa = revisioni.slice(prima + 1, nostra).filter(r => r.md5Checksum !== md5Nostro).pop();
+  if (!persa) return;
+  if (nostra === revisioni.length - 1) {
+    try {
+      const contenuto = await withDriveRetry(() => driveState.drive.revisions.get({ fileId, revisionId: persa.id, alt: 'media' }, { responseType: 'text' }));
+      const body = typeof contenuto.data === 'string' ? contenuto.data : JSON.stringify(contenuto.data);
+      await withDriveRetry(() => driveState.drive.files.update({ fileId, media: { mimeType: 'application/json', body }, supportsAllDrives: true }));
+    } catch (e: any) {
+      console.error("[drive] versione del collega non ripristinata:", e?.message || e);
+      throw new Error("VERSIONE_SOVRASCRITTA: un collega ha salvato nello stesso momento e la sua versione è stata sostituita dalla tua. Chiedigli di inviare di nuovo.");
+    }
+  }
+  throw new Error("409_CONFLICT: Un altro utente ha salvato modifiche nello stesso momento. E' necessario prima ricevere gli aggiornamenti.");
 }
 
 const AVVIO_MAIN = Date.now();
