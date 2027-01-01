@@ -221,7 +221,7 @@ async function syncHubAttachmentsImpl(): Promise<SyncAttachmentsResult> {
 
       if (deletedFileNames.size > 0) {
         const stillReferenced = new Set<string>();
-        for (const [fileName, entry] of remoteFiles) {
+        for (const entry of remoteFiles.values()) {
           if (entry.deleted) continue;
           (Array.isArray(entry.hashes) ? entry.hashes : []).forEach((h: string) => stillReferenced.add(h));
         }

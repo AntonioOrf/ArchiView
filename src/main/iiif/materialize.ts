@@ -1,4 +1,3 @@
-import * as path from 'path';
 import * as fs from 'fs';
 const fsp = require('fs').promises;
 import * as crypto from 'crypto';

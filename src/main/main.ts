@@ -1,6 +1,5 @@
-import { app, BrowserWindow, shell, protocol, ipcMain, nativeTheme, net, nativeImage, dialog } from 'electron';
+import { app, BrowserWindow, shell, protocol, ipcMain, nativeTheme, net, dialog } from 'electron';
 import * as path from 'path';
-import { pathToFileURL } from 'url';
 
 require('./e2eBootstrap');
 

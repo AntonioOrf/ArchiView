@@ -96,7 +96,6 @@ function avIiifServizio(risorsa: any): { id: string; apiVersione: 2 | 3 } | null
     const tipo = String(s.type || s['@type'] || '');
     const profilo = typeof s.profile === 'string' ? s.profile : String((s.profile && avIiifId(s.profile)) || '');
     const contesto = String(s['@context'] || '');
-    const spia = tipo + ' ' + profilo + ' ' + contesto;
 
     if (/SearchService|AutoComplete|AuthCookieService|AuthTokenService|AuthAccessService/i.test(tipo)) continue;
 
