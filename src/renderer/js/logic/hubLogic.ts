@@ -61,7 +61,15 @@ window.pulisciModificheInEntrataHub = function() {
     if (typeof window.renderSourceControl === 'function') window.renderSourceControl();
 };
 
-window.riceviModificheHub = async function(isSilent = false) {
+let codaRicezioni: Promise<any> = Promise.resolve();
+
+window.riceviModificheHub = function(isSilent = false) {
+    const ricezione = codaRicezioni.then(() => riceviDaHub(isSilent));
+    codaRicezioni = ricezione.catch(() => {});
+    return ricezione;
+};
+
+async function riceviDaHub(isSilent) {
     if (!window.hubConfig) {
         if (!isSilent) mostraMessaggio(window.t("msg_questo_archivio_non_colle", "Questo archivio non è collegato ad un repository Hub."), "error");
         return false;
@@ -135,7 +143,7 @@ window.riceviModificheHub = async function(isSilent = false) {
         mostraMessaggio(error.message || window.t('hub_err_ricezione', "Errore durante la ricezione dall'Hub."), "error");
         return false;
     }
-};
+}
 
 window.controllaModificheHub = async function(manual = false) {
     if (!window.hubConfig) return;
