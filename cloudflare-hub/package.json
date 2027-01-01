@@ -6,8 +6,8 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "migrate": "wrangler d1 execute archiview-hub --remote --file=./src/schema.sql",
-    "migrate:local": "wrangler d1 execute archiview-hub --local --file=./src/schema.sql",
+    "migrate": "wrangler d1 migrations apply archiview-hub --remote",
+    "migrate:local": "wrangler d1 migrations apply archiview-hub --local",
     "smoke": "node test/smoke.mjs",
     "e2e": "node test/e2e.mjs",
     "produzione": "node test/produzione.mjs",

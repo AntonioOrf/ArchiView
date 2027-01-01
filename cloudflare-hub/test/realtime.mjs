@@ -43,7 +43,7 @@ async function main() {
   const env = { ...process.env, WRANGLER_SEND_METRICS: 'false' };
   const stato = mkdtempSync(join(tmpdir(), 'av-realtime-'));
   const persistenza = ['--persist-to', `"${stato}"`];
-  const schema = spawnSync('npx', ['wrangler', 'd1', 'execute', 'archiview-hub', '--local', ...persistenza, '--file=./src/schema.sql'],
+  const schema = spawnSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'archiview-hub', '--local', ...persistenza],
     { env, shell: true, encoding: 'utf8' });
   if (schema.status !== 0) throw new Error('schema locale non applicato:\n' + schema.stderr);
 
@@ -133,8 +133,8 @@ async function main() {
     r = await post(`/api/repos/${repoId}/realtime-auth`, memberKey, { socketId, channel: canale });
     ok(r.status === 403, 'B revocato non può più iscriversi → 403');
   } finally {
-    worker.kill();
     if (process.platform === 'win32' && worker.pid) spawnSync('taskkill', ['/pid', String(worker.pid), '/T', '/F']);
+    else worker.kill();
     pusher.close();
     try { rmSync(stato, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch {}
   }

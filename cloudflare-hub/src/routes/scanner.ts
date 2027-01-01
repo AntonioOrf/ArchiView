@@ -1,5 +1,5 @@
 import type { Env } from '../types';
-import { err, json, tooMany } from '../http';
+import { err, json, leggiCorpo, tooMany } from '../http';
 import { clientIp, enforceLimits, prefissoIp } from '../ratelimit';
 
 const MAX_CORPO = 64 * 1024;
@@ -58,9 +58,8 @@ export function validaLotto(v: any): LottoScanner | null {
 }
 
 export async function handleStatisticheScanner(req: Request, env: Env): Promise<Response> {
-  if (Number(req.headers.get('Content-Length') || 0) > MAX_CORPO) return err(413, 'Corpo troppo grande.');
-  const raw = await req.text();
-  if (raw.length > MAX_CORPO) return err(413, 'Corpo troppo grande.');
+  const raw = await leggiCorpo(req, MAX_CORPO);
+  if (raw === null) return err(413, 'Corpo troppo grande.');
   let corpo: unknown;
   try { corpo = JSON.parse(raw); } catch { return err(400, 'JSON non valido.'); }
   const lotto = validaLotto(corpo);

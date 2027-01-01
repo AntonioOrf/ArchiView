@@ -1,6 +1,6 @@
 import type { Env } from '../types';
 import { bearer, resolveAuth, rispostaNegata } from '../auth';
-import { err, json, tooMany } from '../http';
+import { err, json, leggiCorpo, tooMany } from '../http';
 import { enforceRepoLimits } from '../ratelimit';
 
 const HASH_RE = /^[a-f0-9]{64}$/;
@@ -14,6 +14,15 @@ function urlAllowed(u: string): boolean {
   return URL_HOST_ALLOW.some((d) => host === d || host.endsWith('.' + d));
 }
 
+function hashesValidi(testo: string): string[] | null {
+  try {
+    const v = JSON.parse(testo);
+    return Array.isArray(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function handleGetIndex(req: Request, env: Env, repoId: string): Promise<Response> {
   const auth = await resolveAuth(env, repoId, bearer(req));
   if (!auth) return rispostaNegata(env, repoId, bearer(req));
@@ -23,20 +32,22 @@ export async function handleGetIndex(req: Request, env: Env, repoId: string): Pr
       'SELECT file_name, hashes, last_modified, deleted FROM attachment_files WHERE repo_id = ?'
     ).bind(repoId).all<{ file_name: string; hashes: string; last_modified: number; deleted: number }>(),
     env.DB.prepare(
-      'SELECT hash, url, drive_file_id, size_bytes, uploader_member_id FROM attachment_chunks WHERE repo_id = ?'
-    ).bind(repoId).all<{ hash: string; url: string; drive_file_id: string | null; size_bytes: number | null; uploader_member_id: string | null }>(),
+      'SELECT hash, url, drive_file_id, size_bytes, uploader_member_id, deleted_at FROM attachment_chunks WHERE repo_id = ?'
+    ).bind(repoId).all<{ hash: string; url: string; drive_file_id: string | null; size_bytes: number | null; uploader_member_id: string | null; deleted_at: number | null }>(),
     env.DB.prepare(
       'SELECT member_id FROM members WHERE repo_id = ? AND revoked_at IS NOT NULL'
     ).bind(repoId).all<{ member_id: string }>(),
   ]);
   const revocati = new Set((revocatiRes.results ?? []).map((m) => m.member_id));
 
-  const files = (filesRes.results ?? []).map((f) => ({
-    fileName: f.file_name,
-    hashes: JSON.parse(f.hashes),
-    lastModified: f.last_modified,
-    deleted: !!f.deleted,
-  }));
+  const files = (filesRes.results ?? []).flatMap((f) => {
+    const hashes = hashesValidi(f.hashes);
+    if (!hashes) {
+      console.error(`[indice] riga rovinata in ${repoId}`);
+      return [];
+    }
+    return [{ fileName: f.file_name, hashes, lastModified: f.last_modified, deleted: !!f.deleted }];
+  });
   const chunks = (chunksRes.results ?? []).map((c) => ({
     hash: c.hash,
     url: c.url,
@@ -44,6 +55,7 @@ export async function handleGetIndex(req: Request, env: Env, repoId: string): Pr
     sizeBytes: c.size_bytes,
     uploaderMemberId: c.uploader_member_id,
     ...(c.uploader_member_id && revocati.has(c.uploader_member_id) ? { uploaderRevocato: true } : {}),
+    ...(c.deleted_at != null ? { eliminato: true } : {}),
   }));
   return json({ files, chunks, selfMemberId: auth.memberId });
 }
@@ -70,10 +82,30 @@ const UPSERT_FILE = `INSERT INTO attachment_files(repo_id,file_name,hashes,last_
      AND (?6 = 1 OR attachment_files.deleted = 1
        OR (excluded.deleted = 0 AND excluded.hashes = attachment_files.hashes)
        OR NOT EXISTS (
-         SELECT 1 FROM json_each(attachment_files.hashes) AS h
+         SELECT 1 FROM json_each(CASE WHEN json_valid(attachment_files.hashes) THEN attachment_files.hashes ELSE '[]' END) AS h
          WHERE NOT EXISTS (
            SELECT 1 FROM attachment_chunks AS c
            WHERE c.repo_id = ?1 AND c.hash = h.value AND c.uploader_member_id IS ?7)))`;
+
+const RIPRENDI_USATI = `UPDATE attachment_chunks SET deleted_at = NULL
+   WHERE repo_id = ?1 AND deleted_at IS NOT NULL AND hash IN (
+     SELECT h.value FROM attachment_files AS f, json_each(CASE WHEN json_valid(f.hashes) THEN f.hashes ELSE '[]' END) AS h
+     WHERE f.repo_id = ?1 AND f.deleted = 0)`;
+
+const CESTINO_MS = 30 * 86_400_000;
+
+export async function svuotaCestino(env: Env): Promise<void> {
+  const soglia = Date.now() - CESTINO_MS;
+  await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE attachment_chunks SET deleted_at = NULL
+       WHERE deleted_at < ?1 AND (repo_id, hash) IN (
+         SELECT f.repo_id, h.value FROM attachment_files AS f, json_each(CASE WHEN json_valid(f.hashes) THEN f.hashes ELSE '[]' END) AS h
+         WHERE f.deleted = 0 AND f.repo_id IN (SELECT repo_id FROM attachment_chunks WHERE deleted_at < ?1))`
+    ).bind(soglia),
+    env.DB.prepare('DELETE FROM attachment_chunks WHERE deleted_at < ?').bind(soglia),
+  ]);
+}
 
 export async function handlePutIndex(req: Request, env: Env, repoId: string): Promise<Response> {
   const auth = await resolveAuth(env, repoId, bearer(req));
@@ -85,9 +117,9 @@ export async function handlePutIndex(req: Request, env: Env, repoId: string): Pr
   let body: any;
   let byteRicevuti = 0;
   try {
-    const raw = await req.text();
+    const raw = await leggiCorpo(req, 20 * 1024 * 1024);
+    if (raw === null) return err(413, 'Indice troppo grande.');
     byteRicevuti = raw.length;
-    if (byteRicevuti > 20 * 1024 * 1024) return err(413, 'Indice troppo grande.');
     body = JSON.parse(raw);
   } catch {
     return err(400, 'Body JSON non valido.');
@@ -112,8 +144,8 @@ export async function handlePutIndex(req: Request, env: Env, repoId: string): Pr
          VALUES(?,?,?,?,?,?,?)
          ON CONFLICT(repo_id,hash) DO UPDATE SET
            url=excluded.url, drive_file_id=excluded.drive_file_id,
-           uploader_member_id=excluded.uploader_member_id, size_bytes=excluded.size_bytes
-         WHERE ? = 1 OR attachment_chunks.uploader_member_id IS excluded.uploader_member_id
+           uploader_member_id=excluded.uploader_member_id, size_bytes=excluded.size_bytes, deleted_at=NULL
+         WHERE ? = 1 OR attachment_chunks.deleted_at IS NOT NULL OR attachment_chunks.uploader_member_id IS excluded.uploader_member_id
            OR EXISTS (SELECT 1 FROM members AS m
              WHERE m.member_id = attachment_chunks.uploader_member_id AND m.revoked_at IS NOT NULL)`
       ).bind(repoId, c.hash, c.url, c.driveFileId ?? null, auth.memberId, c.sizeBytes ?? null, now, isOwner ? 1 : 0)
@@ -134,7 +166,7 @@ export async function handlePutIndex(req: Request, env: Env, repoId: string): Pr
   }
 
   if (stmts.length === 0) return json({ ok: true, applied: 0, ignorati: [] });
-  const esiti = await env.DB.batch(stmts);
+  const esiti = await env.DB.batch([...stmts, env.DB.prepare(RIPRENDI_USATI).bind(repoId)]);
   const ignorati = files.filter((_, i) => esiti[chunks.length + i].meta.changes === 0).map((f) => f.fileName);
   return json({ ok: true, applied: stmts.length - ignorati.length, ignorati });
 }
@@ -155,7 +187,7 @@ export async function handleDeleteChunk(
   const isUploader = auth.memberId != null && auth.memberId === chunk.uploader_member_id;
   if (!isOwner && !isUploader) return err(403, 'Solo owner o autore del chunk possono rimuoverlo.');
 
-  await env.DB.prepare('DELETE FROM attachment_chunks WHERE repo_id = ? AND hash = ?')
-    .bind(repoId, hash).run();
+  await env.DB.prepare('UPDATE attachment_chunks SET deleted_at = ? WHERE repo_id = ? AND hash = ? AND deleted_at IS NULL')
+    .bind(Date.now(), repoId, hash).run();
   return json({ ok: true, hash });
 }

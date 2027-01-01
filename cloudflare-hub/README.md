@@ -16,9 +16,9 @@ su Drive personale). Il client sta nel main di ArchiView: `src/main/ipc/hubIpc.t
 | `POST /api/repos/:id/members` | owner | `{label?}` → `201 {memberId, memberKey}`: chiave d'invito, vale 7 giorni e apre solo `redeem` |
 | `POST /api/repos/:id/members/redeem` | chiave d'invito | → `{memberKey}` definitiva (la vecchia smette di valere) oppure `{giaDefinitiva:true}` per i membri senza scadenza |
 | `DELETE /api/repos/:id/members/:mid` | owner | → revoca soft |
-| `GET /api/repos/:id/attachments/index` | membro | → `{files, chunks, selfMemberId}`; `uploaderRevocato` sui chunk di un membro revocato |
+| `GET /api/repos/:id/attachments/index` | membro | → `{files, chunks, selfMemberId}`; `uploaderRevocato` sui chunk di un membro revocato, `eliminato` su quelli nel cestino |
 | `POST /api/repos/:id/attachments/index` | membro | `{files?, chunks?}` → `{applied, ignorati}`: i file altrui non si modificano |
-| `DELETE /api/repos/:id/attachments/chunks/:hash` | uploader/owner | pulizia post-revoca |
+| `DELETE /api/repos/:id/attachments/chunks/:hash` | uploader/owner | segna il chunk come eliminato; si toglie dall'indice dopo 30 giorni |
 | `POST /api/repos/:id/realtime-auth` | membro/owner | `{socketId, channel}` → `{auth}`: firma per iscriversi a `private-repo-:id` |
 | `POST /api/scanner/statistiche` | nessuna, limiti per IP (5/min, 50/giorno, 500/giorno in tutto) | `{id, app, android?, telefono, pagine[1..100]}` → `{ricevute}`; corpo ≤64 KB |
 
@@ -43,7 +43,13 @@ retention delle ultime `MAX_VERSIONS` versioni (default 20), meno se insieme sup
 
 Limiti per repository: 30 richieste al minuto e 1.000 al giorno per `push` e per
 `attachments/index` (`429`), 50.000 righe e 40 MB di indice allegati (`413`). I limiti per IP
-valgono sul prefisso /64 per IPv6.
+valgono sul prefisso /64 per IPv6. Tutte le rotte dei repository, tranne l'eliminazione dei chunk,
+hanno anche un tetto di 300 richieste al minuto per indirizzo (`[[ratelimits]]`, conteggio
+approssimato e per sede Cloudflare, senza scritture su D1).
+
+Cestino degli allegati: `DELETE …/chunks/:hash` scrive `deleted_at`; ricaricare il chunk o
+ripubblicare un file che lo usa toglie il segno. Il cron delle 03:17 UTC elimina le righe segnate da
+più di 30 giorni, tranne quelle ancora usate da un file. I file restano sul Drive di chi li ha caricati.
 
 ## Setup
 
@@ -54,13 +60,10 @@ npm install
 # 1. Crea il database D1 e incolla il database_id in wrangler.toml
 npx wrangler d1 create archiview-hub
 
-# 2. Applica lo schema (locale per wrangler dev, remoto per la produzione)
+# 2. Applica le migrazioni di migrations/ (locale per wrangler dev, remoto per la produzione).
+#    Sempre PRIMA del deploy. Una modifica allo schema è un file nuovo, numerato: mai toccare quelli già applicati.
 npm run migrate:local
 npm run migrate
-
-# 2b. Solo per un database creato prima degli inviti monouso (12/2026), PRIMA del deploy
-npx wrangler d1 execute archiview-hub --remote --command "ALTER TABLE members ADD COLUMN expires_at INTEGER"
-npx wrangler d1 execute archiview-hub --remote --command "ALTER TABLE members ADD COLUMN redeemed_at INTEGER"
 
 # 3. Secret (NON committare). CREATE_SECRET va poi bakeato nel client.
 npx wrangler secret put CREATE_SECRET
@@ -114,5 +117,5 @@ npm run scanner -- http://localhost:8787
 - **Fast-path autofetch**: `?ifVersionNot=N` evita di leggere/decomprimere i blob quando
   il client è già aggiornato: la lettura D1 costa quasi nulla.
 - **Allowlist URL chunk**: solo `drive.google.com`, `googleapis.com`, `*.usercontent.google.com`.
-- **MD5**: vendorizzato in `src/crypto.ts` perché WebCrypto non lo espone e la firma REST
-  Pusher richiede `body_md5`.
+- **MD5**: serve solo a `body_md5` nella firma REST di Pusher; i Workers lo espongono in
+  `crypto.subtle.digest`, anche se non è nello standard WebCrypto.

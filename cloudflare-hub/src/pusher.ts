@@ -24,7 +24,7 @@ export async function pubblica(env: Env, channel: string, event: string, data: u
       auth_key: env.PUSHER_KEY!,
       auth_timestamp: Math.floor(Date.now() / 1000).toString(),
       auth_version: '1.0',
-      body_md5: md5hex(eventBody),
+      body_md5: await md5hex(eventBody),
     });
     params.set('auth_signature', await hmacSha256hex(env.PUSHER_SECRET!, `POST\n${path}\n${params.toString()}`));
     const res = await fetch(`${baseApi(env)}${path}?${params.toString()}`, {

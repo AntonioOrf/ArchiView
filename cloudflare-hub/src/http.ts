@@ -27,6 +27,12 @@ export function tooMany(message: string, retryAfterSec: number): Response {
   });
 }
 
+export async function leggiCorpo(req: Request, maxByte: number): Promise<string | null> {
+  if (Number(req.headers.get('Content-Length') || 0) > maxByte) return null;
+  const byte = await req.arrayBuffer();
+  return byte.byteLength > maxByte ? null : new TextDecoder().decode(byte);
+}
+
 export function preflight(): Response {
   return new Response(null, { status: 204, headers: CORS });
 }

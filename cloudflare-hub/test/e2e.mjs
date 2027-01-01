@@ -1,14 +1,17 @@
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 
 const BASE = (process.argv[2] || 'http://localhost:8787').replace(/\/$/, '');
 const CREATE_SECRET = process.argv[3] || 'dev-secret';
 const PERSISTENZA = process.argv[4] || '';
 
-function sql(comando) {
-  const r = spawnSync('npx', ['wrangler', 'd1', 'execute', 'archiview-hub', '--local', '--persist-to', `"${PERSISTENZA}"`, '--command', `"${comando}"`],
-    { shell: true, encoding: 'utf8', env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
-  if (r.status !== 0) throw new Error('SQL locale fallito:\n' + r.stdout + r.stderr);
+async function sql(comando) {
+  const p = spawn('npx', ['wrangler', 'd1', 'execute', 'archiview-hub', '--local', '--persist-to', `"${PERSISTENZA}"`, '--command', `"${comando}"`],
+    { shell: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
+  let uscita = '';
+  for (const s of [p.stdout, p.stderr]) s.on('data', (d) => { uscita += d; });
+  const codice = await new Promise((r) => p.on('close', r));
+  if (codice !== 0) throw new Error('SQL locale fallito:\n' + uscita);
 }
 
 let passed = 0, failed = 0;
@@ -240,7 +243,7 @@ async function main() {
     section('Scenario 6c — Inviti scaduti e di prima, versione senza dati');
     const scaduto = await invita(repoId, ownerKey, 'Scaduto');
     const diPrima = await invita(repoId, ownerKey, 'Di prima');
-    sql(`UPDATE members SET expires_at = 1 WHERE member_id = '${scaduto.memberId}'; UPDATE members SET expires_at = NULL WHERE member_id = '${diPrima.memberId}'; DELETE FROM version_blobs WHERE repo_id = '${repoId}' AND version = 1`);
+    await sql(`UPDATE members SET expires_at = 1 WHERE member_id = '${scaduto.memberId}'; UPDATE members SET expires_at = NULL WHERE member_id = '${diPrima.memberId}'; DELETE FROM version_blobs WHERE repo_id = '${repoId}' AND version = 1`);
     r = await riscatta(repoId, scaduto.memberKey);
     ok(r.status === 403 && /scaduto/i.test((await j(r))?.error), 'invito scaduto → 403');
     r = await fetch(`${BASE}/api/repos/${repoId}/pull`, { headers: auth(diPrima.memberKey) });
@@ -264,6 +267,75 @@ async function main() {
   ok(r.status === 401, 'pull del membro dopo la cancellazione → 401');
   r = await fetch(`${BASE}/api/repos/${repoId}`, { method: 'DELETE', headers: auth(ownerKey) });
   ok(r.status === 401, 'seconda cancellazione → 401');
+
+  section('Scenario 8 — Cestino degli allegati');
+  const cest = await j(await creaRepo(ipCasuale()));
+  const indiceCest = async (key = cest.ownerKey) => j(await fetch(`${BASE}/api/repos/${cest.repoId}/attachments/index`, { headers: auth(key) }));
+  const mandaCest = (key, corpo) => fetch(`${BASE}/api/repos/${cest.repoId}/attachments/index`, { method: 'POST', headers: auth(key), body: JSON.stringify(corpo) });
+  const togliCest = (key, h) => fetch(`${BASE}/api/repos/${cest.repoId}/attachments/chunks/${h}`, { method: 'DELETE', headers: auth(key) });
+  const chunkCest = async (h) => (await indiceCest())?.chunks?.find((x) => x.hash === h);
+  const pezzo = (h, id) => ({ hash: h, url: `https://drive.google.com/uc?export=download&id=${id}`, driveFileId: id });
+  const { memberKey: chiaveE } = await nuovoMembro(cest.repoId, cest.ownerKey, 'Utente E');
+  const [h1, h2, h3] = ['1', '2', '3'].map((n) => n.repeat(64));
+  await mandaCest(cest.ownerKey, { chunks: [pezzo(h1, 'UNO'), pezzo(h2, 'DUE'), pezzo(h3, 'TRE')], files: [{ fileName: 'x.pdf', hashes: [h1], lastModified: 100 }] });
+  ok((await chunkCest(h1))?.eliminato === undefined, 'un chunk in uso non è segnato');
+  await mandaCest(cest.ownerKey, { files: [{ fileName: 'x.pdf', hashes: [h1], lastModified: 200, deleted: true }] });
+  r = await togliCest(cest.ownerKey, h1);
+  ok(r.status === 200, 'eliminazione del chunk → 200');
+  c = await chunkCest(h1);
+  ok(c?.eliminato === true && c.driveFileId === 'UNO', 'il chunk eliminato resta nell\'indice, segnato');
+  await mandaCest(cest.ownerKey, { files: [{ fileName: 'x.pdf', hashes: [h1], lastModified: 300 }] });
+  ok((await chunkCest(h1))?.eliminato === undefined, 'ripubblicare un file che lo usa toglie il segno');
+  await togliCest(cest.ownerKey, h2);
+  await mandaCest(chiaveE, { chunks: [pezzo(h2, 'DIE')] });
+  c = await chunkCest(h2);
+  ok(c?.eliminato === undefined && c?.driveFileId === 'DIE', 'un collaboratore ricarica un chunk eliminato da altri');
+  r = await togliCest(cest.ownerKey, 'f'.repeat(64));
+  ok(r.status === 404, 'eliminare un chunk mai esistito → 404');
+  const pulizia = () => fetch(`${BASE}/cdn-cgi/handler/scheduled`);
+  await togliCest(cest.ownerKey, h3);
+  r = await pulizia();
+  ok(r.status === 200 && (await chunkCest(h3))?.eliminato === true, 'la pulizia lascia i chunk eliminati da meno di 30 giorni');
+  if (PERSISTENZA) {
+    const vecchio = Date.now() - 31 * 86_400_000;
+    await sql(`UPDATE attachment_chunks SET deleted_at = ${vecchio} WHERE repo_id = '${cest.repoId}' AND hash IN ('${h1}', '${h3}')`);
+    await togliCest(cest.ownerKey, h3);
+    r = await pulizia();
+    ok(r.status === 200 && await chunkCest(h3) === undefined, 'dopo 30 giorni il chunk sparisce, anche se eliminato due volte');
+    ok((await chunkCest(h1))?.eliminato === undefined, 'un chunk ancora usato da un file non viene tolto');
+
+    section('Scenario 9 — Righe rovinate');
+    await sql(`UPDATE attachment_files SET hashes = 'rotto' WHERE repo_id = '${cest.repoId}' AND file_name = 'x.pdf'`);
+    await mandaCest(cest.ownerKey, { files: [{ fileName: 'y.pdf', hashes: [h2], lastModified: 100 }] });
+    d = await indiceCest();
+    ok(d?.files?.map((f) => f.fileName).join() === 'y.pdf', 'una riga rovinata non blocca il resto dell\'indice');
+    r = await mandaCest(chiaveE, { files: [{ fileName: 'x.pdf', hashes: [h2], lastModified: 400 }] });
+    ok(r.status === 200, `riscrivere il file della riga rovinata non dà errore (${r.status})`);
+    await fetch(`${BASE}/api/repos/${cest.repoId}/push`, { method: 'POST', headers: auth(cest.ownerKey), body: JSON.stringify({ parentVersion: 0, database: {} }) });
+    await sql(`UPDATE version_blobs SET data = x'00' WHERE repo_id = '${cest.repoId}'`);
+    r = await fetch(`${BASE}/api/repos/${cest.repoId}/pull`, { headers: auth(cest.ownerKey) });
+    ok(r.status === 500 && /rif\. [0-9a-f]{8}/.test((await j(r))?.error), 'errore imprevisto → 500 con il riferimento');
+  }
+
+  section('Extra — Limiti in byte');
+  const accenti = 'è'.repeat(11 * 1024 * 1024);
+  const aPezzi = (percorso, corpo) => fetch(`${BASE}/api/repos/${cest.repoId}${percorso}`, {
+    method: 'POST', headers: auth(cest.ownerKey), duplex: 'half', body: new Blob([JSON.stringify(corpo)]).stream(),
+  });
+  r = await aPezzi('/push', { parentVersion: 99, database: { dati: accenti } });
+  ok(r.status === 413, `push da 22 MB in 11 milioni di caratteri → 413 (${r.status})`);
+  r = await aPezzi('/attachments/index', { files: [], nota: accenti });
+  ok(r.status === 413, `indice da 22 MB in 11 milioni di caratteri → 413 (${r.status})`);
+
+  section('Extra — Limite di letture per indirizzo');
+  const ipLetture = ipCasuale();
+  const legge = (ip) => fetch(`${BASE}/api/repos/${cest.repoId}/pull?ifVersionNot=0`, { headers: { ...auth('chiave-inventata'), 'CF-Connecting-IP': ip } });
+  let respinte = null;
+  for (let i = 0; i < 40 && !respinte; i++) {
+    respinte = (await Promise.all(Array.from({ length: 20 }, () => legge(ipLetture)))).find((x) => x.status === 429) || null;
+  }
+  ok(respinte?.headers.get('Retry-After'), 'troppe richieste da un indirizzo → 429 + Retry-After');
+  ok((await legge(ipCasuale())).status === 401, 'gli altri indirizzi non sono toccati');
 
   section('Extra — Rate-limit creazione (Fase 5)');
   const rlIp = ipCasuale();

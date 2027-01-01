@@ -1,11 +1,12 @@
 import type { Env } from './types';
-import { err, json, preflight } from './http';
+import { err, json, preflight, tooMany } from './http';
+import { clientIp, prefissoIp } from './ratelimit';
 import { handleCreateRepo, handleDeleteRepo } from './routes/repos';
 import { handlePull } from './routes/pull';
 import { handlePush } from './routes/push';
 import { handleAddMember, handleListMembers, handleRedeemInvite, handleRevokeMember } from './routes/members';
 import { handleGetVersion, handleListVersions } from './routes/versions';
-import { handleDeleteChunk, handleGetIndex, handlePutIndex } from './routes/attachments';
+import { handleDeleteChunk, handleGetIndex, handlePutIndex, svuotaCestino } from './routes/attachments';
 import { handleRealtimeAuth } from './routes/realtime';
 import { handleStatisticheScanner } from './routes/scanner';
 
@@ -23,48 +24,53 @@ export default {
       if (seg[0] !== 'api') return err(404, 'Not found');
 
       if (seg.length === 3 && seg[1] === 'scanner' && seg[2] === 'statistiche' && M === 'POST') {
-        return handleStatisticheScanner(req, env);
+        return await handleStatisticheScanner(req, env);
       }
 
       if (seg[1] === 'repos') {
-        if (seg.length === 2 && M === 'POST') return handleCreateRepo(req, env);
+        if (seg.length === 2 && M === 'POST') return await handleCreateRepo(req, env);
 
         const repoId = seg[2];
         if (!repoId) return err(404, 'Not found');
 
-        if (seg.length === 3 && M === 'DELETE') return handleDeleteRepo(req, env, repoId);
+        const eliminaChunk = seg.length === 6 && seg[3] === 'attachments' && seg[4] === 'chunks' && M === 'DELETE';
+        if (env.LIMITE_IP && !eliminaChunk && !(await env.LIMITE_IP.limit({ key: prefissoIp(clientIp(req)) })).success) {
+          return tooMany('Troppe richieste, riprova tra poco.', 60);
+        }
+
+        if (seg.length === 3 && M === 'DELETE') return await handleDeleteRepo(req, env, repoId);
 
         if (seg.length === 4 && seg[3] === 'pull' && M === 'GET') {
-          return handlePull(req, env, repoId);
+          return await handlePull(req, env, repoId);
         }
         if (seg.length === 4 && seg[3] === 'push' && M === 'POST') {
-          return handlePush(req, env, repoId, ctx);
+          return await handlePush(req, env, repoId, ctx);
         }
         if (seg.length === 4 && seg[3] === 'versions' && M === 'GET') {
-          return handleListVersions(req, env, repoId);
+          return await handleListVersions(req, env, repoId);
         }
         if (seg.length === 5 && seg[3] === 'versions' && M === 'GET') {
-          return handleGetVersion(req, env, repoId, seg[4]);
+          return await handleGetVersion(req, env, repoId, seg[4]);
         }
         if (seg.length === 4 && seg[3] === 'realtime-auth' && M === 'POST') {
-          return handleRealtimeAuth(req, env, repoId);
+          return await handleRealtimeAuth(req, env, repoId);
         }
         if (seg.length === 4 && seg[3] === 'members') {
-          if (M === 'GET') return handleListMembers(req, env, repoId);
-          if (M === 'POST') return handleAddMember(req, env, repoId);
+          if (M === 'GET') return await handleListMembers(req, env, repoId);
+          if (M === 'POST') return await handleAddMember(req, env, repoId);
         }
         if (seg.length === 5 && seg[3] === 'members' && seg[4] === 'redeem' && M === 'POST') {
-          return handleRedeemInvite(req, env, repoId);
+          return await handleRedeemInvite(req, env, repoId);
         }
         if (seg.length === 5 && seg[3] === 'members' && M === 'DELETE') {
-          return handleRevokeMember(req, env, repoId, seg[4]);
+          return await handleRevokeMember(req, env, repoId, seg[4]);
         }
         if (seg.length === 5 && seg[3] === 'attachments' && seg[4] === 'index') {
-          if (M === 'GET') return handleGetIndex(req, env, repoId);
-          if (M === 'POST') return handlePutIndex(req, env, repoId);
+          if (M === 'GET') return await handleGetIndex(req, env, repoId);
+          if (M === 'POST') return await handlePutIndex(req, env, repoId);
         }
-        if (seg.length === 6 && seg[3] === 'attachments' && seg[4] === 'chunks' && M === 'DELETE') {
-          return handleDeleteChunk(req, env, repoId, seg[5]);
+        if (eliminaChunk) {
+          return await handleDeleteChunk(req, env, repoId, seg[5]);
         }
       }
 
@@ -74,5 +80,9 @@ export default {
       console.error(`[${rif}] ${req.method} ${new URL(req.url).pathname}:`, e?.stack || e?.message || e);
       return err(500, `Errore interno del server (rif. ${rif}).`);
     }
+  },
+
+  async scheduled(_evento: ScheduledController, env: Env): Promise<void> {
+    await svuotaCestino(env);
   },
 };

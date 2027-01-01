@@ -1,7 +1,7 @@
 import type { Env } from '../types';
 import { bearer, resolveAuth, rispostaNegata } from '../auth';
 import { pruneVersions, writeVersion } from '../db';
-import { err, json, tooMany } from '../http';
+import { err, json, leggiCorpo, tooMany } from '../http';
 import { enforceRepoLimits } from '../ratelimit';
 import { EVENTO_AGGIORNATO, canaleRepo, pubblica } from '../pusher';
 
@@ -20,8 +20,8 @@ export async function handlePush(req: Request, env: Env, repoId: string, ctx?: E
 
   let body: { parentVersion?: unknown; database?: unknown };
   try {
-    const raw = await req.text();
-    if (raw.length > maxMb * 1024 * 1024) return err(413, `Payload troppo grande (max ${maxMb}MB).`);
+    const raw = await leggiCorpo(req, maxMb * 1024 * 1024);
+    if (raw === null) return err(413, `Payload troppo grande (max ${maxMb}MB).`);
     body = JSON.parse(raw);
   } catch {
     return err(400, 'Body JSON non valido.');

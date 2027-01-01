@@ -1,5 +1,6 @@
 export interface Env {
   DB: D1Database;
+  LIMITE_IP?: RateLimit;
   MAX_VERSIONS: string;
   MAX_PUSH_MB: string;
   MAX_REPO_MB?: string;
