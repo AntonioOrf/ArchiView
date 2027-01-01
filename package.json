@@ -108,7 +108,7 @@
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "@tailwindcss/cli": "^4.3.0",
-    "@types/archiver": "^7.0.0",
+    "@types/archiver": "^8.0.0",
     "@types/node": "^26.6.12",
     "dompurify": "^3.4.17",
     "electron": "^45.8.2",
