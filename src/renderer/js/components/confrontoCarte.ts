@@ -278,7 +278,7 @@
                 if (!ricerca.contains(document.activeElement)) _ccChiudiRisultati(lato);
             }));
         }
-        if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
-        if (window.lucide) lucide.createIcons({ nodes: [_ccEl('confronto-modal')] });
+        window.applicaTraduzioniHtml();
+        lucide.createIcons({ nodes: [_ccEl('confronto-modal')] });
     });
 })();

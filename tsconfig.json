@@ -10,6 +10,7 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "noImplicitAny": false,
+    "noUnusedLocals": true,
     "types": ["node"]
   },
   "include": ["src/**/*.ts"],

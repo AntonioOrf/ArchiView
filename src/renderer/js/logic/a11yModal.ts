@@ -149,7 +149,7 @@
         if (editor) {
             editor.setAttribute('role', 'textbox');
             editor.setAttribute('aria-multiline', 'true');
-            editor.setAttribute('aria-label', window.t ? window.t('transcription_editor_label', 'Testo della trascrizione') : 'Testo della trascrizione');
+            editor.setAttribute('aria-label', window.t('transcription_editor_label', 'Testo della trascrizione'));
         }
         const sotto = () => {
             const main = document.querySelector('body > div main');

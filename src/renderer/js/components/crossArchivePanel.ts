@@ -1,7 +1,3 @@
-function _caT(id, fallback) {
-    return typeof window.t === 'function' ? window.t(id, fallback) : fallback;
-}
-
 const _CA_CHIAVE_LS = 'archiview.ricercaAltriArchivi';
 const _CA_DEBOUNCE_MS = 300;
 const _CA_VALIDITA_MS = 30_000;
@@ -30,14 +26,14 @@ function _caEl(tag, classe?, testo?) {
 }
 
 function _caEtichettaCampo(r) {
-    if (r.campo === '#trascrizione') return _caT('cross_field_transcription', 'Trascrizione');
-    if (r.campo === '#ocr') return _caT('cross_field_ocr', 'Testo riconosciuto (OCR)');
-    if (r.campo === '#regioni') return _caT('cross_field_regions', 'Note delle regioni');
-    if (r.campo === '#tags') return _caT('th_tags', 'Tag');
-    if (r.campo === 'segnatura') return _caT('field_segnatura', 'Segnatura');
-    if (r.campo === 'anagrafica') return _caT('auth_title', 'Persone e luoghi');
+    if (r.campo === '#trascrizione') return window.t('cross_field_transcription', 'Trascrizione');
+    if (r.campo === '#ocr') return window.t('cross_field_ocr', 'Testo riconosciuto (OCR)');
+    if (r.campo === '#regioni') return window.t('cross_field_regions', 'Note delle regioni');
+    if (r.campo === '#tags') return window.t('th_tags', 'Tag');
+    if (r.campo === 'segnatura') return window.t('field_segnatura', 'Segnatura');
+    if (r.campo === 'anagrafica') return window.t('auth_title', 'Persone e luoghi');
     if (r.campoLabel) return r.campoLabel;
-    return typeof window.etichettaCampo === 'function' ? window.etichettaCampo(r.campo) : r.campo;
+    return window.etichettaCampo(r.campo);
 }
 
 window.impostaRicercaAltriArchivi = function(attiva) {
@@ -49,7 +45,7 @@ window.impostaRicercaAltriArchivi = function(attiva) {
 
 window.aggiornaRicercaAltriArchivi = function(forza) {
     const sezione = document.getElementById('altri-archivi');
-    if (!sezione || !window.apiBrowser || typeof window.apiBrowser.crossArchiveSearch !== 'function') return;
+    if (!sezione) return;
     const testo = _caTestoRicerca();
     if (!_caAttiva() || !testo) {
         clearTimeout(_caTimer);
@@ -68,7 +64,7 @@ window.aggiornaRicercaAltriArchivi = function(forza) {
 async function _caCerca(testo, cursore, ripetuta = false) {
     const seq = ++_caSeq;
     _caUltima = { chiave: testo, quando: Date.now() };
-    if (!cursore) _caImpostaStato(_caT('cross_searching', 'Ricerca negli altri archivi…'), true);
+    if (!cursore) _caImpostaStato(window.t('cross_searching', 'Ricerca negli altri archivi…'), true);
     let r;
     try {
         r = await window.apiBrowser.crossArchiveSearch({ testo, cursore, limite: _CA_PAGINA });
@@ -79,7 +75,7 @@ async function _caCerca(testo, cursore, ripetuta = false) {
     if (!r || !r.ok) {
         if (r && r.annullata) { if (!ripetuta) return _caCerca(testo, cursore, true); return; }
         _caUltima = { chiave: '', quando: 0 };
-        _caImpostaStato(_caT('cross_error', 'Ricerca negli altri archivi non riuscita: {var0}').replace('{var0}', (r && r.error) || '?'));
+        _caImpostaStato(window.t('cross_error', 'Ricerca negli altri archivi non riuscita: {var0}').replace('{var0}', (r && r.error) || '?'));
         return;
     }
     if (r.cursoreScaduto) return _caCerca(testo, null);
@@ -126,15 +122,15 @@ function _caDisegna() {
     }
 
     if (s.archivi.length === 0) {
-        _caImpostaStato(_caT('cross_no_archives', 'Nessun altro archivio recente: gli archivi aperti almeno una volta in ArchiView compaiono qui.'));
+        _caImpostaStato(window.t('cross_no_archives', 'Nessun altro archivio recente: gli archivi aperti almeno una volta in ArchiView compaiono qui.'));
     } else if (s.totale === 0) {
-        _caImpostaStato(_caT('cross_none', 'Nessuna scheda negli altri archivi ({var0} consultati).').replace('{var0}', String(consultabili.length)));
+        _caImpostaStato(window.t('cross_none', 'Nessuna scheda negli altri archivi ({var0} consultati).').replace('{var0}', String(consultabili.length)));
     } else {
         const testo = s.totale === 1
-            ? _caT('cross_found_one', '1 scheda in un altro archivio')
-            : _caT('cross_found_many', '{var0} schede in {var1} altri archivi')
+            ? window.t('cross_found_one', '1 scheda in un altro archivio')
+            : window.t('cross_found_many', '{var0} schede in {var1} altri archivi')
                 .replace('{var0}', String(s.totale)).replace('{var1}', String(perArchivio.size));
-        _caImpostaStato(testo + (s.troncato ? ' — ' + _caT('cross_truncated', 'troppi risultati, restringi la ricerca') : ''));
+        _caImpostaStato(testo + (s.troncato ? ' — ' + window.t('cross_truncated', 'troppi risultati, restringi la ricerca') : ''));
     }
 
     const frammento = document.createDocumentFragment();
@@ -147,12 +143,12 @@ function _caDisegna() {
     const assenti = s.archivi.filter(a => !a.raggiungibile);
     if (assenti.length) {
         const p = _caEl('p', 'altri-archivi-assenti text-xs text-stone-500 dark:text-stone-400 mt-3');
-        p.textContent = _caT('cross_unreachable', 'Non raggiungibili (cartella spostata o disco scollegato): {var0}')
+        p.textContent = window.t('cross_unreachable', 'Non raggiungibili (cartella spostata o disco scollegato): {var0}')
             .replace('{var0}', assenti.map(a => a.nome).join(', '));
         frammento.appendChild(p);
     }
     lista.appendChild(frammento);
-    if (window.lucide) lucide.createIcons({ nodes: [lista] });
+    lucide.createIcons({ nodes: [lista] });
 
     if (altri) altri.classList.toggle('hidden', !s.cursore);
 }
@@ -166,13 +162,13 @@ function _caGruppo(archivio, risultati) {
     icona.setAttribute('aria-hidden', 'true');
     titolo.appendChild(icona);
     titolo.appendChild(_caEl('span', 'truncate', archivio.nome));
-    if (archivio.tipo === 'shared') titolo.appendChild(_caEl('span', 'card-badge', _caT('cross_shared', 'condiviso')));
+    if (archivio.tipo === 'shared') titolo.appendChild(_caEl('span', 'card-badge', window.t('cross_shared', 'condiviso')));
     titolo.appendChild(_caEl('span', 'altri-archivi-conteggio tabular-nums', String(risultati.length)));
     gruppo.appendChild(titolo);
 
     if (archivio.futuro) {
         gruppo.appendChild(_caEl('p', 'text-xs text-stone-500 dark:text-stone-400 mb-1',
-            _caT('cross_future', 'Creato con una versione più recente di ArchiView: alcuni campi potrebbero mancare.')));
+            window.t('cross_future', 'Creato con una versione più recente di ArchiView: alcuni campi potrebbero mancare.')));
     }
 
     const ul = _caEl('ul', 'altri-archivi-elenco');
@@ -188,7 +184,7 @@ function _caRiga(archivio, r) {
     btn.dataset.scheda = r.schedaId;
 
     const testa = _caEl('span', 'altri-archivi-testa');
-    testa.appendChild(_caEl('span', 'altri-archivi-segnatura', r.segnatura || _caT('cross_no_shelfmark', '(senza segnatura)')));
+    testa.appendChild(_caEl('span', 'altri-archivi-segnatura', r.segnatura || window.t('cross_no_shelfmark', '(senza segnatura)')));
     if (r.tipoNome) testa.appendChild(_caEl('span', 'altri-archivi-tipo', r.tipoNome));
     btn.appendChild(testa);
 
@@ -199,7 +195,7 @@ function _caRiga(archivio, r) {
     corpo.appendChild(document.createTextNode(r.estratto.dopo));
     btn.appendChild(corpo);
 
-    btn.setAttribute('aria-label', _caT('cross_open_preview', 'Apri l\'anteprima di {var0} ({var1})')
+    btn.setAttribute('aria-label', window.t('cross_open_preview', 'Apri l\'anteprima di {var0} ({var1})')
         .replace('{var0}', r.segnatura || r.schedaId).replace('{var1}', archivio.nome));
     btn.onclick = () => window.apriAnteprimaAltroArchivio(r.archivioId, r.schedaId);
     li.appendChild(btn);
@@ -225,7 +221,7 @@ window.apriAnteprimaAltroArchivio = async function(archivioId, schedaId) {
     _caAnteprima = null;
     const btnCopia = document.getElementById('altro-archivio-copia');
     if (btnCopia) btnCopia.classList.add('hidden');
-    document.getElementById('altro-archivio-titolo').textContent = _caT('cross_loading', 'Caricamento…');
+    document.getElementById('altro-archivio-titolo').textContent = window.t('cross_loading', 'Caricamento…');
     document.getElementById('altro-archivio-sottotitolo').textContent = '';
     corpo.innerHTML = '';
     modal.classList.remove('hidden-tab');
@@ -238,7 +234,7 @@ window.apriAnteprimaAltroArchivio = async function(archivioId, schedaId) {
     }
     if (modal.classList.contains('hidden-tab')) return;
     if (!r || !r.ok) {
-        document.getElementById('altro-archivio-titolo').textContent = _caT('cross_preview_error', 'Anteprima non disponibile');
+        document.getElementById('altro-archivio-titolo').textContent = window.t('cross_preview_error', 'Anteprima non disponibile');
         corpo.appendChild(_caEl('p', 'text-sm text-stone-600 dark:text-stone-300', (r && r.error) || ''));
         return;
     }
@@ -247,7 +243,7 @@ window.apriAnteprimaAltroArchivio = async function(archivioId, schedaId) {
 
 function _caTestoValore(def, v) {
     if (v === null || v === undefined || v === '') return '';
-    if (typeof v === 'boolean') return window.testoBooleano ? window.testoBooleano(v) : String(v);
+    if (typeof v === 'boolean') return window.testoBooleano(v);
     if (Array.isArray(v)) {
         return v.map(el => {
             if (el && typeof el === 'object') return [el.k, el.v !== undefined ? el.v : el.nome].filter(Boolean).join(': ');
@@ -260,11 +256,11 @@ function _caTestoValore(def, v) {
 
 function _caDisegnaAnteprima(r, corpo) {
     const m = r.scheda;
-    document.getElementById('altro-archivio-titolo').textContent = m.segnatura || _caT('cross_no_shelfmark', '(senza segnatura)');
+    document.getElementById('altro-archivio-titolo').textContent = m.segnatura || window.t('cross_no_shelfmark', '(senza segnatura)');
     document.getElementById('altro-archivio-sottotitolo').textContent = [
         r.archivio.nome,
         r.tipo && r.tipo.nome ? r.tipo.nome : m.tipoDocumento,
-        _caT('cross_read_only', 'sola lettura')
+        window.t('cross_read_only', 'sola lettura')
     ].filter(Boolean).join(' · ');
 
     const defs = window.Model.campiDellaScheda(m, r.tipo, typeof CONFIG_CAMPI !== 'undefined' ? CONFIG_CAMPI : undefined);
@@ -282,20 +278,20 @@ function _caDisegnaAnteprima(r, corpo) {
     for (const d of defs) {
         if (d.tipo === 'attachments') continue;
         mostrati.add(d.id);
-        aggiungi(d.label || (window.etichettaCampo ? window.etichettaCampo(d.id) : d.id), _caTestoValore(d, m[d.id]), d.id);
+        aggiungi(d.label || window.etichettaCampo(d.id), _caTestoValore(d, m[d.id]), d.id);
     }
     const servizio = new Set(window.Model.CHIAVI_SERVIZIO);
     for (const k of Object.keys(m)) {
         if (servizio.has(k) || mostrati.has(k)) continue;
-        aggiungi(window.etichettaCampo ? window.etichettaCampo(k) : k, _caTestoValore(null, m[k]), k);
+        aggiungi(window.etichettaCampo(k), _caTestoValore(null, m[k]), k);
     }
     const tags = window.Model.tags ? window.Model.tags(m) : [];
-    if (tags.length) aggiungi(_caT('th_tags', 'Tag'), tags.join(', '));
+    if (tags.length) aggiungi(window.t('th_tags', 'Tag'), tags.join(', '));
     if (dl.childNodes.length) corpo.appendChild(dl);
-    else corpo.appendChild(_caEl('p', 'text-sm italic text-stone-500', _caT('cross_preview_empty', 'Nessun campo compilato.')));
+    else corpo.appendChild(_caEl('p', 'text-sm italic text-stone-500', window.t('cross_preview_empty', 'Nessun campo compilato.')));
 
     _caDisegnaAllegati(r, corpo);
-    if (window.lucide) lucide.createIcons({ nodes: [corpo] });
+    lucide.createIcons({ nodes: [corpo] });
 
     _caAnteprima = r;
     const copia = document.getElementById('altro-archivio-copia');
@@ -311,15 +307,15 @@ function _caAzioniCampo(etichetta, testo, campoId, valore, formAperto) {
     const box = _caEl('span', 'altri-archivi-azioni');
     const copia = _caEl('button', 'btn btn-ghost btn-icon altri-archivi-azione') as HTMLButtonElement;
     copia.type = 'button';
-    copia.title = _caT('cross_copy_value', 'Copia il valore');
-    copia.setAttribute('aria-label', _caT('cross_copy_value', 'Copia il valore') + ': ' + etichetta);
+    copia.title = window.t('cross_copy_value', 'Copia il valore');
+    copia.setAttribute('aria-label', window.t('cross_copy_value', 'Copia il valore') + ': ' + etichetta);
     copia.innerHTML = '<i data-lucide="copy" class="w-3.5 h-3.5"></i>';
     copia.onclick = async () => {
         try {
             await navigator.clipboard.writeText(testo);
-            mostraMessaggio(_caT('cross_value_copied', 'Valore copiato: incollalo dove serve.'), 'success');
+            mostraMessaggio(window.t('cross_value_copied', 'Valore copiato: incollalo dove serve.'), 'success');
         } catch (e) {
-            mostraMessaggio(_caT('cross_copy_failed', 'Copia negli appunti non riuscita.'), 'error');
+            mostraMessaggio(window.t('cross_copy_failed', 'Copia negli appunti non riuscita.'), 'error');
         }
     };
     box.appendChild(copia);
@@ -329,8 +325,8 @@ function _caAzioniCampo(etichetta, testo, campoId, valore, formAperto) {
         const ins = _caEl('button', 'btn btn-ghost btn-icon altri-archivi-azione') as HTMLButtonElement;
         ins.type = 'button';
         ins.dataset.inserisci = campoId;
-        ins.title = _caT('cross_insert_value', 'Inserisci nella scheda aperta');
-        ins.setAttribute('aria-label', _caT('cross_insert_value', 'Inserisci nella scheda aperta') + ': ' + etichetta);
+        ins.title = window.t('cross_insert_value', 'Inserisci nella scheda aperta');
+        ins.setAttribute('aria-label', window.t('cross_insert_value', 'Inserisci nella scheda aperta') + ': ' + etichetta);
         ins.innerHTML = '<i data-lucide="corner-down-left" class="w-3.5 h-3.5"></i>';
         ins.onclick = () => _caInserisciNelForm(campoId, valore, testo, etichetta);
         box.appendChild(ins);
@@ -341,7 +337,7 @@ function _caAzioniCampo(etichetta, testo, campoId, valore, formAperto) {
 function _caControlloForm(campoId) {
     const lista = document.getElementById('container-' + campoId);
     if (lista) return { tipo: 'lista', el: lista };
-    const id = typeof window.idControlloCampo === 'function' ? window.idControlloCampo(campoId) : null;
+    const id = window.idControlloCampo(campoId);
     const el = id ? document.getElementById(id) as any : null;
     if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && el.type !== 'checkbox' && el.type !== 'file') return { tipo: 'campo', el };
     return null;
@@ -359,7 +355,7 @@ function _caInserisciNelForm(campoId, valore, testo, etichetta) {
             window.aggiungiElementoDinamico(campoId, conf.keyPlaceholder || '', conf.valPlaceholder || '', e.k || '', e.v !== undefined ? e.v : (e.nome || ''));
         }
         segnaModificato();
-        mostraMessaggio(_caT('cross_value_inserted', 'Inserito in "{var0}".').replace('{var0}', etichetta), 'success');
+        mostraMessaggio(window.t('cross_value_inserted', 'Inserito in "{var0}".').replace('{var0}', etichetta), 'success');
         return;
     }
     const el = c.el;
@@ -369,10 +365,10 @@ function _caInserisciNelForm(campoId, valore, testo, etichetta) {
         el.dispatchEvent(new Event('input', { bubbles: true }));
         el.dispatchEvent(new Event('change', { bubbles: true }));
         segnaModificato();
-        mostraMessaggio(_caT('cross_value_inserted', 'Inserito in "{var0}".').replace('{var0}', etichetta), 'success');
+        mostraMessaggio(window.t('cross_value_inserted', 'Inserito in "{var0}".').replace('{var0}', etichetta), 'success');
     };
     if (String(el.value || '').trim() && String(el.value) !== nuovo) {
-        window.mostraBottomConfirm(_caT('cross_insert_overwrite', 'Il campo "{var0}" è già compilato: sostituirne il contenuto?').replace('{var0}', etichetta), scrivi);
+        window.mostraBottomConfirm(window.t('cross_insert_overwrite', 'Il campo "{var0}" è già compilato: sostituirne il contenuto?').replace('{var0}', etichetta), scrivi);
     } else {
         scrivi();
     }
@@ -399,13 +395,13 @@ window.apriCopiaAltroArchivio = async function() {
     const modal = document.getElementById('copia-archivio-modal');
     if (!r || !modal) return;
     const tipi = appData.tipiDocumento || [];
-    const ultimo = typeof leggiUltimoTipoDocumento === 'function' ? leggiUltimoTipoDocumento() : null;
+    const ultimo = leggiUltimoTipoDocumento();
     const tipo = window.CopiaScheda.tipoCorrispondente(r.tipo, tipi) ||
         (ultimo && tipi.some(t => t.id === ultimo) ? ultimo : (tipi[0] && tipi[0].id));
     _caCopia = { tipo, allegati: false, inCorso: false };
 
-    document.getElementById('copia-archivio-origine').textContent = _caT('cross_copy_from', 'Da: {var0} · {var1}')
-        .replace('{var0}', r.archivio.nome).replace('{var1}', r.scheda.segnatura || _caT('cross_no_shelfmark', '(senza segnatura)'));
+    document.getElementById('copia-archivio-origine').textContent = window.t('cross_copy_from', 'Da: {var0} · {var1}')
+        .replace('{var0}', r.archivio.nome).replace('{var1}', r.scheda.segnatura || window.t('cross_no_shelfmark', '(senza segnatura)'));
 
     const select = document.getElementById('copia-archivio-tipo') as HTMLSelectElement;
     select.innerHTML = '';
@@ -424,8 +420,8 @@ window.apriCopiaAltroArchivio = async function() {
     box.disabled = copiabili.length === 0;
     const byte = copiabili.reduce((s, a) => s + a.byte, 0);
     etichetta.textContent = copiabili.length
-        ? _caT('cross_copy_attachments', 'Copia anche gli allegati ({var0} file, {var1})').replace('{var0}', String(copiabili.length)).replace('{var1}', _caDimensione(byte))
-        : _caT('cross_copy_no_attachments', 'Nessun allegato da copiare su questo computer');
+        ? window.t('cross_copy_attachments', 'Copia anche gli allegati ({var0} file, {var1})').replace('{var0}', String(copiabili.length)).replace('{var1}', _caDimensione(byte))
+        : window.t('cross_copy_no_attachments', 'Nessun allegato da copiare su questo computer');
 
     const avviso = document.getElementById('copia-archivio-visibilita');
     avviso.classList.add('hidden');
@@ -463,7 +459,7 @@ function _caOpzioniCopia(autore, nuovoId, allegatiCopiati) {
         ora: Date.now(),
         nuovoId,
         baseConf: typeof CONFIG_CAMPI !== 'undefined' ? CONFIG_CAMPI : undefined,
-        etichetta: (id) => (window.etichettaCampo ? window.etichettaCampo(id) : id),
+        etichetta: (id) => window.etichettaCampo(id),
         copiaAllegati: _caCopia.allegati,
         allegatiCopiati
     };
@@ -479,34 +475,34 @@ function _caRiepilogoCopia() {
 
     ul.innerHTML = '';
     const voce = (testo, classe?) => ul.appendChild(_caEl('li', classe || '', testo));
-    voce(_caT('cross_copy_type', 'Tipo di documento: {var0}').replace('{var0}', piano.tipo.nome));
+    voce(window.t('cross_copy_type', 'Tipo di documento: {var0}').replace('{var0}', piano.tipo.nome));
     voce(window.cartellaAttuale
-        ? _caT('cross_copy_folder', 'Cartella: {var0}').replace('{var0}', window.cartellaAttuale)
-        : _caT('cross_copy_root', 'Cartella: radice dell\'archivio'));
+        ? window.t('cross_copy_folder', 'Cartella: {var0}').replace('{var0}', window.cartellaAttuale)
+        : window.t('cross_copy_root', 'Cartella: radice dell\'archivio'));
     if (piano.campiPropri.length === 1) {
-        voce(_caT('cross_copy_own_field_one', 'Un campo diventa campo proprio della scheda: {var0}').replace('{var0}', piano.campiPropri[0].label));
+        voce(window.t('cross_copy_own_field_one', 'Un campo diventa campo proprio della scheda: {var0}').replace('{var0}', piano.campiPropri[0].label));
     } else if (piano.campiPropri.length) {
-        voce(_caT('cross_copy_own_fields', '{var0} campi diventano campi propri della scheda: {var1}')
+        voce(window.t('cross_copy_own_fields', '{var0} campi diventano campi propri della scheda: {var1}')
             .replace('{var0}', String(piano.campiPropri.length)).replace('{var1}', piano.campiPropri.map(c => c.label).join(', ')));
     }
     if (piano.anagrafica.length) {
-        const nomi = piano.anagrafica.map(a => a.nome + ' (' + (a.esistente ? _caT('cross_copy_known', 'già in questo archivio') : _caT('cross_copy_new', 'nuovo')) + ')');
-        voce(_caT('cross_copy_people', 'Persone e luoghi: {var0}').replace('{var0}', nomi.join(', ')));
+        const nomi = piano.anagrafica.map(a => a.nome + ' (' + (a.esistente ? window.t('cross_copy_known', 'già in questo archivio') : window.t('cross_copy_new', 'nuovo')) + ')');
+        voce(window.t('cross_copy_people', 'Persone e luoghi: {var0}').replace('{var0}', nomi.join(', ')));
     }
     if (piano.vociNuove.length) {
-        voce(_caT('cross_copy_authority', 'Grafia e note dall\'anagrafica di origine: {var0}').replace('{var0}', piano.vociNuove.map(v => v.grafia).join(', ')));
+        voce(window.t('cross_copy_authority', 'Grafia e note dall\'anagrafica di origine: {var0}').replace('{var0}', piano.vociNuove.map(v => v.grafia).join(', ')));
     }
-    if (piano.tagNuovi.length) voce(_caT('cross_copy_tags', 'Tag nuovi: {var0}').replace('{var0}', piano.tagNuovi.join(', ')));
-    if (piano.rimandi) voce(_caT('cross_copy_links', '{var0} rimandi a schede dell\'archivio di origine').replace('{var0}', String(piano.rimandi)));
+    if (piano.tagNuovi.length) voce(window.t('cross_copy_tags', 'Tag nuovi: {var0}').replace('{var0}', piano.tagNuovi.join(', ')));
+    if (piano.rimandi) voce(window.t('cross_copy_links', '{var0} rimandi a schede dell\'archivio di origine').replace('{var0}', String(piano.rimandi)));
     const a = piano.allegati;
     if (_caCopia.allegati && (a.copiati || a.remoti || a.mancanti)) {
-        voce(_caT('cross_copy_att_summary', 'Allegati: {var0} copiati, {var1} IIIF, {var2} non presenti su questo computer')
+        voce(window.t('cross_copy_att_summary', 'Allegati: {var0} copiati, {var1} IIIF, {var2} non presenti su questo computer')
             .replace('{var0}', String(a.copiati)).replace('{var1}', String(a.remoti)).replace('{var2}', String(a.mancanti)));
     }
-    if (piano.avvisi.includes('trascrizione_senza_allegati')) voce(_caT('cross_copy_transcription', 'Senza allegati la trascrizione resta sulla scheda, in un unico testo.'), 'text-stone-500');
-    if (piano.avvisi.includes('trascrizioni_in_campo')) voce(_caT('cross_copy_transcriptions_field', 'Le trascrizioni delle carte non copiate vanno nel campo "Trascrizioni delle carte non copiate".'), 'text-stone-500');
-    if (piano.avvisi.includes('vocabolario_esplicitato')) voce(_caT('cross_copy_vocab', 'I valori dei vocabolari di origine vengono scritti nei campi copiati: i vocabolari di questo archivio non cambiano.'), 'text-stone-500');
-    voce(_caT('cross_copy_provenance', 'La copia ricorda da dove viene e non cambia se l\'originale viene modificato.'), 'text-stone-500');
+    if (piano.avvisi.includes('trascrizione_senza_allegati')) voce(window.t('cross_copy_transcription', 'Senza allegati la trascrizione resta sulla scheda, in un unico testo.'), 'text-stone-500');
+    if (piano.avvisi.includes('trascrizioni_in_campo')) voce(window.t('cross_copy_transcriptions_field', 'Le trascrizioni delle carte non copiate vanno nel campo "Trascrizioni delle carte non copiate".'), 'text-stone-500');
+    if (piano.avvisi.includes('vocabolario_esplicitato')) voce(window.t('cross_copy_vocab', 'I valori dei vocabolari di origine vengono scritti nei campi copiati: i vocabolari di questo archivio non cambiano.'), 'text-stone-500');
+    voce(window.t('cross_copy_provenance', 'La copia ricorda da dove viene e non cambia se l\'originale viene modificato.'), 'text-stone-500');
 }
 
 window.confermaCopiaAltroArchivio = async function() {
@@ -525,12 +521,10 @@ window.confermaCopiaAltroArchivio = async function() {
         const errori = [];
         const daCopiare = _caCopia.allegati ? _caAllegatiCopiabili(r).map(a => a.posizione) : [];
         if (daCopiare.length) {
-            progresso.textContent = _caT('cross_copy_progress', 'Copia degli allegati: {var0} di {var1}…').replace('{var0}', '0').replace('{var1}', String(daCopiare.length));
-            if (window.apiBrowser.onCrossArchiveCopiaProgresso) {
-                stacca = window.apiBrowser.onCrossArchiveCopiaProgresso((p) => {
-                    progresso.textContent = _caT('cross_copy_progress', 'Copia degli allegati: {var0} di {var1}…').replace('{var0}', String(p.fatti)).replace('{var1}', String(p.totale));
-                });
-            }
+            progresso.textContent = window.t('cross_copy_progress', 'Copia degli allegati: {var0} di {var1}…').replace('{var0}', '0').replace('{var1}', String(daCopiare.length));
+            stacca = window.apiBrowser.onCrossArchiveCopiaProgresso((p) => {
+                progresso.textContent = window.t('cross_copy_progress', 'Copia degli allegati: {var0} di {var1}…').replace('{var0}', String(p.fatti)).replace('{var1}', String(p.totale));
+            });
             const esito = await window.apiBrowser.crossArchiveCopiaAllegati(r.archivio.id, String(r.scheda.id), daCopiare, nuovoId);
             if (!esito || !esito.ok) throw new Error((esito && esito.error) || 'copia allegati');
             for (const c of esito.copiati) allegatiCopiati[c.posizione] = { nome: c.nome, hash: c.hash };
@@ -545,12 +539,12 @@ window.confermaCopiaAltroArchivio = async function() {
         };
         const annulla = async () => {
             await window.annullaCreazione([nuovoId]);
-            if (typeof renderMain === 'function') renderMain(false);
+            renderMain(false);
         };
         await applica();
         if (window.gestoreAnnullamento) {
             window.gestoreAnnullamento.registraAzione(
-                _caT('cross_copy_undo', 'Copia di {var0} da {var1}').replace('{var0}', piano.scheda.segnatura || nuovoId).replace('{var1}', r.archivio.nome),
+                window.t('cross_copy_undo', 'Copia di {var0} da {var1}').replace('{var0}', piano.scheda.segnatura || nuovoId).replace('{var1}', r.archivio.nome),
                 annulla, applica
             );
         }
@@ -558,20 +552,20 @@ window.confermaCopiaAltroArchivio = async function() {
         _caCopia.inCorso = false;
         window.chiudiCopiaAltroArchivio();
         window.chiudiAnteprimaAltroArchivio();
-        if (typeof aggiornaSelectCartelle === 'function') aggiornaSelectCartelle();
-        if (typeof renderSidebar === 'function') renderSidebar();
-        if (typeof renderMain === 'function') renderMain(false);
+        aggiornaSelectCartelle();
+        renderSidebar();
+        renderMain(false);
         mostraMessaggio(
-            _caT('cross_copy_done', 'Scheda copiata in questo archivio.') +
-                (errori.length ? ' ' + _caT('cross_copy_some_failed', '{var0} allegati non copiati.').replace('{var0}', String(errori.length)) : ''),
+            window.t('cross_copy_done', 'Scheda copiata in questo archivio.') +
+                (errori.length ? ' ' + window.t('cross_copy_some_failed', '{var0} allegati non copiati.').replace('{var0}', String(errori.length)) : ''),
             errori.length ? 'info' : 'success',
             () => window.gestoreAnnullamento && window.gestoreAnnullamento.annullaUltimaAzione()
         );
-        if (window.rivelaRecordNellaGriglia && !document.getElementById('view-list')?.classList.contains('hidden-tab')) window.rivelaRecordNellaGriglia(nuovoId);
+        if (!document.getElementById('view-list')?.classList.contains('hidden-tab')) window.rivelaRecordNellaGriglia(nuovoId);
     } catch (e) {
         console.error('Copia da un altro archivio non riuscita:', e);
         progresso.textContent = '';
-        mostraMessaggio(_caT('cross_copy_failed_all', 'Copia non riuscita: {var0}').replace('{var0}', e && e.message ? e.message : String(e)), 'error');
+        mostraMessaggio(window.t('cross_copy_failed_all', 'Copia non riuscita: {var0}').replace('{var0}', e && e.message ? e.message : String(e)), 'error');
     } finally {
         if (stacca) stacca();
         if (_caCopia) _caCopia.inCorso = false;
@@ -587,8 +581,8 @@ function _caDisegnaAllegati(r, corpo) {
 
     const sezione = _caEl('section', 'mt-4');
     sezione.appendChild(_caEl('h4', 'altri-archivi-sottotitolo', allegati.length
-        ? _caT('cross_attachments', 'Allegati ({var0})').replace('{var0}', String(allegati.length))
-        : _caT('cross_field_transcription', 'Trascrizione')));
+        ? window.t('cross_attachments', 'Allegati ({var0})').replace('{var0}', String(allegati.length))
+        : window.t('cross_field_transcription', 'Trascrizione')));
 
     allegati.forEach((a, i) => {
         if (!a) return;
@@ -601,7 +595,7 @@ function _caDisegnaAllegati(r, corpo) {
             img.className = 'altri-archivi-immagine';
             blocco.appendChild(img);
             _caCaricaImmagine(r.archivio.id, m.id, i, img, blocco);
-        } else if (a.remoto && a.iiif && window.srcAllegato) {
+        } else if (a.remoto && a.iiif) {
             const img = document.createElement('img');
             img.alt = nome;
             img.className = 'altri-archivi-immagine';
@@ -609,11 +603,11 @@ function _caDisegnaAllegati(r, corpo) {
             img.src = window.srcAllegato(a, { lato: 800 });
             blocco.appendChild(img);
         } else if (a.tipo === 'pdf') {
-            blocco.appendChild(_caEl('p', 'text-xs text-stone-500', _caT('cross_pdf_hint', 'PDF: si apre dal suo archivio.')));
+            blocco.appendChild(_caEl('p', 'text-xs text-stone-500', window.t('cross_pdf_hint', 'PDF: si apre dal suo archivio.')));
         }
         if (a.trascrizione) {
             const det = document.createElement('details');
-            det.appendChild(_caEl('summary', 'text-xs cursor-pointer', _caT('cross_field_transcription', 'Trascrizione')));
+            det.appendChild(_caEl('summary', 'text-xs cursor-pointer', window.t('cross_field_transcription', 'Trascrizione')));
             const testo = _caEl('div', 'altri-archivi-trascrizione');
             testo.innerHTML = window.sanitizeHTML(a.trascrizione);
             det.appendChild(testo);
@@ -702,22 +696,22 @@ window.renderRimandiEsterniForm = async function() {
     if (seq !== _caSeqRimandi) return;
 
     box.innerHTML = '';
-    if (!rimandi.length) box.appendChild(_caEl('p', 'text-xs text-stone-400 italic', _caT('cross_links_none', 'Nessun rimando.')));
+    if (!rimandi.length) box.appendChild(_caEl('p', 'text-xs text-stone-400 italic', window.t('cross_links_none', 'Nessun rimando.')));
     for (const rif of rimandi) box.appendChild(_caRigaRimando(rif, _caRisolviArchivio(rif, archivi)));
     _caDisegnaProvenienza(archivi);
-    if (window.lucide) lucide.createIcons({ nodes: [box, document.getElementById('form-provenienza')] });
+    lucide.createIcons({ nodes: [box, document.getElementById('form-provenienza')] });
 };
 
 function _caRigaRimando(rif, archivio) {
     const riga = _caEl('div', 'rel-riga');
     riga.dataset.rimando = rif.archivioId + ':' + rif.schedaId;
-    riga.appendChild(_caEl('span', 'rel-tipo', rif.tipo || _caT('link_generic', 'collegata a')));
+    riga.appendChild(_caEl('span', 'rel-tipo', rif.tipo || window.t('link_generic', 'collegata a')));
     const testo = _caEl('span', 'truncate min-w-0');
-    const seg = _caEl('span', 'font-semibold', rif.segnatura || _caT('cross_no_shelfmark', '(senza segnatura)'));
+    const seg = _caEl('span', 'font-semibold', rif.segnatura || window.t('cross_no_shelfmark', '(senza segnatura)'));
     seg.translate = false;
     testo.appendChild(seg);
     testo.appendChild(document.createTextNode(' · ' + (archivio ? archivio.nome : (rif.archivioNome || rif.archivioId))));
-    if (!archivio) testo.appendChild(_caEl('span', 'italic text-stone-400', ' — ' + _caT('cross_links_unavailable', 'archivio non disponibile su questo computer')));
+    if (!archivio) testo.appendChild(_caEl('span', 'italic text-stone-400', ' — ' + window.t('cross_links_unavailable', 'archivio non disponibile su questo computer')));
     riga.appendChild(testo);
 
     const azioni = _caEl('span', 'ml-auto flex shrink-0');
@@ -725,8 +719,8 @@ function _caRigaRimando(rif, archivio) {
         const apri = _caEl('button', 'btn btn-ghost btn-icon') as HTMLButtonElement;
         apri.type = 'button';
         apri.dataset.apriRimando = '1';
-        apri.title = _caT('cross_links_open', 'Apri l\'anteprima');
-        apri.setAttribute('aria-label', _caT('cross_links_open', 'Apri l\'anteprima') + ': ' + (rif.segnatura || rif.schedaId));
+        apri.title = window.t('cross_links_open', 'Apri l\'anteprima');
+        apri.setAttribute('aria-label', window.t('cross_links_open', 'Apri l\'anteprima') + ': ' + (rif.segnatura || rif.schedaId));
         apri.innerHTML = '<i data-lucide="eye" class="w-4 h-4"></i>';
         apri.onclick = () => window.apriAnteprimaAltroArchivio(archivio.id, rif.schedaId);
         azioni.appendChild(apri);
@@ -734,8 +728,8 @@ function _caRigaRimando(rif, archivio) {
     const via = _caEl('button', 'btn btn-danger-ghost btn-icon') as HTMLButtonElement;
     via.type = 'button';
     via.dataset.togliRimando = '1';
-    via.title = _caT('cross_links_remove', 'Togli il rimando');
-    via.setAttribute('aria-label', _caT('cross_links_remove', 'Togli il rimando') + ': ' + (rif.segnatura || rif.schedaId));
+    via.title = window.t('cross_links_remove', 'Togli il rimando');
+    via.setAttribute('aria-label', window.t('cross_links_remove', 'Togli il rimando') + ': ' + (rif.segnatura || rif.schedaId));
     via.innerHTML = '<i data-lucide="x" class="w-4 h-4"></i>';
     via.onclick = () => {
         _caScriviRimandiForm(window.rimandiEsterniForm().filter(r => !(r.archivioId === rif.archivioId && r.schedaId === rif.schedaId)));
@@ -757,13 +751,13 @@ function _caDisegnaProvenienza(archivi) {
     const quando = typeof prov.copiataIl === 'number'
         ? new Date(prov.copiataIl).toLocaleDateString(window.linguaAttuale || 'it', { day: 'numeric', month: 'long', year: 'numeric' })
         : '';
-    p.appendChild(document.createTextNode(_caT('cross_provenance', 'Copiata da {var0} · {var1}, il {var2}.')
+    p.appendChild(document.createTextNode(window.t('cross_provenance', 'Copiata da {var0} · {var1}, il {var2}.')
         .replace('{var0}', prov.archivioNome || prov.archivioId || '?')
-        .replace('{var1}', prov.segnatura || _caT('cross_no_shelfmark', '(senza segnatura)'))
+        .replace('{var1}', prov.segnatura || window.t('cross_no_shelfmark', '(senza segnatura)'))
         .replace('{var2}', quando) + ' '));
     const archivio = _caRisolviArchivio(prov, archivi);
     if (archivio && prov.schedaId) {
-        const btn = _caEl('button', 'underline hover:no-underline', _caT('cross_provenance_open', 'Apri l\'originale')) as HTMLButtonElement;
+        const btn = _caEl('button', 'underline hover:no-underline', window.t('cross_provenance_open', 'Apri l\'originale')) as HTMLButtonElement;
         btn.type = 'button';
         btn.id = 'form-provenienza-apri';
         btn.onclick = () => window.apriAnteprimaAltroArchivio(archivio.id, String(prov.schedaId));
@@ -781,7 +775,7 @@ window.apriSelettoreRimando = function() {
     tipo.innerHTML = '';
     const senza = document.createElement('option');
     senza.value = '';
-    senza.textContent = _caT('link_generic', 'collegata a');
+    senza.textContent = window.t('link_generic', 'collegata a');
     tipo.appendChild(senza);
     for (const v of window.Model.valoriVocabolario(appData, 'relazione')) {
         const o = document.createElement('option');
@@ -792,7 +786,7 @@ window.apriSelettoreRimando = function() {
     const input = document.getElementById('rimando-esterno-cerca') as HTMLInputElement;
     input.value = '';
     document.getElementById('rimando-esterno-risultati').innerHTML = '';
-    document.getElementById('rimando-esterno-stato').textContent = _caT('cross_links_picker_hint', 'Scrivi per cercare negli altri archivi.');
+    document.getElementById('rimando-esterno-stato').textContent = window.t('cross_links_picker_hint', 'Scrivi per cercare negli altri archivi.');
     modal.classList.remove('hidden-tab');
     setTimeout(() => input.focus(), 0);
 };
@@ -810,30 +804,30 @@ async function _caCercaPerRimando(testo) {
     const lista = document.getElementById('rimando-esterno-risultati');
     if (!testo.trim()) {
         lista.innerHTML = '';
-        stato.textContent = _caT('cross_links_picker_hint', 'Scrivi per cercare negli altri archivi.');
+        stato.textContent = window.t('cross_links_picker_hint', 'Scrivi per cercare negli altri archivi.');
         return;
     }
-    stato.textContent = _caT('cross_searching', 'Ricerca negli altri archivi…');
+    stato.textContent = window.t('cross_searching', 'Ricerca negli altri archivi…');
     let r;
     try { r = await window.apiBrowser.crossArchiveSearch({ testo, limite: 30, canale: 'rimando' }); }
     catch (e) { r = { ok: false, error: e && e.message ? e.message : String(e) }; }
     if (seq !== _caPickerSeq || (r && r.annullata)) return;
     if (!r || !r.ok) {
-        stato.textContent = _caT('cross_error', 'Ricerca negli altri archivi non riuscita: {var0}').replace('{var0}', (r && r.error) || '?');
+        stato.textContent = window.t('cross_error', 'Ricerca negli altri archivi non riuscita: {var0}').replace('{var0}', (r && r.error) || '?');
         return;
     }
     const nomi = new Map(r.archivi.map(a => [a.id, a.nome]));
     const gia = new Set(window.rimandiEsterniForm().map(x => x.archivioId + ':' + x.schedaId));
     lista.innerHTML = '';
     stato.textContent = r.totale
-        ? _caT('cross_found_many', '{var0} schede in {var1} altri archivi').replace('{var0}', String(r.totale)).replace('{var1}', String(new Set(r.risultati.map(x => x.archivioId)).size))
-        : _caT('cross_links_picker_none', 'Nessuna scheda trovata negli altri archivi.');
+        ? window.t('cross_found_many', '{var0} schede in {var1} altri archivi').replace('{var0}', String(r.totale)).replace('{var1}', String(new Set(r.risultati.map(x => x.archivioId)).size))
+        : window.t('cross_links_picker_none', 'Nessuna scheda trovata negli altri archivi.');
     for (const ris of r.risultati) {
         const li = _caEl('li');
         const btn = _caEl('button', 'altri-archivi-risultato') as HTMLButtonElement;
         btn.type = 'button';
         const testa = _caEl('span', 'altri-archivi-testa');
-        testa.appendChild(_caEl('span', 'altri-archivi-segnatura', ris.segnatura || _caT('cross_no_shelfmark', '(senza segnatura)')));
+        testa.appendChild(_caEl('span', 'altri-archivi-segnatura', ris.segnatura || window.t('cross_no_shelfmark', '(senza segnatura)')));
         testa.appendChild(_caEl('span', 'altri-archivi-tipo', nomi.get(ris.archivioId) || ''));
         btn.appendChild(testa);
         const corpo = _caEl('span', 'altri-archivi-estratto');
@@ -844,7 +838,7 @@ async function _caCercaPerRimando(testo) {
         const chiave = ris.archivioId + ':' + ris.schedaId;
         if (gia.has(chiave)) {
             btn.disabled = true;
-            testa.appendChild(_caEl('span', 'card-badge', _caT('cross_links_already', 'già collegata')));
+            testa.appendChild(_caEl('span', 'card-badge', window.t('cross_links_already', 'già collegata')));
         }
         btn.onclick = () => {
             const tipo = (document.getElementById('rimando-esterno-tipo') as HTMLSelectElement).value;
@@ -886,7 +880,7 @@ async function _caSuggerimentiAttivi() {
 }
 
 function _caDefAuthority(el) {
-    if (!el || typeof window.campiDefinitiDelForm !== 'function') return null;
+    if (!el) return null;
     let id = null;
     if (el.classList && el.classList.contains('list-val')) {
         const contenitore = el.closest('.dynamic-list-row') && el.closest('.dynamic-list-row').parentElement;
@@ -931,10 +925,10 @@ async function _caValutaSuggerimento(el) {
 function _caMostraSuggerimento(el, def, nome, r) {
     const archivi = new Set(r.risultati.map(x => x.archivioId)).size;
     const testo = r.totale === 1
-        ? _caT('cross_hint_one', 'Trovato in un altro archivio')
+        ? window.t('cross_hint_one', 'Trovato in un altro archivio')
         : archivi === 1
-            ? _caT('cross_hint_many_one', 'Trovato in {var0} schede di un altro archivio').replace('{var0}', String(r.totale))
-            : _caT('cross_hint_many', 'Trovato in {var0} schede di {var1} altri archivi').replace('{var0}', String(r.totale)).replace('{var1}', String(archivi));
+            ? window.t('cross_hint_many_one', 'Trovato in {var0} schede di un altro archivio').replace('{var0}', String(r.totale))
+            : window.t('cross_hint_many', 'Trovato in {var0} schede di {var1} altri archivi').replace('{var0}', String(r.totale)).replace('{var1}', String(archivi));
     const chip = _caEl('button', 'suggerimento-altri-archivi') as HTMLButtonElement;
     chip.type = 'button';
     chip.dataset.suggerimento = def.id;
@@ -946,15 +940,15 @@ function _caMostraSuggerimento(el, def, nome, r) {
     if (riga) { riga.classList.add('flex-wrap'); riga.appendChild(chip); }
     else el.insertAdjacentElement('afterend', chip);
     el._caChip = chip;
-    if (window.lucide) lucide.createIcons({ nodes: [chip] });
-    if (window.annunciaA11y) window.annunciaA11y(testo + ': ' + nome);
+    lucide.createIcons({ nodes: [chip] });
+    window.annunciaA11y(testo + ': ' + nome);
 }
 
 window.apriOmonimiAltriArchivi = function(nome, r) {
     const modal = document.getElementById('omonimi-modal');
     const lista = document.getElementById('omonimi-lista');
     if (!modal || !lista) return;
-    document.getElementById('omonimi-titolo').textContent = _caT('cross_namesakes_title', '{var0} negli altri archivi').replace('{var0}', nome);
+    document.getElementById('omonimi-titolo').textContent = window.t('cross_namesakes_title', '{var0} negli altri archivi').replace('{var0}', nome);
     const nomi = new Map(r.archivi.map(a => [a.id, a.nome]));
     const gia = new Set(window.rimandiEsterniForm().map(x => x.archivioId + ':' + x.schedaId));
     lista.innerHTML = '';
@@ -963,7 +957,7 @@ window.apriOmonimiAltriArchivi = function(nome, r) {
         const apri = _caEl('button', 'altri-archivi-risultato') as HTMLButtonElement;
         apri.type = 'button';
         const testa = _caEl('span', 'altri-archivi-testa');
-        testa.appendChild(_caEl('span', 'altri-archivi-segnatura', ris.segnatura || _caT('cross_no_shelfmark', '(senza segnatura)')));
+        testa.appendChild(_caEl('span', 'altri-archivi-segnatura', ris.segnatura || window.t('cross_no_shelfmark', '(senza segnatura)')));
         testa.appendChild(_caEl('span', 'altri-archivi-tipo', [nomi.get(ris.archivioId), ris.tipoNome].filter(Boolean).join(' · ')));
         apri.appendChild(testa);
         const corpo = _caEl('span', 'altri-archivi-estratto');
@@ -972,8 +966,8 @@ window.apriOmonimiAltriArchivi = function(nome, r) {
         if (ris.estratto.match) corpo.appendChild(_caEl('mark', '', ris.estratto.match));
         corpo.appendChild(document.createTextNode(ris.estratto.dopo));
         apri.appendChild(corpo);
-        apri.setAttribute('aria-label', _caT('cross_open_preview', 'Apri l\'anteprima di {var0} ({var1})')
-            .replace('{var0}', ris.segnatura || ris.schedaId).replace('{var1}', nomi.get(ris.archivioId) || ''));
+        apri.setAttribute('aria-label', window.t('cross_open_preview', 'Apri l\'anteprima di {var0} ({var1})')
+            .replace('{var0}', ris.segnatura || ris.schedaId).replace('{var1}', String(nomi.get(ris.archivioId) || '')));
         apri.onclick = () => window.apriAnteprimaAltroArchivio(ris.archivioId, ris.schedaId);
         li.appendChild(apri);
 
@@ -982,10 +976,10 @@ window.apriOmonimiAltriArchivi = function(nome, r) {
         const chiave = ris.archivioId + ':' + ris.schedaId;
         const segnaCollegata = () => {
             collega.disabled = true;
-            collega.textContent = _caT('cross_links_already', 'già collegata');
+            collega.textContent = window.t('cross_links_already', 'già collegata');
         };
-        collega.textContent = _caT('cross_namesakes_link', 'Collega');
-        collega.title = _caT('cross_namesakes_link_title', 'Aggiungi un rimando a questa scheda');
+        collega.textContent = window.t('cross_namesakes_link', 'Collega');
+        collega.title = window.t('cross_namesakes_link_title', 'Aggiungi un rimando a questa scheda');
         if (gia.has(chiave)) segnaCollegata();
         collega.onclick = () => {
             const rimandi = window.rimandiEsterniForm();
@@ -1144,7 +1138,7 @@ window.chiudiOmonimiAltriArchivi = function() {
         document.getElementById('copia-archivio-allegati').addEventListener('change', (e) => {
             if (_caCopia) { _caCopia.allegati = (e.target as HTMLInputElement).checked; _caRiepilogoCopia(); }
         });
-        if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
-        if (window.lucide) lucide.createIcons({ nodes: ['omonimi-modal', 'altro-archivio-modal', 'copia-archivio-modal', 'rimando-esterno-modal'].map(id => document.getElementById(id)) });
+        window.applicaTraduzioniHtml();
+        lucide.createIcons({ nodes: ['omonimi-modal', 'altro-archivio-modal', 'copia-archivio-modal', 'rimando-esterno-modal'].map(id => document.getElementById(id)) });
     });
 })();

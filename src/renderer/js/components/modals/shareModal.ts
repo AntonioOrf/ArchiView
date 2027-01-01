@@ -147,7 +147,7 @@
     </div>
         `;
         document.body.insertAdjacentHTML('beforeend', html);
-        if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
+        window.applicaTraduzioniHtml();
     });
 
     function mostraStatoShare(id) {
@@ -160,16 +160,16 @@
         const modal = document.getElementById('share-modal');
         if (!modal) return;
 
-        const vaultConfig = window.apiBrowser?.getVaultConfig ? await window.apiBrowser.getVaultConfig() : { vaultType: 'local' };
+        const vaultConfig = await window.apiBrowser.getVaultConfig();
         const isHub = !!window.hubConfig || vaultConfig.provider === 'hub';
 
         if (!isHub && vaultConfig.vaultType && vaultConfig.vaultType !== 'local') {
-            if (typeof window.apriCloudModal === 'function') await window.apriCloudModal();
+            await window.apriCloudModal();
             return;
         }
 
         modal.classList.remove('hidden-tab');
-        if (window.lucide) lucide.createIcons({ nodes: [modal] });
+        lucide.createIcons({ nodes: [modal] });
 
         if (isHub && window.hubConfig) {
             mostraStatoShare('share-state-loading');
@@ -181,7 +181,7 @@
                 ? window.t("share_last_update", "Ultimo aggiornamento: {var0}").replace('{var0}', new Date(window.hubConfig.lastLoadedAt).toLocaleString(window.localeAttuale(), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }))
                 : window.t("share_last_update_unknown", "Ultimo aggiornamento: sconosciuto");
             const attachmentsOn = window.hubConfig.attachmentsMode !== 'off';
-            const settings = window.apiSettings ? await window.apiSettings.get() : {};
+            const settings = await window.apiSettings.get();
             const autofetchOn = settings.autofetchEnabled !== false;
             const autofetchInterval = String(settings.autofetchInterval || 5);
 
@@ -208,12 +208,12 @@
             }
         } else {
             const nameInput = document.getElementById('share-hub-name');
-            if (nameInput && !nameInput.value) nameInput.value = window.nomeVaultDefault ? await window.nomeVaultDefault() : '';
+            if (nameInput && !nameInput.value) nameInput.value = await window.nomeVaultDefault();
             mostraStatoShare('share-state-local');
         }
 
-        if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
-        if (window.lucide) lucide.createIcons({ nodes: [modal] });
+        window.applicaTraduzioniHtml();
+        lucide.createIcons({ nodes: [modal] });
     };
 
     window.chiudiShareModal = function() {
@@ -260,7 +260,6 @@
     };
 
     window.creaHubDaShareModal = async function() {
-        if (typeof window.creaRepositoryHub !== 'function') return;
         const nameInput = document.getElementById('share-hub-name');
         const chosen = nameInput && nameInput.value.trim();
         window.chiudiShareModal();
@@ -268,24 +267,22 @@
     };
 
     window.salvaAutofetchShare = async function(prefix) {
-        if (!window.apiSettings) return;
         const cb = document.getElementById(prefix + '-autofetch');
         const sel = document.getElementById(prefix + '-autofetch-interval');
         const parziale: any = {};
         if (cb) parziale.autofetchEnabled = cb.checked;
         if (sel) parziale.autofetchInterval = parseInt(sel.value, 10);
         await window.apiSettings.patch(parziale);
-        if (typeof window.avviaAutofetchHub === 'function') window.avviaAutofetchHub();
+        window.avviaAutofetchHub();
     };
 
     window.uniscitiDaShareModal = async function() {
         window.chiudiShareModal();
-        if (window.mostraWelcomeModal) await window.mostraWelcomeModal();
-        if (window.mostraJoinForm) window.mostraJoinForm();
+        await window.mostraWelcomeModal();
+        window.mostraJoinForm();
     };
 
     window.generaInvitoShare = async function() {
-        if (typeof window.generaInvitoHub !== 'function') return;
         const labelInput = document.getElementById('share-invite-label');
         const label = labelInput ? labelInput.value.trim() : '';
         const code = await window.generaInvitoHub(label);
@@ -294,7 +291,7 @@
         const row = document.getElementById('share-invite-linkrow');
         const linkInput = document.getElementById('share-invite-link') as HTMLInputElement;
         if (linkInput) linkInput.value = link;
-        if (row) { row.classList.remove('hidden-tab'); if (window.lucide) lucide.createIcons({ nodes: [row] }); }
+        if (row) { row.classList.remove('hidden-tab'); lucide.createIcons({ nodes: [row] }); }
         try {
             await navigator.clipboard.writeText(link);
             const copiedMsg = label
@@ -316,9 +313,9 @@
 
     window.renderMembriShare = async function() {
         const box = document.getElementById('share-members-list');
-        if (!box || typeof window.listaMembriHub !== 'function') return;
+        if (!box) return;
         box.innerHTML = window.sanitizeHTML(`<div class="text-center p-3 text-stone-400"><i data-lucide="loader-2" class="w-5 h-5 animate-spin mx-auto"></i></div>`);
-        if (window.lucide) lucide.createIcons({ nodes: [box] });
+        lucide.createIcons({ nodes: [box] });
 
         const membri = (await window.listaMembriHub()).filter(m => m.role !== 'owner');
         if (!membri.length) {
@@ -350,7 +347,7 @@
             }
             box.appendChild(row);
         });
-        if (window.lucide) lucide.createIcons({ nodes: [box] });
+        lucide.createIcons({ nodes: [box] });
     };
 
     window.revocaMembroShare = function(memberId, label) {
@@ -364,8 +361,7 @@
             }
         };
         const msg = window.t("share_revoke_confirm", "Revocare l'accesso di questo collaboratore? Il suo link d'invito smetterà di funzionare.");
-        if (typeof window.mostraBottomConfirm === 'function') window.mostraBottomConfirm(msg, doRevoke);
-        else doRevoke();
+        window.mostraBottomConfirm(msg, doRevoke);
     };
 
     window.renderAttachmentsBoxShare = function(prefix, attachmentsOn, isMember) {
@@ -399,11 +395,10 @@
             const cb = document.getElementById(prefix + '-attachments');
             if (cb) cb.onchange = () => window.toggleAllegatiShare(cb.checked, prefix, isMember);
         }
-        if (window.lucide) lucide.createIcons({ nodes: [box] });
+        lucide.createIcons({ nodes: [box] });
     };
 
     window.collegaDriveDaShare = async function(prefix, isMember) {
-        if (typeof window.loginGoogleDrive !== 'function') return;
         await window.loginGoogleDrive();
         if (window.driveStatus?.isAuthenticated) {
             window.renderAttachmentsBoxShare(prefix, false, isMember);
@@ -413,21 +408,21 @@
     window.toggleAllegatiShare = async function(checked, prefix, isMember) {
         if (!window.hubConfig) return;
         window.hubConfig.attachmentsMode = checked ? 'drive-links' : 'off';
-        if (window.apiBrowser?.saveHubConfig) await window.apiBrowser.saveHubConfig(window.hubConfig);
+        await window.apiBrowser.saveHubConfig(window.hubConfig);
         ['share-owner', 'share-member'].forEach(p => {
             if (p !== prefix) window.renderAttachmentsBoxShare(p, checked, p === 'share-member');
         });
         if (prefix) window.renderAttachmentsBoxShare(prefix, checked, !!isMember);
-        if (checked && typeof window.sincronizzaAllegatiHub === 'function') window.sincronizzaAllegatiHub(false);
+        if (checked) window.sincronizzaAllegatiHub(false);
     };
 
     window.confermaMigrazioneShare = async function() {
         window.chiudiShareModal();
-        if (typeof window.migraVaultSuHub === 'function') await window.migraVaultSuHub(true);
+        await window.migraVaultSuHub(true);
     };
 
     window.abbandonaArchivioShare = function() {
         const msg = window.t("share_member_leave_confirm", "Il tuo PC conserverà una copia locale, ma non riceverai più gli aggiornamenti dei colleghi.");
-        if (typeof window.scollegaCloud === 'function') window.scollegaCloud(msg);
+        window.scollegaCloud(msg);
     };
 })();

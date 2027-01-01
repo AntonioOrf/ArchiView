@@ -1,7 +1,3 @@
-function _tmT(id, fallback) {
-    return typeof window.t === 'function' ? window.t(id, fallback) : fallback;
-}
-
 let _tmSelezionati = new Set<string>();
 
 window.apriGestioneTag = function() {
@@ -29,7 +25,7 @@ function _tmRiga(voce) {
     sel.type = 'checkbox';
     sel.className = 'shrink-0';
     sel.checked = _tmSelezionati.has(voce.chiave);
-    sel.setAttribute('aria-label', _tmT('tag_select_for_merge', 'Seleziona per la fusione'));
+    sel.setAttribute('aria-label', window.t('tag_select_for_merge', 'Seleziona per la fusione'));
     sel.onchange = () => {
         if (sel.checked) _tmSelezionati.add(voce.chiave);
         else _tmSelezionati.delete(voce.chiave);
@@ -39,8 +35,8 @@ function _tmRiga(voce) {
 
     const colore = document.createElement('select');
     colore.className = 'tag-color-select tag-col-' + (window.Model.coloreTag(appData, voce.nome) || 'neutro');
-    const scelte = [{ value: '', label: _tmT('tag_color_none', 'Nessuno') }].concat(
-        window.Model.COLORI_TAG.map(c => ({ value: c, label: _tmT('tag_color_' + c, c) }))
+    const scelte = [{ value: '', label: window.t('tag_color_none', 'Nessuno') }].concat(
+        window.Model.COLORI_TAG.map(c => ({ value: c, label: window.t('tag_color_' + c, c) }))
     );
     for (const s of scelte) {
         const opt = document.createElement('option');
@@ -49,7 +45,7 @@ function _tmRiga(voce) {
         if (s.value === window.Model.coloreTag(appData, voce.nome)) opt.selected = true;
         colore.appendChild(opt);
     }
-    colore.setAttribute('aria-label', _tmT('tag_color_label', 'Colore del tag'));
+    colore.setAttribute('aria-label', window.t('tag_color_label', 'Colore del tag'));
     colore.onchange = async () => {
         await window.impostaColoreTagArchivio(voce.nome, colore.value);
         window.disegnaGestioneTag();
@@ -65,15 +61,15 @@ function _tmRiga(voce) {
     conteggio.className = 'tag-manager-count tabular-nums';
     conteggio.textContent = String(voce.conteggio);
     conteggio.title = voce.conteggio === 1
-        ? _tmT('tag_count_one', '1 scheda')
-        : _tmT('tag_count_many', '{var0} schede').replace('{var0}', String(voce.conteggio));
+        ? window.t('tag_count_one', '1 scheda')
+        : window.t('tag_count_many', '{var0} schede').replace('{var0}', String(voce.conteggio));
     riga.appendChild(conteggio);
 
     const rinomina = document.createElement('button');
     rinomina.type = 'button';
     rinomina.className = 'btn btn-ghost btn-icon shrink-0';
-    rinomina.title = _tmT('tag_rename', 'Rinomina');
-    rinomina.setAttribute('aria-label', _tmT('tag_rename', 'Rinomina') + ': ' + voce.nome);
+    rinomina.title = window.t('tag_rename', 'Rinomina');
+    rinomina.setAttribute('aria-label', window.t('tag_rename', 'Rinomina') + ': ' + voce.nome);
     rinomina.innerHTML = '<i data-lucide="pencil" class="w-4 h-4"></i>';
     rinomina.onclick = () => _tmRinominaInLoco(riga, voce);
     riga.appendChild(rinomina);
@@ -81,8 +77,8 @@ function _tmRiga(voce) {
     const elimina = document.createElement('button');
     elimina.type = 'button';
     elimina.className = 'btn btn-danger-ghost btn-icon shrink-0';
-    elimina.title = _tmT('tag_delete', 'Elimina il tag');
-    elimina.setAttribute('aria-label', _tmT('tag_delete', 'Elimina il tag') + ': ' + voce.nome);
+    elimina.title = window.t('tag_delete', 'Elimina il tag');
+    elimina.setAttribute('aria-label', window.t('tag_delete', 'Elimina il tag') + ': ' + voce.nome);
     elimina.innerHTML = '<i data-lucide="trash-2" class="w-4 h-4"></i>';
     elimina.onclick = async () => {
         await window.eliminaTagArchivio(voce.nome);
@@ -100,8 +96,8 @@ function _tmRinominaInLoco(riga, voce) {
         if (nuovo && window.Model.chiaveTag(nuovo) !== voce.chiave) {
             const esiste = window.Model.conteggiTag(appData.manoscritti, appData)
                 .some(v => v.chiave === window.Model.chiaveTag(nuovo));
-            if (esiste && typeof mostraMessaggio === 'function') {
-                mostraMessaggio(_tmT('msg_tag_rename_merges', 'Un tag con questo nome esiste già: i due sono stati fusi.'), 'info');
+            if (esiste) {
+                mostraMessaggio(window.t('msg_tag_rename_merges', 'Un tag con questo nome esiste già: i due sono stati fusi.'), 'info');
             }
         }
         if (nuovo) await window.rinominaTagArchivio(voce.nome, nuovo);
@@ -148,7 +144,7 @@ window.disegnaGestioneTag = function() {
     if (voci.length === 0) {
         const vuoto = document.createElement('div');
         vuoto.className = 'p-6 modello-suggerimento text-center';
-        vuoto.textContent = _tmT('no_tags_found', 'Nessun tag disponibile');
+        vuoto.textContent = window.t('no_tags_found', 'Nessun tag disponibile');
         lista.appendChild(vuoto);
         _tmAggiornaBarraFusione();
         return;
@@ -158,7 +154,7 @@ window.disegnaGestioneTag = function() {
     for (const v of voci) frammento.appendChild(_tmRiga(v));
     lista.appendChild(frammento);
     _tmAggiornaBarraFusione();
-    if (window.lucide) lucide.createIcons({ nodes: [lista] });
+    lucide.createIcons({ nodes: [lista] });
 };
 
 window.fondiTagSelezionati = async function() {
@@ -213,7 +209,7 @@ window.fondiTagSelezionati = async function() {
         document.body.insertAdjacentHTML('beforeend', html);
         const filtro = document.getElementById('tag-manager-filter');
         if (filtro) filtro.oninput = () => window.disegnaGestioneTag();
-        if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
-        if (window.lucide) lucide.createIcons({ nodes: [document.getElementById('tag-manager-modal')] });
+        window.applicaTraduzioniHtml();
+        lucide.createIcons({ nodes: [document.getElementById('tag-manager-modal')] });
     });
 })();

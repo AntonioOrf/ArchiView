@@ -80,7 +80,7 @@ window.recordPassaCampi = function(m, campi) {
         const cercato = ALIAS_CAMPI_QUERY[f.campo] || f.campo;
 
         if (cercato === 'ocr') {
-            const testo = window.testoOcrRecord ? window.testoOcrRecord(m) : '';
+            const testo = window.testoOcrRecord(m);
             if (!testo || !window.normalizzaTesto(testo).includes(f.valore)) return false;
             continue;
         }
@@ -143,7 +143,7 @@ window.recordPassaFiltri = function(m, filtri) {
     }
 
     if (filtri.ocr === 'si' || filtri.ocr === 'no') {
-        const n = window.testoOcrRecord ? window.testoOcrRecord(m).trim() : '';
+        const n = window.testoOcrRecord(m).trim();
         if (filtri.ocr === 'si' && !n) return false;
         if (filtri.ocr === 'no' && n) return false;
     }
@@ -162,7 +162,6 @@ window.recordPassaFiltri = function(m, filtri) {
     }
 
     if (filtri.daAnno || filtri.aAnno) {
-        if (!window.DataStorica || !window.Model) return false;
         const tipo = (typeof appData !== 'undefined' && appData.tipiDocumento)
             ? appData.tipiDocumento.find(t => t.id === (m.tipoDocumento || 'manoscritto'))
             : null;

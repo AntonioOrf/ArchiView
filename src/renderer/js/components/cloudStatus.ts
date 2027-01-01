@@ -54,14 +54,14 @@ window.calcolaStatoCloud = function() {
 };
 
 function avviaConnessioneCloud() {
-    if (typeof window.connettiAccountCloud === 'function') return window.connettiAccountCloud();
-    if (typeof window.apriCloudModal === 'function') return window.apriCloudModal();
+    return window.connettiAccountCloud();
+    return window.apriCloudModal();
 }
 
 window.azionePrincipaleCloud = function(chiave) {
     switch (chiave) {
         case 'locale':
-            return { label: window.t('cloud_action_enable_short', 'Attiva cloud'), icon: 'cloud-cog', onSelect: () => window.apriCloudModal && window.apriCloudModal() };
+            return { label: window.t('cloud_action_enable_short', 'Attiva cloud'), icon: 'cloud-cog', onSelect: () => window.apriCloudModal() };
         case 'disconnesso':
             return { label: window.t('cloud_action_connect_short', 'Connetti'), icon: 'cloud-cog', onSelect: () => avviaConnessioneCloud() };
         case 'errore':
@@ -92,7 +92,7 @@ function scambiaIcona(idIcona, nome, spin) {
     nuovo.className = classe;
     const genitore = icona.parentElement;
     icona.replaceWith(nuovo);
-    if (window.lucide && genitore) lucide.createIcons({ nodes: [genitore] });
+    if (genitore) lucide.createIcons({ nodes: [genitore] });
 }
 
 function aggiornaAzionePrincipale(chiave) {
@@ -196,7 +196,7 @@ window.apriPopoverCloud = function(btn) {
         voci.push({
             label: window.t('cloud_action_enable', 'Attiva il cloud per questo archivio'),
             icon: 'cloud-cog',
-            onSelect: () => { if (typeof window.apriCloudModal === 'function') window.apriCloudModal(); }
+            onSelect: () => { window.apriCloudModal(); }
         });
         window.apriMenuContestuale(btn, voci);
         return;
@@ -228,12 +228,12 @@ window.apriPopoverCloud = function(btn) {
     voci.push({
         label: window.t('cloud_action_view_changes', 'Vedi modifiche'),
         icon: 'git-pull-request',
-        onSelect: () => { if (typeof window.apriSidebarTab === 'function') window.apriSidebarTab('source-control'); }
+        onSelect: () => { window.apriSidebarTab('source-control'); }
     });
     voci.push({
         label: window.t('cloud_action_history', 'Storico versioni'),
         icon: 'history',
-        onSelect: () => { if (typeof window.apriSidebarTab === 'function') window.apriSidebarTab('history'); }
+        onSelect: () => { window.apriSidebarTab('history'); }
     });
 
     window.apriMenuContestuale(btn, voci);

@@ -37,9 +37,7 @@ window.apriDiffModal = function(vecchioObj, nuovoObj, titolo = window.t('diff_ti
     }
 
     if (cambiamenti.length === 0) {
-        if (typeof window.mostraMessaggio === 'function') {
-            window.mostraMessaggio(window.t("msg_nessuna_modifica_rilevata", "Nessuna modifica rilevata nei campi principali."), "info");
-        }
+        window.mostraMessaggio(window.t("msg_nessuna_modifica_rilevata", "Nessuna modifica rilevata nei campi principali."), "info");
         return;
     }
 
@@ -80,7 +78,7 @@ window.apriDiffModal = function(vecchioObj, nuovoObj, titolo = window.t('diff_ti
     `;
 
     document.body.insertAdjacentHTML('beforeend', window.sanitizeHTML(modalHtml));
-    if (window.lucide) lucide.createIcons({ nodes: [document.getElementById('diff-modal')] });
+    lucide.createIcons({ nodes: [document.getElementById('diff-modal')] });
 
     const closeModal = () => {
         const m = document.getElementById('diff-modal');

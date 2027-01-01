@@ -41,7 +41,7 @@ window.chiudiRiordinoCampi = function(silenzioso) {
     window.riordinoCampiAttivo = false;
     box.classList.add('hidden-tab');
     campi.classList.remove('hidden-tab');
-    if (!silenzioso && window.ridisegnaCampiConservandoValori) window.ridisegnaCampiConservandoValori();
+    if (!silenzioso) window.ridisegnaCampiConservandoValori();
     _aggiornaPulsanteRiordino();
 };
 
@@ -75,7 +75,7 @@ function _disegnaElencoRiordino() {
     lista.innerHTML = '';
 
     const definizioni = window.campiDefinitiDelForm();
-    const propri = new Set((window.campiPropriForm ? window.campiPropriForm() : []).map(d => d.id));
+    const propri = new Set(window.campiPropriForm().map(d => d.id));
 
     definizioni.forEach((def, indice) => {
         const riga = document.createElement('li');
@@ -137,7 +137,7 @@ function _disegnaElencoRiordino() {
         lista.appendChild(riga);
     });
 
-    if (window.lucide) lucide.createIcons({ nodes: [lista] });
+    lucide.createIcons({ nodes: [lista] });
 }
 
 function _pulsanteSposta(icona, titolo, azione) {
@@ -182,7 +182,7 @@ function _ordineNaturale() {
     const sel = document.getElementById('form-tipo-documento');
     const tipo = (appData.tipiDocumento || []).find(t => t.id === (sel ? sel.value : ''))
         || (appData.tipiDocumento || [])[0] || null;
-    const propri = window.campiPropriForm ? window.campiPropriForm() : [];
+    const propri = window.campiPropriForm();
     return window.Model.campiDellaScheda({ campiPropri: propri }, tipo, window.CONFIG_CAMPI, appData)
         .map(d => d.id);
 }

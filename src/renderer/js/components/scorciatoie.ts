@@ -19,20 +19,20 @@ function collegaScorciatoie() {
         if (vTrascrizione && !vTrascrizione.classList.contains('hidden-tab')) {
             if (e.altKey && e.key === 'ArrowLeft') {
                 e.preventDefault();
-                if (typeof cambiaAllegatoRelativo === 'function') cambiaAllegatoRelativo(-1);
+                cambiaAllegatoRelativo(-1);
             } else if (e.altKey && e.key === 'ArrowRight') {
                 e.preventDefault();
-                if (typeof cambiaAllegatoRelativo === 'function') cambiaAllegatoRelativo(1);
+                cambiaAllegatoRelativo(1);
             } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 's') {
                 e.preventDefault();
                 window.alternaSchedaTrascrizione();
             } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
                 e.preventDefault();
-                if (typeof salvaTrascrizione === 'function') salvaTrascrizione();
+                salvaTrascrizione();
             }
             if (e.altKey && e.key === 'f') {
                 e.preventDefault();
-                if (typeof toggleFullscreenAllegato === 'function') toggleFullscreenAllegato();
+                toggleFullscreenAllegato();
             }
             if (e.altKey && !e.ctrlKey && e.key.toLowerCase() === 'k') {
                 e.preventDefault();
@@ -47,8 +47,8 @@ function collegaScorciatoie() {
             e.preventDefault();
             const searchInput = document.getElementById('search-input') as HTMLInputElement;
             if (searchInput) {
-                if (typeof switchTab === 'function') switchTab('list');
-                if (typeof window.apriSidebarTab === 'function') window.apriSidebarTab('search');
+                switchTab('list');
+                window.apriSidebarTab('search');
                 searchInput.focus();
                 searchInput.select();
             }
@@ -56,7 +56,7 @@ function collegaScorciatoie() {
         
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') {
             e.preventDefault();
-            if (typeof switchTab === 'function') switchTab('add');
+            switchTab('add');
             const segInput = document.getElementById('form-segnatura');
             if (segInput) segInput.focus();
         }
@@ -93,7 +93,7 @@ function collegaScorciatoie() {
                 window.esportaSelezionatiCsv('csv');
                 return;
             }
-            if (ctrl && e.shiftKey && typeof window.apriAzioneMassa === 'function' && (k === 'm' || k === 't' || k === 'l')) {
+            if (ctrl && e.shiftKey && (k === 'm' || k === 't' || k === 'l')) {
                 e.preventDefault();
                 window.apriAzioneMassa(k === 'm' ? 'cartella' : (k === 't' ? 'tipo' : 'tag'));
                 return;
@@ -108,7 +108,7 @@ function collegaScorciatoie() {
                 window.azzeraSelezione();
                 return;
             }
-            if (ctrl && !e.shiftKey && k === 'h' && typeof window.apriAzioneMassa === 'function') {
+            if (ctrl && !e.shiftKey && k === 'h') {
                 e.preventDefault();
                 window.apriAzioneMassa('sostituisci');
                 return;
@@ -149,8 +149,8 @@ function collegaScorciatoie() {
             if (searchInput && document.activeElement === searchInput) {
                 searchInput.value = '';
                 searchInput.blur();
-                if (typeof renderMain === 'function') renderMain();
-                if (typeof renderSearchSuggestions === 'function') renderSearchSuggestions();
+                renderMain();
+                renderSearchSuggestions();
                 return;
             }
 

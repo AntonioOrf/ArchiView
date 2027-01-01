@@ -334,10 +334,6 @@ window.ricaricaEditorTrascrizione = function(m, indice) {
 };
 
 window.salvaEditorTrascrizioneInMemoria = _taSalvaEditorInMemoria;
-window.indiceCartaCorrente = function() {
-    const m = appData.manoscritti.find(x => String(x.id) === String(_taRecordCorrente));
-    return m ? _taIndiceEditor(m) : _taIndiceCorrente;
-};
 
 const _TA_CHIAVE_TAB = 'trascrizioneTab';
 const _TA_PAUSA_SALVATAGGIO = 800;
@@ -466,14 +462,14 @@ window.lasciaSchedaTrascrizione = async function() {
 window.mostraSchedaTrascrizione = async function(tab) {
     const scheda = tab === 'scheda';
     if (!window.finestraSatellite) window.prefLocale(_TA_CHIAVE_TAB, scheda ? 'scheda' : 'testo');
-    const staccata = !!(window.schedaStaccata && window.schedaStaccata());
+    const staccata = !!window.schedaStaccata();
     (document.getElementById('trasc-scheda-staccata') as HTMLInputElement).classList.toggle('hidden-tab', !staccata);
     if (staccata) {
         _taMostraPannello(scheda);
         if (scheda) window.apiFinestre.messaggio('mostra');
         return;
     }
-    if (scheda && !window.finestraSatellite && window.prefLocale('finestraStaccata:scheda') === '1' && window.staccaScheda) {
+    if (scheda && !window.finestraSatellite && window.prefLocale('finestraStaccata:scheda') === '1') {
         await window.staccaScheda();
         return;
     }
@@ -488,11 +484,11 @@ window.mostraSchedaTrascrizione = async function(tab) {
     _taSalvaEditorInMemoria();
     aggiornaSelectCartelle();
     aggiornaSelectTipiDocumento();
-    if (typeof window.aggiornaSelettoriRelazione === 'function') window.aggiornaSelettoriRelazione();
+    window.aggiornaSelettoriRelazione();
     (document.getElementById('trasc-pannello-scheda') as HTMLInputElement).appendChild((document.getElementById('manoscritto-form') as HTMLInputElement));
     window.caricaSchedaNelForm((document.getElementById('trascrizione-id') as HTMLInputElement).value);
     _taMostraPannello(true);
-    if (window.lucide) lucide.createIcons();
+    lucide.createIcons();
 };
 
 window.caricaSchedaStaccata = async function(id) {
@@ -559,7 +555,7 @@ async function apriTrascrizione(id) {
     
     const allegatiM = normalizzaAllegati(m);
     
-    if (allegatiM.length > 0 && window.apiBrowser) {
+    if (allegatiM.length > 0) {
         panelAllegato.classList.remove('hidden-tab');
         window.impostaVistaTrascrizione('affiancate');
         _taApplicaLarghezza();
@@ -569,7 +565,7 @@ async function apriTrascrizione(id) {
         window.renderBarraCarte(m.id);
         
         const carta = m.allegati?.[ripresa.indice];
-        if (window.cambiaAllegatoTrascrizione && carta) {
+        if (carta) {
             window.cambiaAllegatoTrascrizione(carta.nome, carta.tipo, ripresa.indice, ripresa.pagina);
         }
     } else {
@@ -581,10 +577,10 @@ async function apriTrascrizione(id) {
     }
 
     switchTab('trascrizione');
-    if (window.schedaStaccata && window.schedaStaccata()) window.apiFinestre.messaggio('carica', window.datiFinestraStaccata(m.id));
+    if (window.schedaStaccata()) window.apiFinestre.messaggio('carica', window.datiFinestraStaccata(m.id));
     if (window.prefLocale(_TA_CHIAVE_TAB) === 'scheda') await window.mostraSchedaTrascrizione('scheda');
     else _taMostraPannello(false);
-    if (window.lucide) lucide.createIcons();
+    lucide.createIcons();
     return true;
 }
 
@@ -744,7 +740,7 @@ window.rinominaCartaCorrente = function() {
         viva.allegati![indice].originalName = nuovoNome;
         viva.lastModified = Date.now();
         await salvaTutto();
-        if (typeof renderMain === 'function') renderMain();
+        renderMain();
         _taAggiornaBarraCarte(viva, indice);
         _taAggiornaEtichetta(viva, indice);
     });
@@ -796,7 +792,7 @@ window.impostaNotaCarta = async function(valore) {
         console.error('Nota della carta non salvata:', e);
         mostraMessaggio(window.t('msg_errore_salvataggio', 'Errore nel salvataggio dei dati: ') + (e.message || e), 'error');
     }
-    if (typeof renderMain === 'function') renderMain();
+    renderMain();
 };
 
 window.impostaStatoCarta = async function(valore) {
@@ -813,7 +809,7 @@ window.impostaStatoCarta = async function(valore) {
         console.error('Stato della carta non salvato:', e);
         mostraMessaggio(window.t('msg_errore_salvataggio', 'Errore nel salvataggio dei dati: ') + (e.message || e), 'error');
     }
-    if (typeof renderMain === 'function') renderMain();
+    renderMain();
 };
 
 function _taAggiornaNavigazione(m, index) {
@@ -892,7 +888,7 @@ window.cambiaAllegatoTrascrizione = async function(nome, tipo, index, pagina?) {
         expectedHash = m.allegati[index].hash;
     }
 
-    if (expectedHash && window.apiBrowser && window.apiBrowser.verificaHashAllegato) {
+    if (expectedHash) {
         const result = await window.apiBrowser.verificaHashAllegato(nome, expectedHash);
         if (superata()) return;
         if (cartaSparita()) return vaiAllaPrima();
@@ -920,14 +916,14 @@ window.cambiaAllegatoTrascrizione = async function(nome, tipo, index, pagina?) {
                 ${hubBtn}
             `);
             noAllegato.classList.remove('hidden');
-            if (window.lucide) lucide.createIcons();
+            lucide.createIcons();
 
             const btnHub = document.getElementById('btn-scarica-allegato-hub') as HTMLButtonElement;
             if (btnHub) {
                 btnHub.onclick = async () => {
                     btnHub.disabled = true;
                     btnHub.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i> ${window.t("attachment_downloading", "Download in corso…")}`;
-                    if (window.lucide) lucide.createIcons({ nodes: [btnHub] });
+                    lucide.createIcons({ nodes: [btnHub] });
                     try {
                         const r = await window.sincronizzaAllegatiHub(false);
                         if (!r) {
@@ -950,7 +946,7 @@ window.cambiaAllegatoTrascrizione = async function(nome, tipo, index, pagina?) {
             mostraMessaggio(window.t("msg_attenzione_l_allegato_pot", "Attenzione: l'allegato potrebbe essere corrotto o modificato (Hash non corrispondente)."), "error");
             noAllegato.innerHTML = window.sanitizeHTML(`<div class="text-stone-400 mb-2"><i data-lucide="shield-alert" class="w-12 h-12 mx-auto text-red-500"></i></div><h3 class="text-lg font-medium text-stone-300">${window.t("attachment_unsafe_title", "Unsafe file")}</h3><p class="text-sm text-stone-500 mt-1">${window.t("attachment_unsafe_desc", "The file hash does not match the one saved in the cloud.")}</p>`);
             noAllegato.classList.remove('hidden');
-            if (window.lucide) lucide.createIcons();
+            lucide.createIcons();
             return;
         } else {
             noAllegato.innerHTML = window.sanitizeHTML('<div class="text-stone-400 mb-2"><i data-lucide="image-off" class="w-12 h-12 mx-auto"></i></div><h3 class="text-lg font-medium text-stone-300" data-i18n="no_attachment">Nessun allegato disponibile per questa scheda.</h3>');
@@ -989,7 +985,7 @@ window.cambiaAllegatoTrascrizione = async function(nome, tipo, index, pagina?) {
                 `<p class="text-sm text-stone-500 mt-1 max-w-md mx-auto">${escapeHTML(window.t('iiif_img_failed_desc', 'Il server della biblioteca non ha restituito questa carta. Riprova, oppure scaricala nell\'archivio per averla anche senza rete.'))}</p>`
             );
             noAllegato.classList.remove('hidden');
-            if (window.lucide) lucide.createIcons({ nodes: [noAllegato] });
+            lucide.createIcons({ nodes: [noAllegato] });
         };
 
         imgPreview.src = window.srcAllegato(allegato, { cacheBuster: true, lato: 2000 });
@@ -1015,7 +1011,7 @@ function _taMostraErrorePdf() {
         `<p class="text-sm text-stone-500 mt-1 max-w-md mx-auto">${escapeHTML(window.t('pdf_open_failed_desc', 'Il file non si apre: potrebbe essere danneggiato o protetto da password. La trascrizione resta modificabile.'))}</p>`
     );
     noAllegato.classList.remove('hidden');
-    if (window.lucide) lucide.createIcons({ nodes: [noAllegato] });
+    lucide.createIcons({ nodes: [noAllegato] });
 }
 
 async function _taMostraPaginaPdf(m, index, n) {
@@ -1237,12 +1233,12 @@ window.aggiornaBarraIiif = function(m, index) {
     (document.getElementById('btn-iiif-scarica-carta') as HTMLInputElement).onclick = () => window.materializzaCarteIiif(m.id, [index]);
     btnTutte.onclick = () => window.materializzaCarteIiif(m.id, null);
 
-    if (window.lucide) lucide.createIcons({ nodes: [barra] });
+    lucide.createIcons({ nodes: [barra] });
 };
 
 let _taProgressoIiifAgganciato = false;
 function _taAscoltaProgressoIiif() {
-    if (_taProgressoIiifAgganciato || !window.apiIiif || !window.apiIiif.onProgress) return;
+    if (_taProgressoIiifAgganciato) return;
     _taProgressoIiifAgganciato = true;
     window.apiIiif.onProgress((d) => {
         if (!d) return;
@@ -1252,7 +1248,7 @@ function _taAscoltaProgressoIiif() {
 
 window.materializzaCarteIiif = async function(idScheda, indici) {
     const prima = appData.manoscritti.find(x => String(x.id) === String(idScheda));
-    if (!prima || !window.apiIiif) return;
+    if (!prima) return;
 
     const daScaricare = (indici === null || indici === undefined)
         ? (prima.allegati || []).filter(a => a && a.remoto)
@@ -1291,7 +1287,7 @@ window.materializzaCarteIiif = async function(idScheda, indici) {
         if (fatte) {
             m.lastModified = Date.now();
             await salvaTutto();
-            if (typeof renderMain === 'function') renderMain();
+            renderMain();
             window.renderBarraCarte(m.id);
             const i = window.currentAllegatoIndex || 0;
             if (allegati[i]) window.cambiaAllegatoTrascrizione(allegati[i].nome, allegati[i].tipo, i);
@@ -1350,10 +1346,8 @@ window.mostraAnteprimaImmagine = function() {
     const img = document.getElementById('trasc-img-preview');
     if (!viewport || !img) return;
     viewport.classList.remove('hidden-tab');
-    if (window.attivaVisualizzatoreImmagini) {
-        const viewer = window.attivaVisualizzatoreImmagini(viewport, img);
-        if (viewer) viewer.reimposta();
-    }
+    const viewer = window.attivaVisualizzatoreImmagini(viewport, img);
+    if (viewer) viewer.reimposta();
 };
 
 window.cambiaAllegatoRelativo = function(dir) {
@@ -1435,7 +1429,7 @@ async function salvaTrascrizione() {
 
 async function caricaAllegatoTrascrizione(e) {
     const file = e.target.files[0];
-    if (!file || !window.apiBrowser) return;
+    if (!file) return;
     
     const id = (document.getElementById('trascrizione-id') as HTMLInputElement).value;
     if (!appData.manoscritti.some(x => x.id === id)) return;
@@ -1444,7 +1438,7 @@ async function caricaAllegatoTrascrizione(e) {
         const settings = await window.apiSettings.get();
         const username = settings.username || 'Anonimo';
         
-        const filePath = window.apiBrowser.getPathForFile ? window.apiBrowser.getPathForFile(file) : file.path;
+        const filePath = window.apiBrowser.getPathForFile(file);
         const risultato = await window.apiBrowser.salvaAllegato(filePath, id);
         const m = appData.manoscritti.find(x => x.id === id);
         if (risultato && !m) {

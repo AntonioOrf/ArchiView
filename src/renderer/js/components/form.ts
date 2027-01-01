@@ -56,14 +56,14 @@ window.campiDefinitiDelTipo = campiDefinitiDelTipo;
 function campiDefinitiDelForm() {
     const tipoId = document.getElementById('form-tipo-documento').value;
     const tipo = appData.tipiDocumento.find(t => t.id === tipoId) || appData.tipiDocumento[0];
-    const propri = window.campiPropriForm ? window.campiPropriForm() : [];
-    const ordine = window.ordineCampiForm ? window.ordineCampiForm() : [];
+    const propri = window.campiPropriForm();
+    const ordine = window.ordineCampiForm();
     return window.Model.campiDellaScheda({ campiPropri: propri, ordineCampi: ordine }, tipo, CONFIG_CAMPI, appData);
 }
 window.campiDefinitiDelForm = campiDefinitiDelForm;
 
 function _idCampiPropriForm() {
-    return new Set((window.campiPropriForm ? window.campiPropriForm() : []).map(d => d.id));
+    return new Set(window.campiPropriForm().map(d => d.id));
 }
 
 window.focusCampoDinamico = function(campoId) {
@@ -125,7 +125,7 @@ window.segnalaErroreCampo = function(campoId, messaggio) {
     const testo = document.createElement('span');
     testo.textContent = messaggio;
     msg.append(icona, testo);
-    if (window.lucide) lucide.createIcons({ nodes: [msg] });
+    lucide.createIcons({ nodes: [msg] });
 
     el.setAttribute('aria-invalid', 'true');
     const descr = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
@@ -198,7 +198,7 @@ function popolaCampiDinamici(definizioni, valori) {
         if (def.tipo === 'boolean') el.checked = m[campoId] === true || m[campoId] === 'true';
         else if (def.tipo === 'number') el.value = (m[campoId] === 0 ? '0' : (m[campoId] || ''));
         else el.value = m[campoId] || '';
-        if (def.tipo === 'date' && typeof window.aggiornaRiscontroData === 'function') {
+        if (def.tipo === 'date') {
             window.aggiornaRiscontroData(el.id);
         }
         if (def.tipo === 'enum' && m[campoId] && el.value !== String(m[campoId])) {
@@ -225,8 +225,6 @@ window.cambiaTipoDocumentoForm = function() {
 };
 
 function renderDynamicFields() {
-    const tipoId = document.getElementById('form-tipo-documento').value;
-    const tipo = appData.tipiDocumento.find(t => t.id === tipoId) || appData.tipiDocumento[0];
     const container = document.getElementById('form-dynamic-fields');
     if (!container) return;
     container.innerHTML = '';
@@ -376,7 +374,7 @@ function renderDynamicFields() {
     });
 
     window.aggiornaLettureDate();
-    if (window.lucide) lucide.createIcons({ nodes: [container] });
+    lucide.createIcons({ nodes: [container] });
 }
 
 const AV_NUMERI_INDIZIONE = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV'];
@@ -609,7 +607,7 @@ function testoIndizione(testo: string, stile: string): { testo: string; avviso: 
 window.aggiornaRiscontroData = function(idControllo) {
     const el = document.getElementById(idControllo) as HTMLInputElement | null;
     const box = document.getElementById(idControllo + '-riscontro');
-    if (!el || !box || !window.DataStorica) return;
+    if (!el || !box) return;
 
     const testo = String(el.value || '').trim();
     const stile = aggiornaSelectStile(idControllo, el.dataset.campoData);
@@ -659,7 +657,7 @@ function letturaData(testo, stile) {
 
 window.letturaDataBreve = function(testo, stile) {
     const s = String(testo || '').trim();
-    if (!s || !window.DataStorica) return '';
+    if (!s) return '';
     const l = letturaData(s, stile);
     return l.stato === 'ok' ? l.intervallo + ' · ' + l.qualificatore : '';
 };
@@ -736,7 +734,7 @@ window.aggiungiElementoDinamico = function(campoId, placeholderKey, placeholderV
     row.appendChild(btnRemove);
     
     listContainer.appendChild(row);
-    if (window.lucide) lucide.createIcons({ nodes: [row] });
+    lucide.createIcons({ nodes: [row] });
 };
 
 window.aggiornaTitoloScheda = function() {
@@ -766,14 +764,14 @@ function resetForm() {
     window.noteBaseForm = null;
     window.schedaBaseForm = null;
     window.moduloBaseForm = null;
-    if (window.aggiornaDocumentoScheda) window.aggiornaDocumentoScheda();
+    window.aggiornaDocumentoScheda();
 
-    if (typeof window.caricaRelazioniForm === 'function') window.caricaRelazioniForm(null);
-    if (typeof window.caricaRimandiEsterniForm === 'function') window.caricaRimandiEsterniForm(null);
+    window.caricaRelazioniForm(null);
+    window.caricaRimandiEsterniForm(null);
 
-    if (window.scriviCampiPropriForm) window.scriviCampiPropriForm([]);
-    if (window.scriviOrdineCampiForm) window.scriviOrdineCampiForm([]);
-    if (window.riordinoCampiAttivo && window.chiudiRiordinoCampi) window.chiudiRiordinoCampi(true);
+    window.scriviCampiPropriForm([]);
+    window.scriviOrdineCampiForm([]);
+    if (window.riordinoCampiAttivo) window.chiudiRiordinoCampi(true);
 
     const allegatiList = document.getElementById('form-allegati-list');
     if (allegatiList) allegatiList.innerHTML = '';
@@ -799,7 +797,7 @@ function resetForm() {
     document.getElementById('form-title').textContent = window.t('title_new_record', 'Nuova scheda');
     window.aggiornaTitoloScheda();
 
-    if (window.lucide) lucide.createIcons({ nodes: [document.getElementById('btn-cancel-edit')] });
+    lucide.createIcons({ nodes: [document.getElementById('btn-cancel-edit')] });
 }
 
 function _idxAllegatoForm(arg) {
@@ -917,10 +915,8 @@ window.renderAllegatiForm = async function(allegatiList) {
             `;
         } else {
             let src = '', srcPieno = '';
-            if (window.apiBrowser) {
-                src = window.srcAllegato(al, { lato: 160 });
-                srcPieno = window.srcAllegato(al, { lato: 2000 });
-            }
+            src = window.srcAllegato(al, { lato: 160 });
+            srcPieno = window.srcAllegato(al, { lato: 2000 });
             content = `
                 <div class="flex items-center gap-2 truncate cursor-pointer hover:opacity-80 flex-1" ${window.azione('click', 'apriModal', String((srcPieno) ?? ''), "img")}>
                     <i data-lucide="grip-vertical" class="w-4 h-4 text-stone-400 shrink-0"></i>
@@ -950,6 +946,6 @@ window.renderAllegatiForm = async function(allegatiList) {
         fragment.appendChild(div);
     }
     container.appendChild(fragment);
-    if (window.lucide) lucide.createIcons({ nodes: [container] });
+    lucide.createIcons({ nodes: [container] });
 }
 

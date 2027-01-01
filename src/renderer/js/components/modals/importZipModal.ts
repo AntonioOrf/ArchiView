@@ -42,7 +42,7 @@
             </div>
         </div>
     </div>`);
-        if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
+        window.applicaTraduzioniHtml();
     }
 
     function mostra(nuovo: 'corso' | 'ok' | 'ko', titolo: string) {
@@ -60,7 +60,7 @@
         const modale = el('import-zip-modal');
         if (stato !== 'corso' || !modale || modale.classList.contains('hidden-tab')) {
             mostra('corso', window.t('import_zip_progress_title', 'Importazione in corso'));
-            if (window.annunciaA11y) window.annunciaA11y(window.t('import_zip_progress_title', 'Importazione in corso'));
+            window.annunciaA11y(window.t('import_zip_progress_title', 'Importazione in corso'));
         }
         const totale = Math.max(1, p.totale || 0);
         const percento = Math.min(100, Math.round((p.fatte / totale) * 100));
@@ -87,7 +87,7 @@
         el('iz-copiati')!.textContent = String(e.copiati);
         el('iz-saltati')!.textContent = String(e.saltati);
         (el('import-zip-modal')!.querySelector('[data-iz-stato="ok"].btn') as HTMLElement).hidden = !primaScheda;
-        if (window.annunciaA11y) window.annunciaA11y(titolo + ' — ' + riepilogo);
+        window.annunciaA11y(titolo + ' — ' + riepilogo);
     };
 
     window.importZipFallito = function(e: { codice?: string; dettaglio?: string }) {
@@ -112,11 +112,11 @@
 
     window.mostraSchedeImportate = function() {
         window.chiudiImportZip();
-        if (primaScheda && window.rivelaRecordNellaGriglia) window.rivelaRecordNellaGriglia(primaScheda);
+        if (primaScheda) window.rivelaRecordNellaGriglia(primaScheda);
     };
 
     window.riprovaImportZip = function() {
         window.chiudiImportZip();
-        if (window.importaManoscritto) window.importaManoscritto();
+        window.importaManoscritto();
     };
 })();

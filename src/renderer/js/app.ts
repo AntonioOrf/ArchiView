@@ -1,62 +1,46 @@
 document.addEventListener('DOMContentLoaded', async () => {
     let staccata = false;
     try {
-        if (window.avviaFinestraStaccata && await window.avviaFinestraStaccata()) { staccata = true; return; }
+        if (await window.avviaFinestraStaccata()) { staccata = true; return; }
 
-        window.apiBrowser?.onRequestClose?.(() => window.gestisciChiusura ? window.gestisciChiusura() : window.apiBrowser.confirmClose());
+        window.apiBrowser.onRequestClose(() => window.gestisciChiusura());
 
-        if (window.initModalitaPrestazioni) await window.initModalitaPrestazioni();
+        await window.initModalitaPrestazioni();
 
-        if (window.apiBrowser && window.apiBrowser.getWorkspacePath) {
-            const workspace = await window.apiBrowser.getWorkspacePath();
-            window.percorsoWorkspace = workspace || '';
-            
-            if (!workspace) {
-                if (typeof mostraWelcomeModal === 'function') {
-                    await mostraWelcomeModal();
-                } else {
-                    const modal = document.getElementById('welcome-modal');
-                    if (modal) {
-                        modal.classList.remove('hidden-tab');
-                        modal.style.setProperty('display', 'flex', 'important');
+        const workspace = await window.apiBrowser.getWorkspacePath();
+        window.percorsoWorkspace = workspace || '';
+        
+        if (!workspace) {
+            await mostraWelcomeModal();
+            return;
+        } else {
+            aggiornaListaVault();
+
+            try {
+                const vc = await window.apiBrowser.getVaultConfig();
+                if (vc.vaultType === 'shared' && vc.sync && vc.sync.sharedVaultId) {
+                    const statusResult = await window.apiDrive.status();
+                    if (statusResult && statusResult.unauthorizedVault) {
+                        mostraErroreAccessoNegato(statusResult.user);
+                        return;
                     }
                 }
-                return;
-            } else {
-                if (typeof aggiornaListaVault === 'function') {
-                    aggiornaListaVault();
-                }
-
-                try {
-                    const vc = await window.apiBrowser.getVaultConfig();
-                    if (vc.vaultType === 'shared' && vc.sync && vc.sync.sharedVaultId && window.apiDrive) {
-                        const statusResult = await window.apiDrive.status();
-                        if (statusResult && statusResult.unauthorizedVault) {
-                            mostraErroreAccessoNegato(statusResult.user);
-                            return;
-                        }
-                    }
-                } catch (e) {
-                    console.warn("Controllo accesso vault fallito, proseguo normalmente:", e);
-                }
+            } catch (e) {
+                console.warn("Controllo accesso vault fallito, proseguo normalmente:", e);
             }
         }
 
-        if (window.initTheme) await window.initTheme();
-        if (window.initPreferenzeTesto) await window.initPreferenzeTesto();
-        if (window.initLang) await window.initLang();
+        await window.initTheme();
+        await window.initPreferenzeTesto();
+        await window.initLang();
 
         await avviaApp();
 
-        if (window.apiSettings && window.apiBrowser && window.apiBrowser.getVersion) {
-            const currentVersion = await window.apiBrowser.getVersion();
-            const settings = await window.apiSettings.get();
-            if (settings.lastSeenVersion !== currentVersion) {
-                if (window.apriChangelogModal) {
-                    window.apriChangelogModal();
-                }
-                await window.apiSettings.patch({ lastSeenVersion: currentVersion });
-            }
+        const currentVersion = await window.apiBrowser.getVersion();
+        const settings = await window.apiSettings.get();
+        if (settings.lastSeenVersion !== currentVersion) {
+            window.apriChangelogModal();
+            await window.apiSettings.patch({ lastSeenVersion: currentVersion });
         }
     } catch (error) {
         console.error("FATAL ERROR", error);
@@ -64,13 +48,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         performance.mark('archiview:pronta');
         window.__appPronta = true;
         document.dispatchEvent(new CustomEvent('archiview:pronta'));
-        if (!staccata) window.apiBrowser?.prendiUrlInvito?.().then(gestisciUrlInvito).catch((e) => console.warn('Link d\'invito non letto:', e));
+        if (!staccata) window.apiBrowser.prendiUrlInvito().then(gestisciUrlInvito).catch((e) => console.warn('Link d\'invito non letto:', e));
     }
 });
 
 async function chiediUscita() {
     if (window.moduloInTrascrizione()) await window.salvaSchedaTrascrizioneOra();
-    if (window.svuotaFinestraStaccata) await window.svuotaFinestraStaccata();
+    await window.svuotaFinestraStaccata();
     if (!(await window.salvaTestoPrimaDiUscire())) return false;
     if (window.isFormDirty && (window.moduloInTrascrizione() || !document.getElementById('view-add')?.classList.contains('hidden-tab'))) {
         return new Promise((risolvi) => {
@@ -108,12 +92,10 @@ window.preparaCambioArchivio = async function() {
 };
 
 window.selezionaCartellaIniziale = async function() {
-    if (window.apiBrowser && window.apiBrowser.changeWorkspace) {
-        if (!(await window.preparaCambioArchivio())) return;
-        const newPath = await window.apiBrowser.changeWorkspace();
-        if (newPath) {
-            document.getElementById('welcome-modal').classList.add('hidden-tab');
-        }
+    if (!(await window.preparaCambioArchivio())) return;
+    const newPath = await window.apiBrowser.changeWorkspace();
+    if (newPath) {
+        document.getElementById('welcome-modal').classList.add('hidden-tab');
     }
 };
 
@@ -124,7 +106,7 @@ window.aggiornaVisibilitaCloud = async function() {
         isCloud = true;
     }
     
-    if (!isCloud && window.apiBrowser && window.apiBrowser.getVaultConfig) {
+    if (!isCloud) {
         try {
             const vc = await window.apiBrowser.getVaultConfig();
             if (vc.vaultType !== 'local') {
@@ -140,7 +122,7 @@ window.aggiornaVisibilitaCloud = async function() {
 
     window.statoCloud.vaultCloud = isCloud;
     if (window.hubConfig) window.statoCloud.autenticato = true;
-    if (typeof window.aggiornaCloudStatus === 'function') window.aggiornaCloudStatus();
+    window.aggiornaCloudStatus();
 
     if (isCloud) {
         if (btnSourceControl) btnSourceControl.classList.remove('hidden-tab', 'hidden');
@@ -150,7 +132,7 @@ window.aggiornaVisibilitaCloud = async function() {
         if (btnHistory) btnHistory.classList.add('hidden-tab');
 
         const activeSidebar = document.querySelector('.sidebar-content:not(.hidden-tab)');
-        if (activeSidebar && (activeSidebar.id === 'sidebar-source-control' || activeSidebar.id === 'sidebar-history') && typeof switchSidebarTab === 'function') {
+        if (activeSidebar && (activeSidebar.id === 'sidebar-source-control' || activeSidebar.id === 'sidebar-history')) {
             switchSidebarTab('folders');
         }
     }
@@ -186,7 +168,7 @@ window.collegaEventiModulo = function() {
             });
             html += '</div>';
             previewNew.innerHTML = html;
-            if (window.lucide) lucide.createIcons({ nodes: [previewNew] });
+            lucide.createIcons({ nodes: [previewNew] });
         } else {
             previewNew.classList.add('hidden');
             previewNew.innerHTML = '';
@@ -214,7 +196,7 @@ window.collegaEventiModulo = function() {
 
 async function avviaApp() {
     await initData();
-    if (window.aggiornaVisibilitaCloud) await window.aggiornaVisibilitaCloud();
+    await window.aggiornaVisibilitaCloud();
 
     collegaEventiMain();
 
@@ -222,12 +204,12 @@ async function avviaApp() {
     ripristinaStatoSalvato(settings);
     await eseguiAzioniRimandate(settings);
 
-    if (typeof aggiornaSelectTipiDocumento === 'function') aggiornaSelectTipiDocumento();
+    aggiornaSelectTipiDocumento();
 
     renderSidebar();
     renderMain();
     
-    if (window.lucide) lucide.createIcons();
+    lucide.createIcons();
 
     switchTab('list');
 
@@ -238,7 +220,7 @@ async function avviaApp() {
         window._eventsBound = true;
 
         document.getElementById('search-input').addEventListener('input', debouncedSearch);
-        document.getElementById('global-tag-search').addEventListener('input', () => { if (typeof renderTagList === 'function') renderTagList(); });
+        document.getElementById('global-tag-search').addEventListener('input', () => { renderTagList(); });
         window.collegaEventiModulo();
 
         collegaScorciatoie();
@@ -277,28 +259,24 @@ async function avviaApp() {
 }
 
 function collegaEventiMain() {
-    if (window.apiBrowser && window.apiBrowser.onDatabaseModificatoEsterno) {
-        window.apiBrowser.onDatabaseModificatoEsterno(async () => {
-            const nuovoDati = await window.leggiDatiArchivio();
-            if (nuovoDati) {
-                if (await window.sincronizzaEUnisciDati(nuovoDati, { aggiornaBase: false }) === false) return;
-                mostraMessaggio(window.t("msg_archivio_modificato_fuori", "L'archivio è stato modificato fuori dall'app: modifiche unite."), "info");
-            }
-        });
-    }
+    window.apiBrowser.onDatabaseModificatoEsterno(async () => {
+        const nuovoDati = await window.leggiDatiArchivio();
+        if (nuovoDati) {
+            if (await window.sincronizzaEUnisciDati(nuovoDati, { aggiornaBase: false }) === false) return;
+            mostraMessaggio(window.t("msg_archivio_modificato_fuori", "L'archivio è stato modificato fuori dall'app: modifiche unite."), "info");
+        }
+    });
 
-    if (window.apiBrowser && window.apiBrowser.onAllegatoScaricato) {
-        window.apiBrowser.onAllegatoScaricato((fileName) => {
-            const idInput = document.getElementById('trascrizione-id');
-            if (!idInput || !fileName) return;
-            const m = appData.manoscritti.find(x => x.id === idInput.value);
-            const idx = window.currentAllegatoIndex || 0;
-            const allegatoCorrente = m && m.allegati && m.allegati[idx];
-            if (allegatoCorrente && allegatoCorrente.nome === fileName && typeof window.cambiaAllegatoTrascrizione === 'function') {
-                window.cambiaAllegatoTrascrizione(fileName, allegatoCorrente.tipo, idx);
-            }
-        });
-    }
+    window.apiBrowser.onAllegatoScaricato((fileName) => {
+        const idInput = document.getElementById('trascrizione-id');
+        if (!idInput || !fileName) return;
+        const m = appData.manoscritti.find(x => x.id === idInput.value);
+        const idx = window.currentAllegatoIndex || 0;
+        const allegatoCorrente = m && m.allegati && m.allegati[idx];
+        if (allegatoCorrente && allegatoCorrente.nome === fileName) {
+            window.cambiaAllegatoTrascrizione(fileName, allegatoCorrente.tipo, idx);
+        }
+    });
 }
 
 function ripristinaStatoSalvato(settings) {
@@ -348,12 +326,8 @@ function ripristinaStatoSalvato(settings) {
         if (Array.isArray(window.statoIniziale.ricercheSalvate)) {
             window.ricercheSalvate = window.statoIniziale.ricercheSalvate.filter(r => r && r.id && r.nome);
         }
-        if (typeof window.ripristinaImpostazioniStampa === 'function') {
-            window.ripristinaImpostazioniStampa(window.statoIniziale.stampa);
-        }
-        if (typeof window.ripristinaImpostazioniExportTesto === 'function') {
-            window.ripristinaImpostazioniExportTesto(window.statoIniziale.esportaTesto);
-        }
+        window.ripristinaImpostazioniStampa(window.statoIniziale.stampa);
+        window.ripristinaImpostazioniExportTesto(window.statoIniziale.esportaTesto);
     }
 }
 
@@ -361,9 +335,7 @@ async function eseguiAzioniRimandate(settings) {
     if (settings && settings.autoStartCreaHub) {
         await window.apiSettings.patch({ autoStartCreaHub: false });
         setTimeout(async () => {
-            if (typeof window.creaRepositoryHub === 'function') {
-                await window.creaRepositoryHub(null);
-            }
+            await window.creaRepositoryHub(null);
         }, 400);
     }
 
@@ -373,33 +345,29 @@ async function eseguiAzioniRimandate(settings) {
 
         await window.apiSettings.patch({ autoStartTrasformaCondiviso: false, autoStartTrasformaPersonale: false });
 
-        if (typeof mostraProgressoCloud === 'function') {
-            mostraProgressoCloud(window.t("prog_prep_title", "Preparazione in corso"), window.t("prog_prep_cloud", "Avvio configurazione cloud…"));
-        }
+        mostraProgressoCloud(window.t("prog_prep_title", "Preparazione in corso"), window.t("prog_prep_cloud", "Avvio configurazione cloud…"));
 
         setTimeout(async () => {
             if (window.driveAuthPromise) {
                 try { await window.driveAuthPromise; } catch (e) { console.error(e); }
             }
-            if (isCondiviso && typeof trasformaInCondiviso === 'function') await trasformaInCondiviso();
-            else if (isPersonale && typeof trasformaInPersonale === 'function') await trasformaInPersonale();
+            if (isCondiviso) await trasformaInCondiviso();
+            else if (isPersonale) await trasformaInPersonale();
         }, 300);
     }
 
     if (settings && settings.hubJustCreated) {
         await window.apiSettings.patch({ hubJustCreated: false });
         setTimeout(() => {
-            if (typeof window.apriShareModal === 'function') window.apriShareModal();
+            window.apriShareModal();
         }, 800);
     }
 
     if (settings && settings.hubJustMigrated) {
         await window.apiSettings.patch({ hubJustMigrated: false });
         setTimeout(() => {
-            if (typeof mostraMessaggio === 'function') {
-                mostraMessaggio(window.t("msg_hub_migrato_reinvita", 'Migrazione sull\'Hub completata. Invita di nuovo i collaboratori con un nuovo invito dal pannello Condivisione: i permessi di Google Drive non si trasferiscono.'), "info");
-            }
-            if (typeof window.apriShareModal === 'function') window.apriShareModal();
+            mostraMessaggio(window.t("msg_hub_migrato_reinvita", 'Migrazione sull\'Hub completata. Invita di nuovo i collaboratori con un nuovo invito dal pannello Condivisione: i permessi di Google Drive non si trasferiscono.'), "info");
+            window.apriShareModal();
         }, 1000);
     }
 
@@ -411,24 +379,11 @@ async function eseguiAzioniRimandate(settings) {
                 { label: window.t("share_conflict_action_label", "Ricevi ora"), onClick: () => window.scaricaDalCloud() });
         }, 1000);
     }
-
-    if (settings && settings.promptCloudAuth) {
-        await window.apiSettings.patch({ promptCloudAuth: false });
-        
-        setTimeout(() => {
-            if (typeof apriCloudModal === 'function') {
-                apriCloudModal();
-                if (typeof mostraMessaggio === 'function') {
-                    mostraMessaggio(window.t("msg_benvenuto_nell_archivio_c", 'Benvenuto nell\'archivio condiviso. Accedi a Google Drive per scaricare i dati.'), "info");
-                }
-            }
-        }, 800);
-    }
 }
 
 function pianificaControlli(settings) {
     const controllaAggiornamentiSeOnline = async () => {
-        if (typeof window.controllaAggiornamenti !== 'function' || navigator.onLine === false) return;
+        if (navigator.onLine === false) return;
         try {
             if ((await window.apiSettings.get()).aggiornamentiAutomatici === false) return;
         } catch (e) {
@@ -439,8 +394,8 @@ function pianificaControlli(settings) {
     setTimeout(controllaAggiornamentiSeOnline, 2000);
     setInterval(controllaAggiornamentiSeOnline, 4 * 60 * 60 * 1000);
     const INTERVALLO_SCANSIONI_MS = 10 * 60 * 1000;
-    setTimeout(() => window.controllaScansioniAllApertura && window.controllaScansioniAllApertura(), 2500);
-    setInterval(() => window.controllaScansioniAllApertura && window.controllaScansioniAllApertura(true), INTERVALLO_SCANSIONI_MS);
+    setTimeout(() => window.controllaScansioniAllApertura(), 2500);
+    setInterval(() => window.controllaScansioniAllApertura(true), INTERVALLO_SCANSIONI_MS);
 
     function mostraInvitoTutorial() {
         const banner = document.getElementById('tutorial-banner');
@@ -458,18 +413,18 @@ function pianificaControlli(settings) {
 
         window.avviaTutorialDaInvito = async () => {
             await chiudiEDimentica();
-            if (window.avviaTutorial) window.avviaTutorial();
+            window.avviaTutorial();
         };
         window.rifiutaInvitoTutorial = chiudiEDimentica;
 
         banner.classList.remove('hidden-tab');
-        if (window.lucide) lucide.createIcons({ nodes: [banner] });
+        lucide.createIcons({ nodes: [banner] });
     }
 
     setTimeout(() => {
         if (localStorage.getItem('startTutorialOnBoot') === 'true') {
             localStorage.removeItem('startTutorialOnBoot');
-            if (window.avviaTutorial) window.avviaTutorial();
+            window.avviaTutorial();
         } else if (settings && settings.tutorialCompleted !== true) {
             mostraInvitoTutorial();
         }
@@ -487,31 +442,27 @@ window.handleInviteCode = function(code, isManualInput = false) {
             welcome.classList.remove('hidden-tab');
             welcome.style.setProperty('display', 'flex', 'important');
         }
-        if (typeof mostraJoinForm === 'function') await mostraJoinForm();
+        await mostraJoinForm();
 
         setTimeout(() => {
             const input = document.getElementById('welcome-join-code') as HTMLInputElement;
             if (input) {
                 input.value = code;
-                if (typeof window.handleJoinCodeInput === 'function') window.handleJoinCodeInput(code);
+                window.handleJoinCodeInput(code);
             }
         }, 250);
     };
 
     const welcome = document.getElementById('welcome-modal');
     if (welcome && welcome.classList.contains('hidden-tab')) {
-        if (typeof mostraBottomConfirm === 'function') {
-            mostraBottomConfirm(window.t("confirm_join_shared", "Vuoi chiudere l\'Archivio corrente per unirti a un nuovo Archivio Condiviso? Le modifiche locali non salvate potrebbero andare perse."), procedi);
-        } else {
-            procedi();
-        }
+        mostraBottomConfirm(window.t("confirm_join_shared", "Vuoi chiudere l\'Archivio corrente per unirti a un nuovo Archivio Condiviso? Le modifiche locali non salvate potrebbero andare perse."), procedi);
     } else {
         procedi();
     }
 };
 
 function gestisciUrlInvito(url) {
-    if (typeof url === 'string' && url.startsWith('archiview://join/') && typeof window.handleInviteCode === 'function') {
+    if (typeof url === 'string' && url.startsWith('archiview://join/')) {
         window.handleInviteCode(url.substring(17));
     }
 }
@@ -567,7 +518,7 @@ function mostraErroreAccessoNegato(account: string) {
 
     (overlay.querySelector('#_an_btn_back') as HTMLButtonElement).addEventListener('click', async () => {
         overlay.remove();
-        if (typeof mostraWelcomeModal === 'function') await mostraWelcomeModal();
+        await mostraWelcomeModal();
     });
 }
 

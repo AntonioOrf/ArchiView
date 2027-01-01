@@ -58,7 +58,7 @@
         lista.replaceChildren(...sigle.map(s => riga(s, formule[s])));
         elemento('formule-testa').classList.toggle('hidden', !sigle.length);
         elemento('formule-vuoto').classList.toggle('hidden', !!sigle.length);
-        if (window.lucide) lucide.createIcons({ nodes: [lista] });
+        lucide.createIcons({ nodes: [lista] });
     }
 
     async function aggiungi(e: Event) {
@@ -141,6 +141,6 @@
         elemento('formule-nuova').addEventListener('submit', aggiungi);
         elemento('formule-chiudi').addEventListener('click', () => window.chiudiFormule());
         elemento('formule-chiudi-x').addEventListener('click', () => window.chiudiFormule());
-        if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
+        window.applicaTraduzioniHtml();
     });
 })();

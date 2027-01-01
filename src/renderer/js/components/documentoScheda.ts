@@ -144,7 +144,7 @@
     }
 
     window.alternaDocumentoScheda = function() {
-        if (window.documentoStaccato && window.documentoStaccato()) window.apiFinestre.messaggio('mostra');
+        if (window.documentoStaccato()) window.apiFinestre.messaggio('mostra');
         else if (aperto()) chiudi(true);
         else apri();
     };
@@ -170,7 +170,7 @@
     window.aggiornaDocumentoScheda = function() {
         if (!el('doc-scheda')) return;
         const id = (el('form-id') as HTMLInputElement)?.value || null;
-        const inModulo = !window.moduloInTrascrizione || !window.moduloInTrascrizione();
+        const inModulo = !window.moduloInTrascrizione();
         stato.id = inModulo ? id : null;
         const conCarte = carte(scheda()).length > 0;
         el('btn-documento-scheda')?.classList.toggle('hidden-tab', !conCarte);
@@ -178,7 +178,7 @@
             if (aperto()) chiudi(false);
             return;
         }
-        if (window.prefLocale(CHIAVE_APERTO) === '1' && window.prefLocale('finestraStaccata:documento') === '1' && window.staccaDocumento) {
+        if (window.prefLocale(CHIAVE_APERTO) === '1' && window.prefLocale('finestraStaccata:documento') === '1') {
             stato.carta = 0;
             stato.pagina = 1;
             window.staccaDocumento();
@@ -267,7 +267,7 @@
             fine: (p) => window.prefLocale(CHIAVE_LARGHEZZA, p)
         });
         window.addEventListener('resize', () => { if (aperto()) disponi(); });
-        if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
-        if (window.lucide) lucide.createIcons({ nodes: [el('doc-scheda')] });
+        window.applicaTraduzioniHtml();
+        lucide.createIcons({ nodes: [el('doc-scheda')] });
     });
 })();

@@ -180,7 +180,7 @@
         </div>
     </div>`;
         document.body.insertAdjacentHTML('beforeend', html);
-        if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
-        if (window.lucide) lucide.createIcons({ nodes: [_clEl('collazione-modal')] });
+        window.applicaTraduzioniHtml();
+        lucide.createIcons({ nodes: [_clEl('collazione-modal')] });
     });
 })();

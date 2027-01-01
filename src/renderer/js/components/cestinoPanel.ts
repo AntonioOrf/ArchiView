@@ -1,7 +1,3 @@
-function _cpT(id, fallback) {
-    return typeof window.t === 'function' ? window.t(id, fallback) : fallback;
-}
-
 let _cpSelezionati = new Set<string>();
 let _cpVoci = [];
 
@@ -33,7 +29,7 @@ function _cpRiga(voce) {
     const sel = document.createElement('input');
     sel.type = 'checkbox';
     sel.checked = _cpSelezionati.has(String(rec.id));
-    sel.setAttribute('aria-label', _cpT('trash_select', 'Seleziona questa scheda'));
+    sel.setAttribute('aria-label', window.t('trash_select', 'Seleziona questa scheda'));
     sel.onchange = () => {
         if (sel.checked) _cpSelezionati.add(String(rec.id));
         else _cpSelezionati.delete(String(rec.id));
@@ -43,12 +39,12 @@ function _cpRiga(voce) {
 
     const titolo = document.createElement('span');
     titolo.className = 'cestino-segnatura';
-    titolo.textContent = rec.segnatura || rec.titolo || _cpT('record_untitled', 'scheda senza titolo');
+    titolo.textContent = rec.segnatura || rec.titolo || window.t('record_untitled', 'scheda senza titolo');
     titolo.translate = false;
     const dove = document.createElement('span');
     dove.className = 'cestino-dove';
     const cartella = voce.cartella || rec.cartella || '';
-    dove.textContent = (cartella || (typeof window.etichettaRadice === 'function' ? window.etichettaRadice() : _cpT('folder_root_label', 'Radice'))) +
+    dove.textContent = (cartella || window.etichettaRadice()) +
         (voce.da ? '  ·  ' + voce.da : '');
     riga.append(titolo, dove);
 
@@ -60,8 +56,8 @@ function _cpRiga(voce) {
     const ripristina = document.createElement('button');
     ripristina.type = 'button';
     ripristina.className = 'btn btn-ghost btn-icon shrink-0';
-    ripristina.title = _cpT('trash_restore', 'Ripristina');
-    ripristina.setAttribute('aria-label', _cpT('trash_restore', 'Ripristina') + ': ' + titolo.textContent);
+    ripristina.title = window.t('trash_restore', 'Ripristina');
+    ripristina.setAttribute('aria-label', window.t('trash_restore', 'Ripristina') + ': ' + titolo.textContent);
     ripristina.innerHTML = '<i data-lucide="rotate-ccw" class="w-4 h-4"></i>';
     ripristina.onclick = () => window.ripristinaVociCestino([String(rec.id)]);
     riga.appendChild(ripristina);
@@ -69,8 +65,8 @@ function _cpRiga(voce) {
     const elimina = document.createElement('button');
     elimina.type = 'button';
     elimina.className = 'btn btn-danger-ghost btn-icon shrink-0';
-    elimina.title = _cpT('trash_delete_forever', 'Elimina definitivamente');
-    elimina.setAttribute('aria-label', _cpT('trash_delete_forever', 'Elimina definitivamente') + ': ' + titolo.textContent);
+    elimina.title = window.t('trash_delete_forever', 'Elimina definitivamente');
+    elimina.setAttribute('aria-label', window.t('trash_delete_forever', 'Elimina definitivamente') + ': ' + titolo.textContent);
     elimina.innerHTML = '<i data-lucide="trash-2" class="w-4 h-4"></i>';
     elimina.onclick = () => window.eliminaVociCestino([String(rec.id)]);
     riga.appendChild(elimina);
@@ -88,7 +84,7 @@ function _cpAggiornaBarra() {
     }
     barra.classList.remove('hidden-tab');
     if (conteggio) {
-        conteggio.textContent = _cpT('trash_selected', '{var0} selezionate').replace('{var0}', String(_cpSelezionati.size));
+        conteggio.textContent = window.t('trash_selected', '{var0} selezionate').replace('{var0}', String(_cpSelezionati.size));
     }
 }
 
@@ -104,7 +100,7 @@ window.disegnaCestino = async function() {
         _cpVoci = [];
         const errore = document.createElement('div');
         errore.className = 'p-6 text-xs testo-pericolo text-center';
-        errore.textContent = _cpT('trash_read_error', 'Il cestino non è leggibile.');
+        errore.textContent = window.t('trash_read_error', 'Il cestino non è leggibile.');
         lista.appendChild(errore);
         _cpAggiornaBarra();
         return;
@@ -116,7 +112,7 @@ window.disegnaCestino = async function() {
     if (_cpVoci.length === 0) {
         const vuoto = document.createElement('div');
         vuoto.className = 'p-6 modello-suggerimento text-center';
-        vuoto.textContent = _cpT('trash_empty', 'Il cestino è vuoto.');
+        vuoto.textContent = window.t('trash_empty', 'Il cestino è vuoto.');
         lista.appendChild(vuoto);
         _cpAggiornaBarra();
         return;
@@ -126,23 +122,23 @@ window.disegnaCestino = async function() {
     for (const v of _cpVoci) frammento.appendChild(_cpRiga(v));
     lista.appendChild(frammento);
     _cpAggiornaBarra();
-    if (window.lucide) lucide.createIcons({ nodes: [lista] });
+    lucide.createIcons({ nodes: [lista] });
 };
 
 window.ripristinaVociCestino = async function(ids) {
     try {
         const rientrati = await window.ripristinaDalCestino(ids);
         if (rientrati.length === 0) {
-            mostraMessaggio(_cpT('trash_restore_none', 'Nessuna scheda da ripristinare.'), 'info');
+            mostraMessaggio(window.t('trash_restore_none', 'Nessuna scheda da ripristinare.'), 'info');
         } else {
             mostraMessaggio(
-                _cpT('trash_restored', '{var0} schede ripristinate.').replace('{var0}', String(rientrati.length)),
+                window.t('trash_restored', '{var0} schede ripristinate.').replace('{var0}', String(rientrati.length)),
                 'success'
             );
         }
     } catch (err) {
         console.error('[Cestino] Ripristino fallito:', err);
-        mostraMessaggio(_cpT('trash_restore_error', 'Ripristino non riuscito: ') + (err.message || err), 'error');
+        mostraMessaggio(window.t('trash_restore_error', 'Ripristino non riuscito: ') + (err.message || err), 'error');
     }
     await window.disegnaCestino();
 };
@@ -150,37 +146,35 @@ window.ripristinaVociCestino = async function(ids) {
 window.eliminaVociCestino = async function(ids) {
     const quante = (ids || []).length;
     const msg = quante > 1
-        ? _cpT('trash_confirm_delete_many', 'Eliminare definitivamente {var0} schede? L\'operazione non è annullabile.').replace('{var0}', String(quante))
-        : _cpT('trash_confirm_delete_one', 'Eliminare definitivamente questa scheda? L\'operazione non è annullabile.');
+        ? window.t('trash_confirm_delete_many', 'Eliminare definitivamente {var0} schede? L\'operazione non è annullabile.').replace('{var0}', String(quante))
+        : window.t('trash_confirm_delete_one', 'Eliminare definitivamente questa scheda? L\'operazione non è annullabile.');
 
     const procedi = async () => {
         try {
             await window.eliminaDefinitivo(ids);
         } catch (err) {
             console.error('[Cestino] Eliminazione fallita:', err);
-            mostraMessaggio(_cpT('trash_delete_error', 'Eliminazione non riuscita: ') + (err.message || err), 'error');
+            mostraMessaggio(window.t('trash_delete_error', 'Eliminazione non riuscita: ') + (err.message || err), 'error');
         }
         await window.disegnaCestino();
     };
 
-    if (typeof window.mostraBottomConfirm === 'function') window.mostraBottomConfirm(msg, procedi);
-    else await procedi();
+    window.mostraBottomConfirm(msg, procedi);
 };
 
 window.svuotaCestinoDaPannello = function() {
-    const msg = _cpT('trash_confirm_empty', 'Svuotare il cestino? Tutte le schede eliminate andranno perse definitivamente.');
+    const msg = window.t('trash_confirm_empty', 'Svuotare il cestino? Tutte le schede eliminate andranno perse definitivamente.');
     const procedi = async () => {
         try {
             const quante = await window.svuotaCestino();
-            mostraMessaggio(_cpT('trash_emptied', 'Cestino svuotato ({var0} schede).').replace('{var0}', String(quante)), 'success');
+            mostraMessaggio(window.t('trash_emptied', 'Cestino svuotato ({var0} schede).').replace('{var0}', String(quante)), 'success');
         } catch (err) {
             console.error('[Cestino] Svuotamento fallito:', err);
-            mostraMessaggio(_cpT('trash_delete_error', 'Eliminazione non riuscita: ') + (err.message || err), 'error');
+            mostraMessaggio(window.t('trash_delete_error', 'Eliminazione non riuscita: ') + (err.message || err), 'error');
         }
         await window.disegnaCestino();
     };
-    if (typeof window.mostraBottomConfirm === 'function') window.mostraBottomConfirm(msg, procedi);
-    else procedi();
+    window.mostraBottomConfirm(msg, procedi);
 };
 
 window.ripristinaSelezionateCestino = function() {
@@ -238,7 +232,7 @@ window.eliminaSelezionateCestino = function() {
     </div>
         `;
         document.body.insertAdjacentHTML('beforeend', html);
-        if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
-        if (window.lucide) lucide.createIcons({ nodes: [document.getElementById('cestino-modal')] });
+        window.applicaTraduzioniHtml();
+        lucide.createIcons({ nodes: [document.getElementById('cestino-modal')] });
     });
 })();

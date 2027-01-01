@@ -6,12 +6,11 @@ window.Store = {
     get deletedCartelle() { return appData?.deletedCartelle || []; },
 
     async commit() {
-        if (typeof window.invalidaCacheRicerca === 'function') window.invalidaCacheRicerca();
-        if (typeof window.normalizzaCartelle === 'function') window.normalizzaCartelle();
-        if (typeof window.renderSidebar === 'function') window.renderSidebar();
-        if (typeof window.renderMain === 'function') window.renderMain();
-        if (typeof window.salvaTuttoDifferito === 'function') window.salvaTuttoDifferito();
-        else if (typeof window.salvaTutto === 'function') await window.salvaTutto();
+        window.invalidaCacheRicerca();
+        window.normalizzaCartelle();
+        window.renderSidebar();
+        window.renderMain();
+        window.salvaTuttoDifferito();
     },
 
     async addManoscritto(m) {
@@ -29,10 +28,6 @@ window.Store = {
             appData.manoscritti[index] = fuso;
             await this.commit();
         }
-    },
-
-    async deleteManoscritto(id) {
-        await this.eliminaSchede([id]);
     },
 
     async eliminaSchede(ids) {

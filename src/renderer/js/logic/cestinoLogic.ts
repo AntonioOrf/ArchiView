@@ -1,7 +1,3 @@
-function _ceT(id, fallback) {
-    return typeof window.t === 'function' ? window.t(id, fallback) : fallback;
-}
-
 function _ceApi() {
     return window.apiSicurezza || null;
 }
@@ -12,7 +8,7 @@ window.cestinaRecord = async function(records, origine) {
     if (!api || lista.length === 0) return 0;
     try {
         const copie = JSON.parse(JSON.stringify(lista));
-        const rimandi = window.Store ? JSON.parse(JSON.stringify(window.Store.rimandiVerso(copie.map(r => r.id)))) : [];
+        const rimandi = JSON.parse(JSON.stringify(window.Store.rimandiVerso(copie.map(r => r.id))));
         for (const c of copie) {
             const suoi = rimandi.filter(x => String(x.relazione.id) === String(c.id));
             if (suoi.length) c._rimandiEntranti = suoi;
@@ -47,7 +43,7 @@ window.ripristinaDalCestino = async function(ids) {
     const record = res.record || [];
     if (record.length === 0) return [];
 
-    const settings = window.apiSettings ? await window.apiSettings.get() : {};
+    const settings = await window.apiSettings.get();
     const username = settings.username || 'Anonimo';
     const adesso = Date.now();
     const presenti = new Set(appData.manoscritti.map(m => String(m.id)));
@@ -58,7 +54,7 @@ window.ripristinaDalCestino = async function(ids) {
         const { _rimandiEntranti, ...pulito } = r;
         if (presenti.has(String(r.id))) continue;
         if (Array.isArray(_rimandiEntranti)) rimandi.push(..._rimandiEntranti);
-        const scheda = window.Model ? window.Model.normalizzaScheda(pulito) : pulito;
+        const scheda = window.Model.normalizzaScheda(pulito);
         const cartella = typeof scheda.cartella === 'string' ? scheda.cartella : '';
         if (cartella && !appData.cartelle.includes(cartella)) appData.cartelle.push(cartella);
         if (cartella && Array.isArray(appData.deletedCartelle)) {
@@ -72,7 +68,7 @@ window.ripristinaDalCestino = async function(ids) {
 
     window.Store.togliTombstone(record.map(r => r.id));
     window.Store.rimettiRimandi(rimandi);
-    if (window.Model) window.Model.registraTag(appData, rientrati.flatMap(r => window.Model.tags(r)));
+    window.Model.registraTag(appData, rientrati.flatMap(r => window.Model.tags(r)));
 
     await window.Store.commit();
     return rientrati;
@@ -98,12 +94,12 @@ window.annullaCreazione = async function(ids) {
     const morti = new Set((ids || []).map(String));
     const vivi = appData.manoscritti.filter(m => morti.has(String(m.id)));
     if (!vivi.length) return;
-    await window.cestinaRecord(vivi, _ceT('trash_from_undo', 'Annullamento'));
+    await window.cestinaRecord(vivi, window.t('trash_from_undo', 'Annullamento'));
     await window.Store.eliminaSchede(Array.from(morti));
 };
 
 window.origineCestino = function(quante) {
     return quante > 1
-        ? _ceT('trash_from_bulk', 'Eliminazione multipla')
-        : _ceT('trash_from_single', 'Eliminazione');
+        ? window.t('trash_from_bulk', 'Eliminazione multipla')
+        : window.t('trash_from_single', 'Eliminazione');
 };

@@ -33,45 +33,43 @@ window.salvaBase = async function() {
 };
 
 async function initData() {
-    if (window.apiBrowser) {
-        const datiSalvati = await window.leggiDatiArchivio();
-        const baseGrezza = await window.apiBrowser.leggiDatiBase();
-        const v2 = !!baseGrezza && baseGrezza.v === 2 && !!baseGrezza.schede;
-        const datiBaseSalvati = v2 ? baseGrezza.schede : baseGrezza;
-        if (datiSalvati) {
-            let grezzo = datiSalvati;
-            if (datiBaseSalvati && Array.isArray(grezzo)) {
-                grezzo = { cartelle: [], manoscritti: grezzo, tipiDocumento: [] };
-            }
-            if (datiBaseSalvati && grezzo && typeof grezzo === 'object' && !Array.isArray(grezzo)) {
-                grezzo.baseObjects = datiBaseSalvati;
-            }
-            const esito = window.Model.migraDatabase(grezzo);
-            appData = esito.db;
-            if (!datiBaseSalvati && appData.baseObjects && Object.keys(appData.baseObjects).length) {
-                try {
-                    await window.salvaBase();
-                } catch (err) {
-                    console.error('[Dati] Spostamento della base del merge non riuscito:', err);
-                }
-            }
-            if (esito.futuro) {
-                console.warn('[Schema] Il database dichiara la versione', appData.schemaVersion,
-                    '> di quella supportata (' + window.Model.SCHEMA_VERSION + '): aperto senza migrazioni.');
-                window.schemaDalFuturo = true;
-            } else if (esito.applicate.length) {
-                console.info('[Schema] Migrazioni applicate:', esito.applicate.join(' | '));
-                try {
-                    await salvaTutto({ pendenti: false });
-                } catch (err) {
-                    console.error('[Schema] Salvataggio dopo la migrazione non riuscito:', err);
-                }
-            }
-        } else if (datiBaseSalvati) {
-            appData.baseObjects = datiBaseSalvati;
+    const datiSalvati = await window.leggiDatiArchivio();
+    const baseGrezza = await window.apiBrowser.leggiDatiBase();
+    const v2 = !!baseGrezza && baseGrezza.v === 2 && !!baseGrezza.schede;
+    const datiBaseSalvati = v2 ? baseGrezza.schede : baseGrezza;
+    if (datiSalvati) {
+        let grezzo = datiSalvati;
+        if (datiBaseSalvati && Array.isArray(grezzo)) {
+            grezzo = { cartelle: [], manoscritti: grezzo, tipiDocumento: [] };
         }
-        if (v2 && baseGrezza.struttura && typeof baseGrezza.struttura === 'object') appData.baseStruttura = baseGrezza.struttura;
+        if (datiBaseSalvati && grezzo && typeof grezzo === 'object' && !Array.isArray(grezzo)) {
+            grezzo.baseObjects = datiBaseSalvati;
+        }
+        const esito = window.Model.migraDatabase(grezzo);
+        appData = esito.db;
+        if (!datiBaseSalvati && appData.baseObjects && Object.keys(appData.baseObjects).length) {
+            try {
+                await window.salvaBase();
+            } catch (err) {
+                console.error('[Dati] Spostamento della base del merge non riuscito:', err);
+            }
+        }
+        if (esito.futuro) {
+            console.warn('[Schema] Il database dichiara la versione', appData.schemaVersion,
+                '> di quella supportata (' + window.Model.SCHEMA_VERSION + '): aperto senza migrazioni.');
+            window.schemaDalFuturo = true;
+        } else if (esito.applicate.length) {
+            console.info('[Schema] Migrazioni applicate:', esito.applicate.join(' | '));
+            try {
+                await salvaTutto({ pendenti: false });
+            } catch (err) {
+                console.error('[Schema] Salvataggio dopo la migrazione non riuscito:', err);
+            }
+        }
+    } else if (datiBaseSalvati) {
+        appData.baseObjects = datiBaseSalvati;
     }
+    if (v2 && baseGrezza.struttura && typeof baseGrezza.struttura === 'object') appData.baseStruttura = baseGrezza.struttura;
     if (!appData.cartelle) {
         appData.cartelle = [];
     }
@@ -96,22 +94,22 @@ async function initData() {
     for (const k of ['skipConfirmations', 'trascrizioneEditorWidth']) {
         if (k in appData) { delete appData[k]; preferenzeSpostate = true; }
     }
-    if (preferenzeSpostate && window.apiBrowser && !window.schemaDalFuturo) {
+    if (preferenzeSpostate && !window.schemaDalFuturo) {
         try { await salvaTutto({ pendenti: false }); } catch (err) { console.error('[Dati] Preferenze non tolte dal DB:', err); }
     }
 
-    const hub = window.apiBrowser ? await window.apiBrowser.loadHubConfig() : null;
+    const hub = await window.apiBrowser.loadHubConfig();
     if (hub) {
         window.ultimoCaricamento = hub.lastLoadedAt || 0;
     } else {
-        const ora = window.apiSettings ? (await window.apiSettings.get()).lastSyncTime : 0;
+        const ora = (await window.apiSettings.get()).lastSyncTime;
         window.ultimoCaricamento = (ora && typeof ora === 'object' ? ora[window.percorsoWorkspace || ''] : ora) || 0;
     }
 
     if (!appData.baseObjects) appData.baseObjects = {};
     
     appData.baseHashes = {};
-    if (appData.baseObjects && typeof window.getRecordHash === 'function') {
+    if (appData.baseObjects) {
         for (const [id, m] of Object.entries(appData.baseObjects)) {
             appData.baseHashes[id] = window.getRecordHash(m);
         }
@@ -120,7 +118,6 @@ async function initData() {
 
 window.registraUltimoCaricamento = async function(ora) {
     window.ultimoCaricamento = ora;
-    if (!window.apiSettings) return;
     const { lastSyncTime } = await window.apiSettings.get();
     const perArchivio = lastSyncTime && typeof lastSyncTime === 'object' ? lastSyncTime : {};
     await window.apiSettings.patch({ lastSyncTime: { ...perArchivio, [window.percorsoWorkspace || '']: ora } });
@@ -128,7 +125,7 @@ window.registraUltimoCaricamento = async function(ora) {
 
 window.impostaModifichePendenti = function(stato) {
     if (window.statoCloud) window.statoCloud.pendenti = !!stato;
-    if (typeof window.aggiornaCloudStatus === 'function') window.aggiornaCloudStatus();
+    window.aggiornaCloudStatus();
 };
 
 window.gestoreAnnullamento = {
@@ -148,7 +145,7 @@ window.gestoreAnnullamento = {
 
     async annullaUltimaAzione() {
         if (this.stack.length === 0) {
-            if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_nessuna_azione_da_annulla", "Nessuna azione da annullare."), "info");
+            mostraMessaggio(window.t("msg_nessuna_azione_da_annulla", "Nessuna azione da annullare."), "info");
             return;
         }
 
@@ -161,20 +158,18 @@ window.gestoreAnnullamento = {
             } else {
                 this.stackRipetizione = [];
             }
-            if (typeof mostraMessaggio === 'function') {
-                const testo = window.t("msg_annullato_var", "Annullato: {var0}").replace("{var0}", String(azione.descrizione));
-                if (azione.rifaiFn) mostraMessaggio(testo, "success", null, { label: window.t('btn_redo', 'Ripeti'), onClick: () => window.gestoreAnnullamento.ripetiUltimaAzione() });
-                else mostraMessaggio(testo, "success");
-            }
+            const testo = window.t("msg_annullato_var", "Annullato: {var0}").replace("{var0}", String(azione.descrizione));
+            if (azione.rifaiFn) mostraMessaggio(testo, "success", null, { label: window.t('btn_redo', 'Ripeti'), onClick: () => window.gestoreAnnullamento.ripetiUltimaAzione() });
+            else mostraMessaggio(testo, "success");
         } catch (err) {
             console.error("Errore durante l'annullamento:", err);
-            if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_errore_durante_l_annullam", "Errore durante l'annullamento dell'azione."), "error");
+            mostraMessaggio(window.t("msg_errore_durante_l_annullam", "Errore durante l'annullamento dell'azione."), "error");
         }
     },
 
     async ripetiUltimaAzione() {
         if (this.stackRipetizione.length === 0) {
-            if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_nothing_to_redo", "Nessuna azione da ripetere."), "info");
+            mostraMessaggio(window.t("msg_nothing_to_redo", "Nessuna azione da ripetere."), "info");
             return;
         }
 
@@ -183,13 +178,11 @@ window.gestoreAnnullamento = {
             await azione.rifaiFn();
             this.stack.push(azione);
             if (this.stack.length > 50) this.stack.shift();
-            if (typeof mostraMessaggio === 'function') {
-                mostraMessaggio(window.t("msg_ripetuto_var", "Ripetuto: {var0}").replace("{var0}", String(azione.descrizione)), "success",
-                    () => window.gestoreAnnullamento.annullaUltimaAzione());
-            }
+            mostraMessaggio(window.t("msg_ripetuto_var", "Ripetuto: {var0}").replace("{var0}", String(azione.descrizione)), "success",
+                () => window.gestoreAnnullamento.annullaUltimaAzione());
         } catch (err) {
             console.error("Errore durante la ripetizione:", err);
-            if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_errore_ripetizione", "Errore durante la ripetizione dell'azione."), "error");
+            mostraMessaggio(window.t("msg_errore_ripetizione", "Errore durante la ripetizione dell'azione."), "error");
         }
     }
 };
@@ -213,18 +206,15 @@ window.registraBaseInviata = async function(inviate, strutturaInviata) {
     }
     appData.baseStruttura = strutturaInviata;
     try {
-        if (window.apiBrowser) await window.salvaBase();
+        await window.salvaBase();
     } catch (err) {
         console.error("Errore nel salvataggio della base dopo l'invio:", err);
-        if (typeof mostraMessaggio === 'function') {
-            mostraMessaggio(window.t('msg_base_non_salvata', 'Modifiche inviate, ma il riferimento per il prossimo confronto non è stato salvato su questo PC: alla prossima sincronizzazione potresti rivedere conflitti già risolti.'), 'warning');
-        }
+        mostraMessaggio(window.t('msg_base_non_salvata', 'Modifiche inviate, ma il riferimento per il prossimo confronto non è stato salvato su questo PC: alla prossima sincronizzazione potresti rivedere conflitti già risolti.'), 'warning');
     }
 };
 
 async function eseguiSalvataggio(pendenti = true, dopoCommit = false) {
-    if (!dopoCommit && typeof window.invalidaCacheRicerca === 'function') window.invalidaCacheRicerca();
-    if (!window.apiBrowser) return;
+    if (!dopoCommit) window.invalidaCacheRicerca();
 
     const motivo = window.Model.motivoNonValido(appData);
     if (motivo) throw new Error("Stato in memoria non valido: " + motivo + ". Salvataggio annullato.");
@@ -233,12 +223,10 @@ async function eseguiSalvataggio(pendenti = true, dopoCommit = false) {
     const res = await window.apiBrowser.salvaDati(payload, window.percorsoWorkspace);
     if (res && res.success === false) throw new Error(res.error || "Salvataggio fallito");
     window.ultimoSalvataggio = Date.now();
-    if (typeof window.aggiornaBarraStato === 'function') window.aggiornaBarraStato();
+    window.aggiornaBarraStato();
 
     if (pendenti && window.driveStatus && window.driveStatus.isAuthenticated) {
-        if (typeof window.impostaModifichePendenti === 'function') {
-            window.impostaModifichePendenti(true);
-        }
+        window.impostaModifichePendenti(true);
     }
 }
 
@@ -260,9 +248,7 @@ window.salvaTuttoDifferito = function(delay = SAVE_DEBOUNCE_MS) {
         saveTimer = null;
         salvaTutto({ dopoCommit: true }).catch(err => {
             console.error("Errore nel salvataggio differito:", err);
-            if (typeof mostraMessaggio === 'function') {
-                mostraMessaggio(window.t("msg_errore_salvataggio", "Errore nel salvataggio dei dati: ") + (err.message || err), "error");
-            }
+            mostraMessaggio(window.t("msg_errore_salvataggio", "Errore nel salvataggio dei dati: ") + (err.message || err), "error");
         });
     }, delay);
 };
@@ -278,7 +264,7 @@ window.ripristinaDatabase = async function(dbSnapshot) {
     const nuovo = esito.db;
     if (!window.Model.databaseValido(nuovo)) throw new Error(window.Model.motivoNonValido(nuovo) || 'Snapshot non valido');
 
-    const settings = window.apiSettings ? await window.apiSettings.get() : {};
+    const settings = await window.apiSettings.get();
     const username = settings.username || 'Anonimo';
     const adesso = Date.now();
 
@@ -287,9 +273,7 @@ window.ripristinaDatabase = async function(dbSnapshot) {
 
     for (const m of nuovo.manoscritti) {
         const attuale = attualiPerId.get(String(m.id));
-        const cambiato = !attuale || (typeof window.getRecordHash === 'function'
-            ? window.getRecordHash(attuale) !== window.getRecordHash(m)
-            : JSON.stringify(attuale) !== JSON.stringify(m));
+        const cambiato = !attuale || (window.getRecordHash(attuale) !== window.getRecordHash(m));
         if (cambiato) {
             m.lastModified = adesso;
             m.modificatoDa = username;
@@ -308,11 +292,11 @@ window.ripristinaDatabase = async function(dbSnapshot) {
     appData.baseHashes = baseHashes;
     appData.baseStruttura = baseStruttura;
 
-    if (typeof window.normalizzaCartelle === 'function') window.normalizzaCartelle();
+    window.normalizzaCartelle();
     await salvaTutto();
-    if (typeof window.invalidaCacheRicerca === 'function') window.invalidaCacheRicerca();
-    if (typeof renderSidebar === 'function') renderSidebar();
-    if (typeof renderMain === 'function') renderMain();
+    window.invalidaCacheRicerca();
+    renderSidebar();
+    renderMain();
     return { schede: appData.manoscritti.length, eliminate: tombstone.size };
 };
 
@@ -336,22 +320,18 @@ window.sincronizzaEUnisciDati = async function(nuovoDati, { aggiornaBase = true 
 
 async function fondiInMemoria(nuovoDati, aggiornaBase, base) {
     const progresso = (attivo) => {
-        if (typeof window.toggleSyncProgress === 'function') window.toggleSyncProgress(attivo, attivo ? 'sync_in_progress' : undefined);
+        window.toggleSyncProgress(attivo, attivo ? 'sync_in_progress' : undefined);
     };
 
     let conflitti: any[] = [];
-    if (typeof window.rilevaConflitti === 'function') {
-        conflitti = window.rilevaConflitti(appData.manoscritti, nuovoDati.manoscritti, window.ultimoCaricamento || 0,
-            base.baseHashes || {}, base.baseObjects || {});
-    }
+    conflitti = window.rilevaConflitti(appData.manoscritti, nuovoDati.manoscritti, window.ultimoCaricamento || 0,
+        base.baseHashes || {}, base.baseObjects || {});
 
     let risolte: any = [];
     if (conflitti && conflitti.length > 0) {
         progresso(false);
-        if (typeof window.apriMergeConflictModal === 'function') {
-            risolte = await new Promise(r => window.apriMergeConflictModal(conflitti, r));
-            if (!risolte) return false;
-        }
+        risolte = await new Promise(r => window.apriMergeConflictModal(conflitti, r));
+        if (!risolte) return false;
     }
 
     const esito = window.Model.fondiDatabase({ ...appData, ...base }, nuovoDati, risolte);
@@ -364,7 +344,7 @@ async function fondiInMemoria(nuovoDati, aggiornaBase, base) {
         tenute.add(card.id);
     };
 
-    if (esito.eliminateInLocale.length > 0 && typeof window.chiediConfermaBloccante === 'function') {
+    if (esito.eliminateInLocale.length > 0) {
         progresso(false);
         const count = esito.eliminateInLocale.length;
         const msg = count > 1
@@ -375,7 +355,7 @@ async function fondiInMemoria(nuovoDati, aggiornaBase, base) {
         progresso(true);
     }
 
-    if (esito.eliminateDalRemoto.length > 0 && typeof window.apriDeletionConflictModal === 'function') {
+    if (esito.eliminateDalRemoto.length > 0) {
         progresso(false);
         const scelte: any = await new Promise(r => window.apriDeletionConflictModal(esito.eliminateDalRemoto, r));
         if (!scelte) return false;
@@ -400,34 +380,28 @@ async function fondiInMemoria(nuovoDati, aggiornaBase, base) {
     if (aggiornaBase) {
         appData.baseHashes = {};
         appData.baseObjects = {};
-        if (typeof window.getRecordHash === 'function') {
-            (nuovoDati.manoscritti || []).forEach(m => {
-                appData.baseHashes[m.id] = window.getRecordHash(m);
-                appData.baseObjects![m.id] = structuredClone(m);
-            });
-        }
+        (nuovoDati.manoscritti || []).forEach(m => {
+            appData.baseHashes[m.id] = window.getRecordHash(m);
+            appData.baseObjects![m.id] = structuredClone(m);
+        });
         appData.baseStruttura = window.strutturaPerBase(nuovoDati);
     }
-    if (esito.tipiInConflitto.length && typeof mostraMessaggio === 'function') {
+    if (esito.tipiInConflitto.length) {
         mostraMessaggio(window.t('msg_tipi_in_conflitto', 'Modelli cambiati anche da un collega, tenuta la tua versione: ') + esito.tipiInConflitto.join(', '), 'warning');
     }
     let salvato = true;
-    if (window.apiBrowser) {
-        try {
-            await salvaTutto({ pendenti: false });
-            if (aggiornaBase) await window.salvaBase();
-        } catch (err) {
-            salvato = false;
-            console.error("Errore nel salvataggio dopo la sincronizzazione:", err);
-            if (typeof mostraMessaggio === 'function') {
-                mostraMessaggio(window.t("msg_errore_salvataggio", "Errore nel salvataggio dei dati: ") + (err.message || err), "error");
-            }
-        }
+    try {
+        await salvaTutto({ pendenti: false });
+        if (aggiornaBase) await window.salvaBase();
+    } catch (err) {
+        salvato = false;
+        console.error("Errore nel salvataggio dopo la sincronizzazione:", err);
+        mostraMessaggio(window.t("msg_errore_salvataggio", "Errore nel salvataggio dei dati: ") + (err.message || err), "error");
     }
 
-    if (typeof normalizzaCartelle === 'function') normalizzaCartelle();
-    if (typeof renderSidebar === 'function') renderSidebar();
-    if (typeof renderMain === 'function') renderMain();
+    normalizzaCartelle();
+    renderSidebar();
+    renderMain();
 
     const vTrasc = document.getElementById('view-trascrizione');
     const isTrascrizioneOpen = vTrasc && !vTrasc.classList.contains('hidden-tab');
@@ -436,14 +410,14 @@ async function fondiInMemoria(nuovoDati, aggiornaBase, base) {
     if (isTrascrizioneOpen && idInTrascrizione && !window.trascrizioneNonSalvata) {
         const checkEsiste = appData.manoscritti.some(x => String(x.id) === String(idInTrascrizione));
         if (checkEsiste) {
-            if (window.trascrizioneModificata?.()) window.riallineaCartaTrascrizione?.();
-            else if (typeof apriTrascrizione === 'function') apriTrascrizione(idInTrascrizione);
+            if (window.trascrizioneModificata()) window.riallineaCartaTrascrizione();
+            else apriTrascrizione(idInTrascrizione);
         } else {
             mostraMessaggio(window.t("msg_il_documento_corrente_sta", "Il documento corrente è stato eliminato da un altro utente."), "warning");
             switchTab('list');
         }
     } else if (isTrascrizioneOpen && window.trascrizioneNonSalvata) {
-        window.riallineaCartaTrascrizione?.();
+        window.riallineaCartaTrascrizione();
     }
     return salvato;
 }

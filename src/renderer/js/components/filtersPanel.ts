@@ -73,16 +73,16 @@ window.chiudiPannelloFiltri = function(ripristinaFuoco = false) {
 
 window.applicaFiltriAvanzati = function(patch) {
     window.filtriAvanzati = Object.assign({}, window.filtriAvanzati, patch || {});
-    if (typeof renderMain === 'function') renderMain();
-    if (typeof window.salvaStatoPosizione === 'function') window.salvaStatoPosizione();
+    renderMain();
+    window.salvaStatoPosizione();
     if (_pannello) _riempiPannello();
 };
 
 window.azzeraFiltriAvanzati = function(ridisegna = true) {
     window.filtriAvanzati = window.filtriVuoti();
     if (ridisegna) {
-        if (typeof renderMain === 'function') renderMain();
-        if (typeof window.salvaStatoPosizione === 'function') window.salvaStatoPosizione();
+        renderMain();
+        window.salvaStatoPosizione();
         if (_pannello) _riempiPannello();
     }
 };
@@ -104,9 +104,9 @@ window.salvaRicercaCorrente = function(nome) {
         cartella: typeof window.cartellaAttuale === 'string' ? window.cartellaAttuale : ''
     };
     window.ricercheSalvate = [voce].concat((window.ricercheSalvate || []).filter(r => r.nome !== voce.nome));
-    if (typeof window.salvaStatoPosizione === 'function') window.salvaStatoPosizione();
+    window.salvaStatoPosizione();
     if (_pannello) _riempiPannello();
-    window.renderSezioniSidebar?.();
+    window.renderSezioniSidebar();
     return voce;
 };
 
@@ -115,7 +115,7 @@ window.applicaRicercaSalvata = function(id) {
     if (!voce) return;
 
     const destinazione = typeof voce.cartella === 'string' ? voce.cartella : '';
-    if (destinazione && destinazione !== window.cartellaAttuale && typeof window.vaiACartella === 'function') {
+    if (destinazione && destinazione !== window.cartellaAttuale) {
         window.vaiACartella(destinazione);
     } else if (!destinazione) {
         window.cartellaAttuale = '';
@@ -126,11 +126,11 @@ window.applicaRicercaSalvata = function(id) {
     window.activeTags = new Set(Array.isArray(voce.tag) ? voce.tag : []);
     window.filtriAvanzati = window.filtriValidi(voce.filtri);
 
-    if (typeof renderTagList === 'function') renderTagList();
-    if (typeof renderSearchSuggestions === 'function') renderSearchSuggestions();
-    if (typeof renderSidebar === 'function') renderSidebar();
-    if (typeof renderMain === 'function') renderMain();
-    if (typeof window.salvaStatoPosizione === 'function') window.salvaStatoPosizione();
+    renderTagList();
+    renderSearchSuggestions();
+    renderSidebar();
+    renderMain();
+    window.salvaStatoPosizione();
     window.chiudiPannelloFiltri(false);
 };
 
@@ -140,20 +140,18 @@ window.eliminaRicercaSalvata = function(id) {
     if (posizione < 0) return;
     const tolta = elenco[posizione];
     window.ricercheSalvate = elenco.filter(r => r.id !== id);
-    if (typeof window.salvaStatoPosizione === 'function') window.salvaStatoPosizione();
+    window.salvaStatoPosizione();
     if (_pannello) _riempiPannello();
-    window.renderSezioniSidebar?.();
-    if (typeof mostraMessaggio === 'function') {
-        mostraMessaggio(window.t('msg_saved_search_deleted', 'Ricerca salvata eliminata.'), 'info', () => {
-            const ora = window.ricercheSalvate || [];
-            if (ora.some(r => r.id === tolta.id)) return;
-            ora.splice(Math.min(posizione, ora.length), 0, tolta);
-            window.ricercheSalvate = ora;
-            if (typeof window.salvaStatoPosizione === 'function') window.salvaStatoPosizione();
-            if (_pannello) _riempiPannello();
-            window.renderSezioniSidebar?.();
-        });
-    }
+    window.renderSezioniSidebar();
+    mostraMessaggio(window.t('msg_saved_search_deleted', 'Ricerca salvata eliminata.'), 'info', () => {
+        const ora = window.ricercheSalvate || [];
+        if (ora.some(r => r.id === tolta.id)) return;
+        ora.splice(Math.min(posizione, ora.length), 0, tolta);
+        window.ricercheSalvate = ora;
+        window.salvaStatoPosizione();
+        if (_pannello) _riempiPannello();
+        window.renderSezioniSidebar();
+    });
 };
 
 function _riga(etichetta, controllo) {
@@ -252,8 +250,8 @@ function _riempiPannello() {
         el.className = 'form-input py-1 text-sm';
         el.placeholder = segnaposto;
         el.value = valore === 0 || valore ? String(valore) : '';
-        el.min = String(window.DataStorica ? window.DataStorica.ANNO_MIN : 500);
-        el.max = String(window.DataStorica ? window.DataStorica.ANNO_MAX : 2200);
+        el.min = String(window.DataStorica.ANNO_MIN);
+        el.max = String(window.DataStorica.ANNO_MAX);
         el.onchange = () => window.applicaFiltriAvanzati({ [chiave]: el.value });
         return el;
     };
@@ -372,9 +370,7 @@ function _riempiPannello() {
     const conferma = () => {
         if (!nome.value.trim()) return;
         window.salvaRicercaCorrente(nome.value);
-        if (typeof mostraMessaggio === 'function') {
-            mostraMessaggio(T('msg_saved_search', 'Ricerca salvata.'), 'success');
-        }
+        mostraMessaggio(T('msg_saved_search', 'Ricerca salvata.'), 'success');
     };
     salva.onclick = conferma;
     nome.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); conferma(); } };
@@ -383,7 +379,7 @@ function _riempiPannello() {
 
     corpo.appendChild(sez);
 
-    if (window.lucide) lucide.createIcons({ nodes: [corpo] });
+    lucide.createIcons({ nodes: [corpo] });
     _posizionaPannello();
 
     if (idAttivo) {

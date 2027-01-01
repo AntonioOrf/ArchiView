@@ -193,7 +193,7 @@ window.migraTrascrizioneSuAllegati = function(m) {
 };
 
 window.ricomponiTrascrizioneFusa = function(m) {
-    if (m && window.Model && window.Model.trascrizioneDerivata(m)) m.trascrizione = window.componiTrascrizioneRecord(m);
+    if (m && window.Model.trascrizioneDerivata(m)) m.trascrizione = window.componiTrascrizioneRecord(m);
     return m;
 };
 

@@ -50,12 +50,8 @@
             document.getElementById('issue-type-select').value = 'bug';
             document.getElementById('issue-desc-input').value = '';
             
-            if (typeof window.applicaTraduzioniHtml === 'function') {
-                window.applicaTraduzioniHtml();
-            }
-            if (window.lucide) {
-                lucide.createIcons({ nodes: [modal] });
-            }
+            window.applicaTraduzioniHtml();
+            lucide.createIcons({ nodes: [modal] });
             setTimeout(() => document.getElementById('issue-title-input').focus(), 100);
         }
     };
@@ -93,27 +89,20 @@
             Piattaforma: navigator.userAgent
         };
 
-        if (window.apiBrowser && window.apiBrowser.inviaSegnalazione) {
-            window.apiBrowser.inviaSegnalazione(payload).then(response => {
-                if(response.ok) {
-                    if (window.mostraMessaggio) window.mostraMessaggio(window.t("msg_segnalazione_inviata_con_", 'Segnalazione inviata.'), "success");
-                } else {
-                    console.error("Errore FormSubmit:", response);
-                    if (window.mostraMessaggio) window.mostraMessaggio(window.t("msg_errore_durante_l_invio_de", "Errore durante l'invio della segnalazione."), "error");
-                }
-            }).catch(err => {
-                console.error(err);
-                if (window.mostraMessaggio) window.mostraMessaggio(window.t("msg_errore_di_rete_durante_l_", "Errore di rete durante l'invio."), "error");
-            }).finally(() => {
-                button.textContent = oldText;
-                button.disabled = false;
-                window.chiudiIssueModal();
-            });
-        } else {
+        window.apiBrowser.inviaSegnalazione(payload).then(response => {
+            if(response.ok) {
+                window.mostraMessaggio(window.t("msg_segnalazione_inviata_con_", 'Segnalazione inviata.'), "success");
+            } else {
+                console.error("Errore FormSubmit:", response);
+                window.mostraMessaggio(window.t("msg_errore_durante_l_invio_de", "Errore durante l'invio della segnalazione."), "error");
+            }
+        }).catch(err => {
+            console.error(err);
+            window.mostraMessaggio(window.t("msg_errore_di_rete_durante_l_", "Errore di rete durante l'invio."), "error");
+        }).finally(() => {
             button.textContent = oldText;
             button.disabled = false;
             window.chiudiIssueModal();
-            if (window.mostraMessaggio) window.mostraMessaggio(window.t("msg_funzionalit_non_disponibi", "Funzionalità non disponibile"), "error");
-        }
+        });
     };
 })();

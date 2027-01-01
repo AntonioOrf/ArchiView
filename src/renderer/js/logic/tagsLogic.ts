@@ -1,7 +1,3 @@
-function _tgT(id, fallback) {
-    return typeof window.t === 'function' ? window.t(id, fallback) : fallback;
-}
-
 async function _tgAutore() {
     try {
         const settings = await window.apiSettings.get();
@@ -27,7 +23,7 @@ function _tgFotografia(chiavi) {
 
 async function _tgApplica(descrizione, messaggio, schedeToccate, foto) {
     const rimetti = preparaRipristino(foto.schede);
-    if (typeof window.invalidaCacheRicerca === 'function') window.invalidaCacheRicerca();
+    window.invalidaCacheRicerca();
     await window.Store.commit();
 
     const ripristina = async () => {
@@ -61,13 +57,13 @@ window.rinominaTagArchivio = async function(da, a) {
     const foto = _tgFotografia([da, a]);
     const esito = window.Model.rinominaTag(appData, da, a, { autore: await _tgAutore() });
     if (!esito.cambiato) {
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(_tgT('msg_tag_nothing', 'Nessuna scheda modificata.'), 'info');
+        mostraMessaggio(window.t('msg_tag_nothing', 'Nessuna scheda modificata.'), 'info');
         return 0;
     }
     _tgSegui(da, a);
     await _tgApplica(
-        _tgT('undo_tag_rename', 'Rinomina di un tag'),
-        _tgT('msg_tag_renamed', 'Tag rinominato su {var0} schede.'),
+        window.t('undo_tag_rename', 'Rinomina di un tag'),
+        window.t('msg_tag_renamed', 'Tag rinominato su {var0} schede.'),
         esito.schede,
         foto
     );
@@ -79,13 +75,13 @@ window.fondiTagArchivio = async function(sorgenti, destinazione) {
     const foto = _tgFotografia(lista.concat([destinazione]));
     const esito = window.Model.fondiTag(appData, lista, destinazione, { autore: await _tgAutore() });
     if (!esito.cambiato) {
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(_tgT('msg_tag_nothing', 'Nessuna scheda modificata.'), 'info');
+        mostraMessaggio(window.t('msg_tag_nothing', 'Nessuna scheda modificata.'), 'info');
         return 0;
     }
     for (const s of lista) _tgSegui(s, destinazione);
     await _tgApplica(
-        _tgT('undo_tag_merge', 'Fusione di tag'),
-        _tgT('msg_tag_merged', 'Tag fusi su {var0} schede.'),
+        window.t('undo_tag_merge', 'Fusione di tag'),
+        window.t('msg_tag_merged', 'Tag fusi su {var0} schede.'),
         esito.schede,
         foto
     );
@@ -98,8 +94,8 @@ window.eliminaTagArchivio = async function(tag) {
     if (!esito.cambiato) return 0;
     _tgSegui(tag, null);
     await _tgApplica(
-        _tgT('undo_tag_delete', 'Eliminazione di un tag'),
-        _tgT('msg_tag_deleted', 'Tag rimosso da {var0} schede.'),
+        window.t('undo_tag_delete', 'Eliminazione di un tag'),
+        window.t('msg_tag_deleted', 'Tag rimosso da {var0} schede.'),
         esito.schede,
         foto
     );
@@ -130,16 +126,16 @@ window.aggiornaChipTagForm = function() {
 
 window.apriMenuColoreTag = function(origine, tag) {
     const attuale = window.Model.coloreTag(appData, tag) || '';
-    const voci: any[] = [{ heading: true, label: _tgT('tag_color_menu', 'Colore di «{var0}»').replace('{var0}', tag) }];
+    const voci: any[] = [{ heading: true, label: window.t('tag_color_menu', 'Colore di «{var0}»').replace('{var0}', tag) }];
     for (const c of [''].concat(window.Model.COLORI_TAG)) {
         voci.push({
-            label: c ? _tgT('tag_color_' + c, c) : _tgT('tag_color_none', 'Nessuno'),
+            label: c ? window.t('tag_color_' + c, c) : window.t('tag_color_none', 'Nessuno'),
             colore: c || 'neutro',
             corrente: c === attuale,
             onSelect: async () => {
                 if (!(await window.impostaColoreTagArchivio(tag, c))) return;
                 if (!document.getElementById('tag-manager-modal')?.classList.contains('hidden-tab')) window.disegnaGestioneTag();
-                if (typeof renderTagList === 'function' && !document.getElementById('sidebar-tags')?.classList.contains('hidden-tab')) renderTagList();
+                if (!document.getElementById('sidebar-tags')?.classList.contains('hidden-tab')) renderTagList();
                 window.aggiornaChipTagForm();
             }
         });

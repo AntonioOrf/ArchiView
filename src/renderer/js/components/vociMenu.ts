@@ -3,8 +3,8 @@ window.assicuraSelezioneRecord = function(id) {
     if (!window.selectedRecords.includes(id)) {
         window.selectedRecords = [id];
         window.lastSelectedId = id;
-        if (typeof renderMain === 'function') renderMain();
-        if (typeof renderSidebar === 'function') renderSidebar();
+        renderMain();
+        renderSidebar();
         window.aggiornaStatoSelezione();
     }
 };
@@ -16,29 +16,19 @@ window.vociMenuRecord = function(id) {
     if (selCount === 1) {
         voci.push({ label: window.t('menu_edit_short', 'Modifica'), title: window.t('menu_edit_record', 'Rinomina / Modifica'), icon: 'edit-3', shortcut: 'F2', onSelect: () => window.editItem(id) });
         voci.push({ label: window.t('btn_transcribe', 'Trascrivi'), icon: 'pen-line', onSelect: () => window.apriTrascrizione(id) });
-        if (typeof window.apriOcrModal === 'function') {
-            const rec = appData.manoscritti.find(x => String(x.id) === String(id));
-            const conAllegati = !!(rec && ((Array.isArray(rec.allegati) && rec.allegati.length) || rec.allegato));
-            if (conAllegati) {
-                voci.push({ label: window.t('menu_ocr_short', 'Riconosci testo'), title: window.t('ocr_menu_entry', 'Riconosci testo (OCR)…'), icon: 'scan-text', onSelect: () => window.apriOcrModal(id, 0) });
-            }
+        const rec = appData.manoscritti.find(x => String(x.id) === String(id));
+        const conAllegati = !!(rec && ((Array.isArray(rec.allegati) && rec.allegati.length) || rec.allegato));
+        if (conAllegati) {
+            voci.push({ label: window.t('menu_ocr_short', 'Riconosci testo'), title: window.t('ocr_menu_entry', 'Riconosci testo (OCR)…'), icon: 'scan-text', onSelect: () => window.apriOcrModal(id, 0) });
         }
 
         const vociVedi = [];
         const primaInLocale = carteDi(appData.manoscritti.find(x => String(x.id) === String(id))).find(a => a && a.nome && !a.remoto);
         if (primaInLocale) vociVedi.push(voceEsploraFile(primaInLocale.nome));
-        if (typeof window.apriCollegamenti === 'function') {
-            vociVedi.push({ label: window.t('menu_links', 'Collegate'), title: window.t('link_panel_title', 'Schede collegate'), icon: 'link', onSelect: () => window.apriCollegamenti(id) });
-        }
-        if (typeof window.apriCollazione === 'function') {
-            vociVedi.push({ label: window.t('coll_title', 'Collazione'), title: window.t('coll_title', 'Collazione'), icon: 'git-compare', onSelect: () => window.apriCollazione(id) });
-        }
-        if (typeof window.apriGrafo === 'function') {
-            vociVedi.push({ label: window.t('menu_graph', 'Grafo'), title: window.t('graph_title', 'Grafo dei collegamenti'), icon: 'git-fork', onSelect: () => window.apriGrafo() });
-        }
-        if (typeof window.apriStoriaRecord === 'function') {
-            vociVedi.push({ label: window.t('menu_record_history', 'Cronologia'), title: window.t('rec_history_title', 'Cronologia della scheda'), icon: 'history', onSelect: () => window.apriStoriaRecord(id) });
-        }
+        vociVedi.push({ label: window.t('menu_links', 'Collegate'), title: window.t('link_panel_title', 'Schede collegate'), icon: 'link', onSelect: () => window.apriCollegamenti(id) });
+        vociVedi.push({ label: window.t('coll_title', 'Collazione'), title: window.t('coll_title', 'Collazione'), icon: 'git-compare', onSelect: () => window.apriCollazione(id) });
+        vociVedi.push({ label: window.t('menu_graph', 'Grafo'), title: window.t('graph_title', 'Grafo dei collegamenti'), icon: 'git-fork', onSelect: () => window.apriGrafo() });
+        vociVedi.push({ label: window.t('menu_record_history', 'Cronologia'), title: window.t('rec_history_title', 'Cronologia della scheda'), icon: 'history', onSelect: () => window.apriStoriaRecord(id) });
         if (vociVedi.length > 0) {
             voci.push({ separator: true });
             voci.push({ label: window.t('menu_view_group', 'Vedi'), title: window.t('menu_view_group_title', 'Collegamenti, grafo, cronologia'), icon: 'eye', submenu: vociVedi });
@@ -51,34 +41,26 @@ window.vociMenuRecord = function(id) {
         { label: window.t('menu_export_zip', 'Esporta ZIP') + suffisso, title: window.t('bulk_export_zip_full', 'Esporta la selezione in ZIP'), icon: 'upload', shortcut: 'Ctrl+E', onSelect: () => window.esportaSelezionati() },
         { label: window.t('menu_export_csv', 'Esporta CSV') + suffisso, title: window.t('bulk_export_csv', 'Esporta selezione in CSV'), icon: 'table', shortcut: 'Ctrl+Maiusc+E', onSelect: () => window.esportaSelezionatiCsv('csv') }
     ];
-    if (typeof window.apriEsportaTesto === 'function') {
-        vociEsporta.push({ label: window.t('menu_export_text', 'Esporta testo') + suffisso, title: window.t('tx_cmd_selection', 'Esporta la trascrizione o la citazione'), icon: 'file-output', onSelect: () => window.apriEsportaTesto('selezione') });
-    }
-    if (typeof window.apriStampa === 'function') {
-        vociEsporta.push({ label: window.t('menu_print_short', 'Stampa') + suffisso, title: window.t('print_cmd_selection', 'Stampa la selezione'), icon: 'printer', shortcut: 'Ctrl+P', onSelect: () => window.apriStampa('selezione') });
-    }
+    vociEsporta.push({ label: window.t('menu_export_text', 'Esporta testo') + suffisso, title: window.t('tx_cmd_selection', 'Esporta la trascrizione o la citazione'), icon: 'file-output', onSelect: () => window.apriEsportaTesto('selezione') });
+    vociEsporta.push({ label: window.t('menu_print_short', 'Stampa') + suffisso, title: window.t('print_cmd_selection', 'Stampa la selezione'), icon: 'printer', shortcut: 'Ctrl+P', onSelect: () => window.apriStampa('selezione') });
     voci.push({ label: window.t('menu_export_group', 'Esporta') + suffisso, title: window.t('menu_export_group_title', 'ZIP, CSV, testo, stampa'), icon: 'share', submenu: vociEsporta });
 
-    if (typeof window.apriAzioneMassa === 'function') {
-        const vociMassa: any[] = [
-            { label: window.t('menu_bulk_move', 'Sposta'), title: window.t('bulk_move_title', 'Sposta in una cartella'), icon: 'folder-input', shortcut: 'Ctrl+Maiusc+M', onSelect: () => window.apriAzioneMassa('cartella') },
-            { label: window.t('menu_bulk_type', 'Cambia tipo'), title: window.t('bulk_type_title', 'Cambia tipo di documento'), icon: 'shapes', shortcut: 'Ctrl+Maiusc+T', onSelect: () => window.apriAzioneMassa('tipo') },
-            { label: window.t('menu_bulk_tag', 'Modifica tag'), title: window.t('bulk_tag_title', 'Aggiungi o rimuovi tag'), icon: 'tags', shortcut: 'Ctrl+Maiusc+L', onSelect: () => window.apriAzioneMassa('tag') },
-            { label: window.t('menu_bulk_replace', 'Sostituisci'), title: window.t('bulk_replace_title', 'Trova e sostituisci'), icon: 'replace', shortcut: 'Ctrl+H', onSelect: () => window.apriAzioneMassa('sostituisci') }
-        ];
-        if (typeof window.ocrSelezionati === 'function') {
-            vociMassa.push({ label: window.t('menu_bulk_ocr', 'OCR'), title: window.t('ocr_bulk_title', 'OCR delle schede selezionate'), icon: 'scan-text', onSelect: () => window.ocrSelezionati() });
-        }
-        voci.push({ separator: true });
-        voci.push({
-            label: selCount > 1
-                ? window.t('menu_bulk_on', 'Su {var0} schede').replace('{var0}', String(selCount))
-                : window.t('menu_bulk_on_one', 'Su questa scheda'),
-            title: window.t('menu_bulk_group_title', 'Modifica in massa'),
-            icon: 'list-checks',
-            submenu: vociMassa
-        });
-    }
+    const vociMassa: any[] = [
+        { label: window.t('menu_bulk_move', 'Sposta'), title: window.t('bulk_move_title', 'Sposta in una cartella'), icon: 'folder-input', shortcut: 'Ctrl+Maiusc+M', onSelect: () => window.apriAzioneMassa('cartella') },
+        { label: window.t('menu_bulk_type', 'Cambia tipo'), title: window.t('bulk_type_title', 'Cambia tipo di documento'), icon: 'shapes', shortcut: 'Ctrl+Maiusc+T', onSelect: () => window.apriAzioneMassa('tipo') },
+        { label: window.t('menu_bulk_tag', 'Modifica tag'), title: window.t('bulk_tag_title', 'Aggiungi o rimuovi tag'), icon: 'tags', shortcut: 'Ctrl+Maiusc+L', onSelect: () => window.apriAzioneMassa('tag') },
+        { label: window.t('menu_bulk_replace', 'Sostituisci'), title: window.t('bulk_replace_title', 'Trova e sostituisci'), icon: 'replace', shortcut: 'Ctrl+H', onSelect: () => window.apriAzioneMassa('sostituisci') }
+    ];
+    vociMassa.push({ label: window.t('menu_bulk_ocr', 'OCR'), title: window.t('ocr_bulk_title', 'OCR delle schede selezionate'), icon: 'scan-text', onSelect: () => window.ocrSelezionati() });
+    voci.push({ separator: true });
+    voci.push({
+        label: selCount > 1
+            ? window.t('menu_bulk_on', 'Su {var0} schede').replace('{var0}', String(selCount))
+            : window.t('menu_bulk_on_one', 'Su questa scheda'),
+        title: window.t('menu_bulk_group_title', 'Modifica in massa'),
+        icon: 'list-checks',
+        submenu: vociMassa
+    });
 
     voci.push({ separator: true });
     voci.push({ label: window.t('tooltip_delete', 'Elimina') + suffisso, icon: 'trash-2', danger: true, shortcut: 'Canc', onSelect: () => window.eliminaSelezionati() });
@@ -110,7 +92,7 @@ window.showFolderContextMenu = function(e) {
 };
 
 window.voceSelezionaTutti = function() {
-    const totale = typeof window.getManoscrittiFiltrati === 'function' ? window.getManoscrittiFiltrati().length : 0;
+    const totale = window.getManoscrittiFiltrati().length;
     return {
         label: window.t('menu_select_all_short', 'Seleziona tutto') + (totale > 0 ? ` (${totale})` : ''),
         title: window.t('menu_select_all', 'Seleziona tutti i risultati'),
@@ -161,18 +143,14 @@ window.vociMenuCartella = function(folderPath) {
             { label: window.t('menu_export_zip', 'Esporta ZIP'), title: window.t('tooltip_export_folder', 'Esporta cartella'), icon: 'upload', onSelect: () => window.esportaSpecificaCartella(folderPath) },
             { label: window.t('menu_export_csv', 'Esporta CSV'), title: window.t('menu_export_folder_csv', 'Esporta cartella in CSV'), icon: 'table', onSelect: () => window.esportaCartellaCsvSpecifica(folderPath, 'csv') }
         ];
-        if (typeof window.apriEsportaTesto === 'function') {
-            vociEsporta.push({ label: window.t('menu_export_text', 'Esporta testo'), title: window.t('menu_export_text_folder', 'Esporta il testo della cartella'), icon: 'file-output', onSelect: () => {
-                window.vaiACartella(folderPath);
-                window.apriEsportaTesto('cartella');
-            } });
-        }
-        if (typeof window.apriStampa === 'function') {
-            vociEsporta.push({ label: window.t('menu_print_short', 'Stampa'), title: window.t('menu_print_folder', 'Stampa cartella'), icon: 'printer', onSelect: () => {
-                window.vaiACartella(folderPath);
-                window.apriStampa('cartella');
-            } });
-        }
+        vociEsporta.push({ label: window.t('menu_export_text', 'Esporta testo'), title: window.t('menu_export_text_folder', 'Esporta il testo della cartella'), icon: 'file-output', onSelect: () => {
+            window.vaiACartella(folderPath);
+            window.apriEsportaTesto('cartella');
+        } });
+        vociEsporta.push({ label: window.t('menu_print_short', 'Stampa'), title: window.t('menu_print_folder', 'Stampa cartella'), icon: 'printer', onSelect: () => {
+            window.vaiACartella(folderPath);
+            window.apriStampa('cartella');
+        } });
         voci.push({ label: window.t('menu_export_group', 'Esporta'), title: window.t('menu_export_group_title', 'ZIP, CSV, testo, stampa'), icon: 'share', submenu: vociEsporta });
 
         voci.push({ label: window.t('menu_explorer_short', 'Esplora risorse'), title: window.t('menu_open_in_explorer', 'Apri in Esplora Risorse'), icon: 'folder-open', onSelect: () => window.apriCartellaInEsploraRisorse(folderPath) });
@@ -202,11 +180,9 @@ window.showSidebarFolderContextMenu = function(e, folderPath) {
 
 
 window.apriCartellaInEsploraRisorse = async function(folderPath) {
-    if (window.apiBrowser && window.apiBrowser.apriCartellaWorkspace) {
-        const success = await window.apiBrowser.apriCartellaWorkspace();
-        if (!success) {
-            if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_impossibile_aprire_la_car", "Impossibile aprire la cartella in Esplora Risorse."), "error");
-        }
+    const success = await window.apiBrowser.apriCartellaWorkspace();
+    if (!success) {
+        mostraMessaggio(window.t("msg_impossibile_aprire_la_car", "Impossibile aprire la cartella in Esplora Risorse."), "error");
     }
 };
 
@@ -232,10 +208,10 @@ document.addEventListener('contextmenu', (e) => {
 
 window.creaSchedaContext = function(folderPath) {
     window.cartellaAttuale = folderPath;
-    if (typeof switchTab === 'function') switchTab('add');
+    switchTab('add');
 };
 
 window.mostraAggiungiCartellaContext = function(folderPath) {
     window.cartellaAttuale = folderPath;
-    if (typeof aggiungiCartella === 'function') aggiungiCartella();
+    aggiungiCartella();
 };

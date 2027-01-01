@@ -32,9 +32,9 @@ function fermaRealtimeHub() {
 window.avviaRealtimeHub = async function() {
     fermaRealtimeHub();
     const cfg = window.hubConfig;
-    if (!cfg || !cfg.repoId || !cfg.pusherKey || !cfg.pusherCluster || !window.apiBrowser?.hubRealtimeAuth) return;
+    if (!cfg || !cfg.repoId || !cfg.pusherKey || !cfg.pusherCluster) return;
     try {
-        const settings = window.apiSettings ? await window.apiSettings.get() : {};
+        const settings = await window.apiSettings.get();
         if (settings && settings.autofetchEnabled === false) return;
     } catch {}
 
@@ -67,6 +67,6 @@ window.avviaRealtimeHub = async function() {
         if (window.hubPushInCorso) await window.hubPushInCorso.catch(() => {});
         const locale = window.hubConfig && window.hubConfig.version;
         if (data && typeof data.version === 'number' && typeof locale === 'number' && data.version <= locale) return;
-        if (typeof window.controllaModificheHub === 'function') window.controllaModificheHub(false);
+        window.controllaModificheHub(false);
     });
 };

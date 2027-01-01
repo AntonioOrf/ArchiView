@@ -5,7 +5,7 @@ let _ultimaVersioneAutofetchNotificata: any = null;
 
 window.nomeVaultDefault = async function() {
     try {
-        const p = window.apiBrowser?.getWorkspacePath ? await window.apiBrowser.getWorkspacePath() : '';
+        const p = await window.apiBrowser.getWorkspacePath();
         const base = (p || '').split(/[\/\\]/).filter(Boolean).pop();
         return (base && base.trim()) || (window.appData && window.appData.nomeArchivio) || 'Hub';
     } catch {
@@ -14,12 +14,10 @@ window.nomeVaultDefault = async function() {
 };
 
 async function inizializzaHubConfig() {
-    if (window.apiBrowser && window.apiBrowser.loadHubConfig) {
-        window.hubConfig = await window.apiBrowser.loadHubConfig();
-        window.avviaAutofetchHub();
-        if (window.aggiornaVisibilitaCloud) await window.aggiornaVisibilitaCloud();
-        if (window.hubConfig) window.sincronizzaAllegatiHub(true);
-    }
+    window.hubConfig = await window.apiBrowser.loadHubConfig();
+    window.avviaAutofetchHub();
+    await window.aggiornaVisibilitaCloud();
+    if (window.hubConfig) window.sincronizzaAllegatiHub(true);
 }
 document.addEventListener('DOMContentLoaded', inizializzaHubConfig);
 
@@ -37,7 +35,7 @@ window.avviaAutofetchHub = async function() {
         window.hubAutofetchTimer = null;
     }
     
-    if (!window.hubConfig || !window.apiSettings) return;
+    if (!window.hubConfig) return;
     
     const settings = await window.apiSettings.get();
     const enabled = settings.autofetchEnabled !== false;
@@ -48,7 +46,7 @@ window.avviaAutofetchHub = async function() {
             window.controllaModificheHub(false);
         }, intervalMinutes * 60 * 1000);
     }
-    if (typeof window.avviaRealtimeHub === 'function') window.avviaRealtimeHub();
+    window.avviaRealtimeHub();
 };
 
 window.pulisciModificheInEntrataHub = function() {
@@ -58,7 +56,7 @@ window.pulisciModificheInEntrataHub = function() {
     window.incomingStructuralChanges = [];
     window.incomingAuthor = null;
     _ultimaVersioneAutofetchNotificata = null;
-    if (typeof window.renderSourceControl === 'function') window.renderSourceControl();
+    window.renderSourceControl();
 };
 
 let codaRicezioni: Promise<any> = Promise.resolve();
@@ -176,7 +174,7 @@ window.controllaModificheHub = async function(manual = false) {
         window.incomingStructuralChanges = window.riepilogoInArrivo(appData, remote, window.incomingAuthor);
 
         window.impostaModificheInEntrata(true);
-        if (typeof window.renderSourceControl === 'function') window.renderSourceControl();
+        window.renderSourceControl();
         if (manual) {
             mostraMessaggio(window.t("msg_ci_sono_nuovi_aggiornamen", 'Ci sono nuove modifiche da scaricare.'), "success");
         } else if (data.version !== _ultimaVersioneAutofetchNotificata) {
@@ -200,7 +198,7 @@ window.inviaModificheHub = async function() {
 
     mostraMessaggio(window.t("msg_invio_modifiche_al_server", "Invio modifiche al server…"), "info");
 
-    if (typeof window.flushSalvataggio === 'function') await window.flushSalvataggio();
+    await window.flushSalvataggio();
 
     try {
         const inviate = structuredClone(appData.manoscritti);
@@ -312,9 +310,9 @@ let _hubAttachmentsPending = true;
 let _ultimoErroreAllegatiHub: any = null;
 
 window.sincronizzaAllegatiHub = async function(isSilent = true) {
-    if (!window.hubConfig || !window.apiBrowser?.syncHubAttachments) return null;
+    if (!window.hubConfig) return null;
     if (window.hubConfig.attachmentsMode === 'off') return null;
-    if (typeof window.flushSalvataggio === 'function') await window.flushSalvataggio();
+    await window.flushSalvataggio();
     try {
         const r = await window.apiBrowser.syncHubAttachments();
         if (!r || !r.ok) {
@@ -378,10 +376,7 @@ window.decodeHubInvite = function(rawCode) {
 };
 
 window.creaRepositoryHub = async function(name) {
-    if (!window.apiBrowser?.hubCreateRepo) return false;
-    if (typeof window.mostraProgressoCloud === 'function') {
-        window.mostraProgressoCloud(window.t("prog_hub_prepare_title", "Preparazione dell'archivio condiviso"), window.t("msg_creazione_repository", "Creazione del repository in corso…"));
-    }
+    window.mostraProgressoCloud(window.t("prog_hub_prepare_title", "Preparazione dell'archivio condiviso"), window.t("msg_creazione_repository", "Creazione del repository in corso…"));
     try {
         const finalName = (name && String(name).trim()) || await window.nomeVaultDefault();
         if (window.appData) {
@@ -391,27 +386,23 @@ window.creaRepositoryHub = async function(name) {
 
         const r = await window.apiBrowser.hubCreateRepo(finalName, window.databasePerDisco(window.appData));
         if (!r || !r.ok) {
-            if (typeof window.nascondiProgressoCloud === 'function') window.nascondiProgressoCloud();
+            window.nascondiProgressoCloud();
             mostraMessaggio(r?.error || window.t("msg_errore_creazione_repo", "Errore creazione repository."), "error");
             return false;
         }
         window.hubConfig = r.config;
-        if (window.aggiornaVisibilitaCloud) window.aggiornaVisibilitaCloud();
+        window.aggiornaVisibilitaCloud();
         window.sincronizzaAllegatiHub(false);
 
         mostraMessaggio(window.t("msg_repository_creato", 'Archivio condiviso pronto: ora puoi invitare i collaboratori.'), "success");
         try {
-            if (window.apiSettings) {
-                await window.apiSettings.patch({ hubJustCreated: true });
-            }
+            await window.apiSettings.patch({ hubJustCreated: true });
         } catch {}
-        if (typeof window.mostraProgressoCloud === 'function') {
-            window.mostraProgressoCloud(window.t("prog_hub_prepare_title", "Preparazione dell'archivio condiviso"), window.t("prog_hub_prepare_desc", "Un attimo di pazienza..."));
-        }
+        window.mostraProgressoCloud(window.t("prog_hub_prepare_title", "Preparazione dell'archivio condiviso"), window.t("prog_hub_prepare_desc", "Un attimo di pazienza..."));
         setTimeout(() => location.reload(), 1200);
         return true;
     } catch (e) {
-        if (typeof window.nascondiProgressoCloud === 'function') window.nascondiProgressoCloud();
+        window.nascondiProgressoCloud();
         const timedOut = e?.name === 'TimeoutError' || e?.name === 'AbortError';
         mostraMessaggio(timedOut ? window.t("msg_timeout_creazione_repo", "Hub non raggiungibile (timeout). Riprova più tardi.") : (e.message || window.t("msg_errore_creazione_repo_generic", "Errore durante la creazione del repository.")), "error");
         return false;
@@ -426,8 +417,8 @@ window.rinominaVaultHub = async function(newName) {
         if (window.appData) { window.appData.nomeArchivio = nome; await salvaTutto(); }
         window.hubConfig.name = nome;
         await window.apiBrowser.saveHubConfig(window.hubConfig);
-        if (window.inviaModificheHub) await window.inviaModificheHub();
-        if (window.aggiornaListaVault) await window.aggiornaListaVault();
+        await window.inviaModificheHub();
+        await window.aggiornaListaVault();
         mostraMessaggio(window.t("msg_vault_rinominato", "Nome dell'archivio aggiornato."), "success");
         return true;
     } catch (e) {

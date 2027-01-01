@@ -48,7 +48,7 @@ function applicaModello() {
     nameInput.value = '';
     if (extraInput) extraInput.value = '';
     
-    if (typeof window.chiudiEditorCampo === 'function') window.chiudiEditorCampo();
+    window.chiudiEditorCampo();
     document.querySelectorAll('.custom-field-item').forEach(el => el.remove());
     _aggiornaElencoCampi();
 
@@ -254,7 +254,7 @@ function aggiungiPill(val, label, isBase, bloccato?) {
     scriviDefinizioneSuPillola(pill, window.Model.definizioneCampo(null, val, CONFIG_CAMPI));
     list.appendChild(pill);
     _aggiornaElencoCampi();
-    if (window.lucide) lucide.createIcons({ nodes: [pill] });
+    lucide.createIcons({ nodes: [pill] });
     
     if (isBase) {
         const cb = document.querySelector(`.custom-type-field[value="${CSS.escape(val)}"]`);
@@ -271,10 +271,8 @@ function spostaPill(pill, delta, pulsante, etichetta) {
     list.insertBefore(pill, delta < 0 ? pills[j] : pills[j].nextSibling);
     _disegnaAnteprimaScheda();
     pulsante.focus();
-    if (window.annunciaA11y) {
-        window.annunciaA11y(window.t('field_moved_pos', '{var0}: posizione {var1} di {var2}')
-            .replace('{var0}', etichetta).replace('{var1}', String(j + 1)).replace('{var2}', String(pills.length)));
-    }
+    window.annunciaA11y(window.t('field_moved_pos', '{var0}: posizione {var1} di {var2}')
+        .replace('{var0}', etichetta).replace('{var1}', String(j + 1)).replace('{var2}', String(pills.length)));
 }
 
 function rimuoviPillDalPulsante(btn, val) {
@@ -509,7 +507,7 @@ function apriManageTypesModal() {
         <tbody>${righe}</tbody>
     </table>`);
 
-    if (window.lucide) lucide.createIcons({ nodes: [listContainer] });
+    lucide.createIcons({ nodes: [listContainer] });
     (document.getElementById('manage-types-modal') as HTMLInputElement).classList.remove('hidden-tab');
 }
 

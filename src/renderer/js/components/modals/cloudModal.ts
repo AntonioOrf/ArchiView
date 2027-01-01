@@ -35,7 +35,7 @@
             btn.disabled = false;
             btn.removeAttribute('aria-busy');
         }
-        if (window.lucide) window.lucide.createIcons({ nodes: [btn] });
+        window.lucide.createIcons({ nodes: [btn] });
     }
 
     function renderRiepilogoCloud(vaultConfig) {
@@ -85,7 +85,7 @@
             azione.type = 'button';
             azione.id = 'btn-cloud-login';
             azione.className = 'btn btn-primary w-full justify-center py-2 text-sm mt-1';
-            azione.onclick = () => window.connettiAccountCloud && window.connettiAccountCloud();
+            azione.onclick = () => window.connettiAccountCloud();
             const ico = document.createElement('i');
             ico.setAttribute('data-lucide', 'log-in');
             ico.setAttribute('aria-hidden', 'true');
@@ -95,7 +95,7 @@
             box.appendChild(azione);
         }
 
-        if (window.lucide) window.lucide.createIcons({ nodes: [box] });
+        window.lucide.createIcons({ nodes: [box] });
     }
 
     document.addEventListener('DOMContentLoaded', () => {
@@ -211,18 +211,17 @@
     </div>
             `;
             document.body.insertAdjacentHTML('beforeend', html);
-            if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
+            window.applicaTraduzioniHtml();
         }
     });
 
     window.cambiaAccountGoogleVault = async function() {
-        if (!window.apiDrive) return;
         const esegui = async () => {
             mostraProgressoCloud(window.t("prog_auth_title", "Autenticazione in corso"), window.t("prog_auth_desc2", "Accedi con il nuovo account nel browser…"));
             try {
                 await window.apiDrive.auth(true);
                 await window.aggiornaStatoDrive();
-                const cfg = window.apiBrowser.getVaultConfig ? await window.apiBrowser.getVaultConfig() : null;
+                const cfg = await window.apiBrowser.getVaultConfig();
                 if (cfg && cfg.vaultType === 'backup') {
                     nascondiProgressoCloud();
                     await window.collegaArchivioEsistenteDrive();
@@ -234,33 +233,30 @@
             }
         };
         const msg = window.t("msg_dlg_questo_forzer_l_uso_d", "Questo forzerà l'uso di un account Google specifico SOLO per questo Archivio. Vuoi procedere?");
-        if (typeof window.mostraBottomConfirm === 'function') window.mostraBottomConfirm(msg, esegui);
-        else if (confirm(msg)) await esegui();
+        window.mostraBottomConfirm(msg, esegui);
     };
 
     window.apriCloudModal = async function() {
-        if (window.hubConfig && typeof window.apriShareModal === 'function') {
+        if (window.hubConfig) {
             return window.apriShareModal();
         }
 
-        if (window.apiSettings) {
-            try {
-                const [settings, vaultConfig] = await Promise.all([
-                    window.apiSettings.get(),
-                    window.apiBrowser.getVaultConfig ? window.apiBrowser.getVaultConfig() : Promise.resolve({ vaultType: 'local' })
-                ]);
-                aggiornaSezioniCloud(settings, vaultConfig);
-            } catch (e) {
-                console.error('Stato cloud non leggibile:', e);
-                aggiornaSezioniCloud({}, { vaultType: 'local' });
-                mostraMessaggio(window.t("msg_errore", "Errore: ") + e.message, "error");
-            }
+        try {
+            const [settings, vaultConfig] = await Promise.all([
+                window.apiSettings.get(),
+                window.apiBrowser.getVaultConfig()
+            ]);
+            aggiornaSezioniCloud(settings, vaultConfig);
+        } catch (e) {
+            console.error('Stato cloud non leggibile:', e);
+            aggiornaSezioniCloud({}, { vaultType: 'local' });
+            mostraMessaggio(window.t("msg_errore", "Errore: ") + e.message, "error");
         }
 
         const modal = document.getElementById('cloud-modal');
         modal.classList.remove('hidden-tab');
-        if (window.lucide) lucide.createIcons({ nodes: [modal] });
-        if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
+        lucide.createIcons({ nodes: [modal] });
+        window.applicaTraduzioniHtml();
     };
 
     function aggiornaSezioniCloud(settings, vaultConfig) {
@@ -305,19 +301,16 @@
         if (cbAttachments) cbAttachments.checked = settings.syncAttachments !== false;
 
         renderRiepilogoCloud(vaultConfig);
-        if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
+        window.applicaTraduzioniHtml();
     }
 
     window.toggleSyncAttachments = async function(checked) {
-        if (!window.apiSettings) return;
         const cb = document.getElementById('cloud-sync-attachments');
         try {
             await window.apiSettings.patch({ syncAttachments: checked });
-            if (window.annunciaA11y) {
-                window.annunciaA11y(checked
-                    ? window.t('a11y_sync_attachments_on', 'Sincronizzazione allegati attivata')
-                    : window.t('a11y_sync_attachments_off', 'Sincronizzazione allegati disattivata'));
-            }
+            window.annunciaA11y(checked
+                ? window.t('a11y_sync_attachments_on', 'Sincronizzazione allegati attivata')
+                : window.t('a11y_sync_attachments_off', 'Sincronizzazione allegati disattivata'));
         } catch (e) {
             if (cb) cb.checked = !checked;
             mostraMessaggio(window.t("msg_errore", "Errore: ") + e.message, "error");
@@ -331,14 +324,14 @@
     window.apriMigrazioneDaCloudModal = async function() {
         window.chiudiCloudModal();
         const modal = document.getElementById('share-modal');
-        if (!modal || typeof window.mostraStatoShare !== 'function') {
-            if (typeof window.migraVaultSuHub === 'function') await window.migraVaultSuHub();
+        if (!modal) {
+            await window.migraVaultSuHub();
             return;
         }
         modal.classList.remove('hidden-tab');
         window.mostraStatoShare('share-state-migrate');
-        if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
-        if (window.lucide) lucide.createIcons({ nodes: [modal] });
+        window.applicaTraduzioniHtml();
+        lucide.createIcons({ nodes: [modal] });
     };
 
     window.pulisciAllegatiOrfani = async function() {
@@ -350,8 +343,7 @@
         if (occupato()) return;
         const confirmed = await new Promise((resolve) => {
             const msg = window.t("confirm_clean_orphans_desc", "Questa operazione eliminerà definitivamente dal PC e da Google Drive tutti gli allegati che non sono più associati a nessuna scheda nel database corrente. L'operazione è irreversibile. Vuoi procedere?");
-            if (typeof window.mostraBottomConfirm === 'function') window.mostraBottomConfirm(msg, () => resolve(true), null, () => resolve(false));
-            else resolve(confirm(msg));
+            window.mostraBottomConfirm(msg, () => resolve(true), null, () => resolve(false));
         });
         if (!confirmed || occupato()) return;
 
@@ -359,14 +351,14 @@
         window.updateSyncProgress(100, window.t('cloud_cleaning_in_progress', 'Pulizia in corso…'));
         const btn = document.getElementById('btn-cloud-clean-orphans');
         impostaStatoCaricamento(btn, true, window.t("cloud_cleaning_in_progress", "Pulizia in corso…"));
-        if (window.annunciaA11y) window.annunciaA11y(window.t("cloud_cleaning_in_progress", "Pulizia in corso…"));
+        window.annunciaA11y(window.t("cloud_cleaning_in_progress", "Pulizia in corso…"));
 
         try {
-            const apiCloud = window.getApiCloud ? await window.getApiCloud() : null;
+            const apiCloud = await window.getApiCloud();
             if (!apiCloud || !apiCloud.pulisciAllegatiOrfani) {
                 throw new Error("Funzione non disponibile.");
             }
-            if (typeof window.flushSalvataggio === 'function') await window.flushSalvataggio();
+            await window.flushSalvataggio();
             const result = await apiCloud.pulisciAllegatiOrfani();
             mostraMessaggio(window.t("msg_pulizia_completata_file_r", 'Pulizia completata. File rimossi: {var0} in locale, {var1} su Drive.').replace("{var0}", String(result.deletedLocal)).replace("{var1}", String(result.deletedDrive)), "success");
         } catch(e) {
@@ -385,14 +377,14 @@
         if (titleEl && titolo) titleEl.textContent = titolo;
         if (msgEl && messaggio) msgEl.textContent = messaggio;
         if (overlay) overlay.classList.remove('hidden-tab');
-        if (window.annunciaA11y) window.annunciaA11y([titolo, messaggio].filter(Boolean).join(' — '));
+        window.annunciaA11y([titolo, messaggio].filter(Boolean).join(' — '));
     };
 
     window.nascondiProgressoCloud = function() {
         const overlay = document.getElementById('cloud-progress-overlay');
         if (!overlay || overlay.classList.contains('hidden-tab')) return;
         overlay.classList.add('hidden-tab');
-        if (window.annunciaA11y) window.annunciaA11y(window.t('a11y_operation_done', 'Operazione terminata'));
+        window.annunciaA11y(window.t('a11y_operation_done', 'Operazione terminata'));
     };
 
     window.impostaStatoCaricamentoCloud = impostaStatoCaricamento;

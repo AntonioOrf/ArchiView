@@ -1,7 +1,3 @@
-function _apT(id, fallback) {
-    return typeof window.t === 'function' ? window.t(id, fallback) : fallback;
-}
-
 let _apTipo = 'persona';
 
 window.apriAnagrafica = function(tipo) {
@@ -44,7 +40,7 @@ window.disegnaAnagrafica = function() {
     if (voci.length === 0) {
         const vuoto = document.createElement('div');
         vuoto.className = 'p-6 modello-suggerimento text-center';
-        vuoto.textContent = _apT('auth_none', 'Nessuna voce. Le persone e i luoghi si raccolgono dai campi marcati come tali nell\'editor del tipo documento.');
+        vuoto.textContent = window.t('auth_none', 'Nessuna voce. Le persone e i luoghi si raccolgono dai campi marcati come tali nell\'editor del tipo documento.');
         lista.appendChild(vuoto);
         return;
     }
@@ -52,7 +48,7 @@ window.disegnaAnagrafica = function() {
     const frammento = document.createDocumentFragment();
     for (const v of voci) frammento.appendChild(_apRiga(v));
     lista.appendChild(frammento);
-    if (window.lucide) lucide.createIcons({ nodes: [lista] });
+    lucide.createIcons({ nodes: [lista] });
 };
 
 function _apRiga(voce) {
@@ -66,7 +62,7 @@ function _apRiga(voce) {
 
     const ana = window.Model.voceAuthority(appData, voce.tipo, voce.nome);
     const forme = [...((ana && ana.varianti) || []), ...((ana && ana.grafie) || [])];
-    if (forme.length) nome.title = _apT('auth_variants', 'Varianti: {var0}').replace('{var0}', forme.join(', '));
+    if (forme.length) nome.title = window.t('auth_variants', 'Varianti: {var0}').replace('{var0}', forme.join(', '));
     for (const [k, url, etichetta] of [['wikidata', 'https://www.wikidata.org/wiki/', ''], ['viaf', 'https://viaf.org/viaf/', 'VIAF ']]) {
         if (!ana || !ana[k]) continue;
         const a = document.createElement('a');
@@ -81,8 +77,8 @@ function _apRiga(voce) {
     const collega = document.createElement('button');
     collega.type = 'button';
     collega.className = 'btn btn-ghost btn-icon shrink-0';
-    collega.title = _apT('auth_link_btn', 'Collega a Wikidata');
-    collega.setAttribute('aria-label', _apT('auth_link_btn', 'Collega a Wikidata') + ': ' + voce.nome);
+    collega.title = window.t('auth_link_btn', 'Collega a Wikidata');
+    collega.setAttribute('aria-label', window.t('auth_link_btn', 'Collega a Wikidata') + ': ' + voce.nome);
     collega.innerHTML = '<i data-lucide="globe" class="w-4 h-4"></i>';
     collega.onclick = () => window.apriCollegaAuthority(voce);
     riga.appendChild(collega);
@@ -91,29 +87,29 @@ function _apRiga(voce) {
     conteggio.className = 'tag-manager-count tabular-nums';
     conteggio.textContent = String(voce.conteggio);
     conteggio.title = voce.conteggio === 1
-        ? _apT('tag_count_one', '1 scheda')
-        : _apT('tag_count_many', '{var0} schede').replace('{var0}', String(voce.conteggio));
+        ? window.t('tag_count_one', '1 scheda')
+        : window.t('tag_count_many', '{var0} schede').replace('{var0}', String(voce.conteggio));
     riga.appendChild(conteggio);
 
     const vedi = document.createElement('button');
     vedi.type = 'button';
     vedi.className = 'btn btn-ghost btn-icon shrink-0';
-    vedi.title = _apT('auth_show_records', 'Mostra le schede che la citano');
-    vedi.setAttribute('aria-label', _apT('auth_show_records', 'Mostra le schede che la citano') + ': ' + voce.nome);
+    vedi.title = window.t('auth_show_records', 'Mostra le schede che la citano');
+    vedi.setAttribute('aria-label', window.t('auth_show_records', 'Mostra le schede che la citano') + ': ' + voce.nome);
     vedi.innerHTML = '<i data-lucide="corner-down-right" class="w-4 h-4"></i>';
     vedi.onclick = () => {
         window.chiudiAnagrafica();
         const input = document.getElementById('search-input');
         if (input) input.value = 'cita:"' + voce.nome.replace(/"/g, '') + '"';
-        if (typeof renderMain === 'function') renderMain();
+        renderMain();
     };
     riga.appendChild(vedi);
 
     const grafie = document.createElement('button');
     grafie.type = 'button';
     grafie.className = 'btn btn-ghost btn-icon shrink-0';
-    grafie.title = _apT('auth_forms', 'Altre grafie');
-    grafie.setAttribute('aria-label', _apT('auth_forms', 'Altre grafie') + ': ' + voce.nome);
+    grafie.title = window.t('auth_forms', 'Altre grafie');
+    grafie.setAttribute('aria-label', window.t('auth_forms', 'Altre grafie') + ': ' + voce.nome);
     grafie.innerHTML = '<i data-lucide="spell-check" class="w-4 h-4"></i>';
     grafie.onclick = () => _apGrafieInLoco(riga, voce, (ana && ana.grafie) || []);
     riga.appendChild(grafie);
@@ -121,8 +117,8 @@ function _apRiga(voce) {
     const rinomina = document.createElement('button');
     rinomina.type = 'button';
     rinomina.className = 'btn btn-ghost btn-icon shrink-0';
-    rinomina.title = _apT('tag_rename', 'Rinomina');
-    rinomina.setAttribute('aria-label', _apT('tag_rename', 'Rinomina') + ': ' + voce.nome);
+    rinomina.title = window.t('tag_rename', 'Rinomina');
+    rinomina.setAttribute('aria-label', window.t('tag_rename', 'Rinomina') + ': ' + voce.nome);
     rinomina.innerHTML = '<i data-lucide="pencil" class="w-4 h-4"></i>';
     rinomina.onclick = () => _apRinominaInLoco(riga, voce);
     riga.appendChild(rinomina);
@@ -144,7 +140,7 @@ function _apGrafieInLoco(riga, voce, grafie) {
     });
     const campo = riga.querySelector('input[type="text"]') as HTMLInputElement;
     if (!campo) return;
-    campo.placeholder = _apT('auth_forms_field', 'Grafie separate da ;');
+    campo.placeholder = window.t('auth_forms_field', 'Grafie separate da ;');
     campo.setAttribute('aria-label', campo.placeholder);
 }
 
@@ -176,7 +172,7 @@ window.chiudiCollegaAuthority = function() {
     document.getElementById('authority-filter')?.focus();
 };
 
-const _apErroreRete = () => _apT('auth_link_error', 'Wikidata non raggiungibile. L\'archivio resta usabile senza rete.');
+const _apErroreRete = () => window.t('auth_link_error', 'Wikidata non raggiungibile. L\'archivio resta usabile senza rete.');
 
 window.cercaAuthorityWikidata = async function() {
     const q = (document.getElementById('authority-collega-q') as HTMLInputElement).value.trim();
@@ -184,7 +180,7 @@ window.cercaAuthorityWikidata = async function() {
     const esito = document.getElementById('authority-collega-esito');
     if (!q) return;
     lista.replaceChildren();
-    esito.textContent = _apT('auth_link_searching', 'Ricerca in corso…');
+    esito.textContent = window.t('auth_link_searching', 'Ricerca in corso…');
     let r;
     try {
         r = await window.apiAuthority.cerca(q, window.linguaAttuale);
@@ -193,7 +189,7 @@ window.cercaAuthorityWikidata = async function() {
         r = { ok: false };
     }
     if (!r || !r.ok) { esito.textContent = _apErroreRete(); return; }
-    esito.textContent = r.candidati.length ? '' : _apT('auth_link_none', 'Nessun candidato trovato.');
+    esito.textContent = r.candidati.length ? '' : window.t('auth_link_none', 'Nessun candidato trovato.');
     for (const c of r.candidati) {
         const li = document.createElement('li');
         const b = document.createElement('button');
@@ -219,7 +215,7 @@ async function _apScegliCandidato(qid) {
     const voce = _apVoceCollega;
     if (!voce) return;
     const esito = document.getElementById('authority-collega-esito');
-    esito.textContent = _apT('auth_link_searching', 'Ricerca in corso…');
+    esito.textContent = window.t('auth_link_searching', 'Ricerca in corso…');
     let r;
     try {
         r = await window.apiAuthority.dettagli(qid);
@@ -265,17 +261,17 @@ function _apRigaCollegamento(voce) {
     btn.className = 'rel-riga w-full text-left';
     btn.onclick = () => {
         window.chiudiCollegamenti();
-        if (typeof editItem === 'function') editItem(voce.scheda.id);
+        editItem(voce.scheda.id);
     };
 
     const tipo = document.createElement('span');
     tipo.className = 'rel-tipo';
-    tipo.textContent = voce.tipo || _apT('link_generic', 'collegata a');
+    tipo.textContent = voce.tipo || window.t('link_generic', 'collegata a');
     btn.appendChild(tipo);
 
     const seg = document.createElement('span');
     seg.className = 'truncate';
-    seg.textContent = voce.scheda.segnatura || _apT('no_signature', 'Senza segnatura');
+    seg.textContent = voce.scheda.segnatura || window.t('no_signature', 'Senza segnatura');
     seg.translate = false;
     btn.appendChild(seg);
 
@@ -293,7 +289,7 @@ window.disegnaCollegamenti = function() {
     if (!box) return;
 
     const m = (appData.manoscritti || []).find(x => String(x.id) === _apSchedaCollegamenti);
-    if (titolo) titolo.textContent = m ? (m.segnatura || _apT('no_signature', 'Senza segnatura')) : '';
+    if (titolo) titolo.textContent = m ? (m.segnatura || window.t('no_signature', 'Senza segnatura')) : '';
     if (titolo) titolo.translate = false;
 
     const risolte = window.relazioniRisolte(_apSchedaCollegamenti);
@@ -302,12 +298,12 @@ window.disegnaCollegamenti = function() {
     const sezione = (chiave, fallback, voci) => {
         const h = document.createElement('p');
         h.className = 'modello-sez mt-3 mb-1';
-        h.textContent = _apT(chiave, fallback) + ' (' + voci.length + ')';
+        h.textContent = window.t(chiave, fallback) + ' (' + voci.length + ')';
         box.appendChild(h);
         if (voci.length === 0) {
             const vuoto = document.createElement('p');
             vuoto.className = 'modello-suggerimento';
-            vuoto.textContent = _apT('link_none', 'Nessun collegamento.');
+            vuoto.textContent = window.t('link_none', 'Nessun collegamento.');
             box.appendChild(vuoto);
             return;
         }
@@ -344,13 +340,13 @@ window.renderBacklinkForm = function() {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'rel-riga w-full text-left';
-        btn.onclick = () => { if (typeof editItem === 'function') editItem(voce.scheda.id); };
+        btn.onclick = () => { editItem(voce.scheda.id); };
         const tipo = document.createElement('span');
         tipo.className = 'rel-tipo';
-        tipo.textContent = voce.tipo || _apT('link_generic', 'collegata a');
+        tipo.textContent = voce.tipo || window.t('link_generic', 'collegata a');
         const seg = document.createElement('span');
         seg.className = 'truncate';
-        seg.textContent = voce.scheda.segnatura || _apT('no_signature', 'Senza segnatura');
+        seg.textContent = voce.scheda.segnatura || window.t('no_signature', 'Senza segnatura');
         seg.translate = false;
         btn.append(tipo, seg);
         box.appendChild(btn);
@@ -368,7 +364,7 @@ window.renderRelazioniForm = function() {
     if (relazioni.length === 0) {
         const vuoto = document.createElement('p');
         vuoto.className = 'modello-suggerimento';
-        vuoto.textContent = _apT('link_none', 'Nessun collegamento.');
+        vuoto.textContent = window.t('link_none', 'Nessun collegamento.');
         box.appendChild(vuoto);
     }
 
@@ -379,12 +375,12 @@ window.renderRelazioniForm = function() {
 
         const etichetta = document.createElement('span');
         etichetta.className = 'rel-tipo';
-        etichetta.textContent = rel.tipo || _apT('link_generic', 'collegata a');
+        etichetta.textContent = rel.tipo || window.t('link_generic', 'collegata a');
         riga.appendChild(etichetta);
 
         const seg = document.createElement('span');
         seg.className = 'truncate';
-        seg.textContent = altra ? (altra.segnatura || _apT('no_signature', 'Senza segnatura')) : _apT('link_missing', 'scheda non presente in questa copia');
+        seg.textContent = altra ? (altra.segnatura || window.t('no_signature', 'Senza segnatura')) : window.t('link_missing', 'scheda non presente in questa copia');
         seg.translate = false;
         if (!altra) seg.classList.add('italic', 'text-stone-500');
         riga.appendChild(seg);
@@ -392,8 +388,8 @@ window.renderRelazioniForm = function() {
         const via = document.createElement('button');
         via.type = 'button';
         via.className = 'btn btn-danger-ghost btn-icon shrink-0 ml-auto';
-        via.title = _apT('link_remove', 'Togli il collegamento');
-        via.setAttribute('aria-label', _apT('link_remove', 'Togli il collegamento'));
+        via.title = window.t('link_remove', 'Togli il collegamento');
+        via.setAttribute('aria-label', window.t('link_remove', 'Togli il collegamento'));
         via.innerHTML = '<i data-lucide="x" class="w-4 h-4"></i>';
         via.onclick = () => {
             _apScriviRelazioniForm(_apRelazioniForm().filter(r => r.id !== rel.id));
@@ -404,7 +400,7 @@ window.renderRelazioniForm = function() {
 
         box.appendChild(riga);
     }
-    if (window.lucide) lucide.createIcons({ nodes: [box] });
+    lucide.createIcons({ nodes: [box] });
 };
 
 window.aggiornaSelettoriRelazione = function() {
@@ -418,7 +414,7 @@ window.aggiornaSelettoriRelazione = function() {
     scheda.innerHTML = '';
     const vuota = document.createElement('option');
     vuota.value = '';
-    vuota.textContent = _apT('link_choose', '— scegli una scheda —');
+    vuota.textContent = window.t('link_choose', '— scegli una scheda —');
     scheda.appendChild(vuota);
 
     const vista = document.getElementById('view-add');
@@ -430,14 +426,14 @@ window.aggiornaSelettoriRelazione = function() {
     for (const m of candidate) {
         const opt = document.createElement('option');
         opt.value = String(m.id);
-        opt.textContent = (m.segnatura || _apT('no_signature', 'Senza segnatura')) + (m.cartella ? ' · ' + m.cartella : '');
+        opt.textContent = (m.segnatura || window.t('no_signature', 'Senza segnatura')) + (m.cartella ? ' · ' + m.cartella : '');
         scheda.appendChild(opt);
     }
 
     tipo.innerHTML = '';
     const senza = document.createElement('option');
     senza.value = '';
-    senza.textContent = _apT('link_generic', 'collegata a');
+    senza.textContent = window.t('link_generic', 'collegata a');
     tipo.appendChild(senza);
     for (const v of window.Model.valoriVocabolario(appData, 'relazione')) {
         const opt = document.createElement('option');
@@ -554,7 +550,7 @@ window.caricaRelazioniForm = function(m) {
         document.getElementById('authority-collega-q')?.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') { e.preventDefault(); window.cercaAuthorityWikidata(); }
         });
-        if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
-        if (window.lucide) lucide.createIcons({ nodes: [document.getElementById('authority-modal'), document.getElementById('relazioni-modal')] });
+        window.applicaTraduzioniHtml();
+        lucide.createIcons({ nodes: [document.getElementById('authority-modal'), document.getElementById('relazioni-modal')] });
     });
 })();

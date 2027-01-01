@@ -1,7 +1,3 @@
-function _vcT(id, fallback) {
-    return typeof window.t === 'function' ? window.t(id, fallback) : fallback;
-}
-
 async function _vcAutore() {
     try {
         const settings = await window.apiSettings.get();
@@ -25,7 +21,7 @@ function _vcFotografia(ids) {
 
 async function _vcApplica(descrizione, messaggio, schedeToccate, foto) {
     const rimetti = preparaRipristino(foto.schede);
-    if (typeof window.invalidaCacheRicerca === 'function') window.invalidaCacheRicerca();
+    window.invalidaCacheRicerca();
     await window.Store.commit();
 
     const ripristina = async () => {
@@ -37,7 +33,7 @@ async function _vcApplica(descrizione, messaggio, schedeToccate, foto) {
             if (tipo && tipo.campiDef && tipo.campiDef[c.campo]) tipo.campiDef[c.campo] = JSON.parse(JSON.stringify(c.def));
         }
         await window.Store.commit();
-        if (typeof window.disegnaVocabolari === 'function') window.disegnaVocabolari();
+        window.disegnaVocabolari();
     };
 
     registraAnnullabile(descrizione, String(messaggio).replace('{var0}', String(schedeToccate)), ripristina);
@@ -74,8 +70,8 @@ window.rinominaValoreVocabolario = async function(id, da, a) {
     const esito = window.Model.rinominaValoreVocabolario(appData, id, da, a, { autore: await _vcAutore() });
     if (!esito.cambiato) return 0;
     await _vcApplica(
-        _vcT('undo_vocab_rename', 'Rinomina di un valore'),
-        _vcT('msg_vocab_renamed', 'Valore rinominato su {var0} schede.'),
+        window.t('undo_vocab_rename', 'Rinomina di un valore'),
+        window.t('msg_vocab_renamed', 'Valore rinominato su {var0} schede.'),
         esito.schede,
         foto
     );
@@ -86,8 +82,8 @@ window.eliminaValoreVocabolario = async function(id, valore) {
     const foto = _vcFotografia([]);
     if (!window.Model.eliminaValoreVocabolario(appData, id, valore)) return false;
     await _vcApplica(
-        _vcT('undo_vocab_value_delete', 'Eliminazione di un valore'),
-        _vcT('msg_vocab_value_removed', 'Valore tolto dall\'elenco. Le schede che lo contengono lo conservano.'),
+        window.t('undo_vocab_value_delete', 'Eliminazione di un valore'),
+        window.t('msg_vocab_value_removed', 'Valore tolto dall\'elenco. Le schede che lo contengono lo conservano.'),
         0,
         foto
     );
@@ -103,8 +99,8 @@ window.eliminaVocabolarioArchivio = async function(id) {
     }).filter(Boolean);
     if (!window.Model.eliminaVocabolario(appData, id)) return false;
     await _vcApplica(
-        _vcT('undo_vocab_delete', 'Eliminazione di un vocabolario'),
-        _vcT('msg_vocab_deleted', 'Vocabolario eliminato. I campi che lo usavano conservano i valori come elenco proprio.'),
+        window.t('undo_vocab_delete', 'Eliminazione di un vocabolario'),
+        window.t('msg_vocab_deleted', 'Vocabolario eliminato. I campi che lo usavano conservano i valori come elenco proprio.'),
         0,
         foto
     );
@@ -130,19 +126,6 @@ window.relazioniRisolte = function(id) {
     return { uscenti, entranti };
 };
 
-window.collegaSchede = async function(idA, idB, tipo) {
-    const foto = _vcFotografia([idA]);
-    if (!window.Model.aggiungiRelazione(appData, idA, idB, tipo)) return false;
-    const a = appData.manoscritti.find(m => String(m.id) === String(idA));
-    if (a) { a.lastModified = Date.now(); a.modificatoDa = await _vcAutore(); }
-    await _vcApplica(
-        _vcT('undo_link_add', 'Collegamento fra schede'),
-        _vcT('msg_link_added', 'Collegamento aggiunto.'),
-        1, foto
-    );
-    return true;
-};
-
 function _vcCampiDi(tipoId) {
     const tipo = (appData.tipiDocumento || []).find(t => t && t.id === tipoId);
     return window.Model.campiDelTipo(tipo, window.CONFIG_CAMPI, appData);
@@ -161,12 +144,12 @@ window.rinominaAuthorityArchivio = async function(tipo, da, a) {
 
     const esito = window.Model.rinominaAuthority(appData, tipo, da, a, _vcCampiDi, { autore: await _vcAutore() });
     if (!esito.cambiato) {
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(_vcT('msg_tag_nothing', 'Nessuna scheda modificata.'), 'info');
+        mostraMessaggio(window.t('msg_tag_nothing', 'Nessuna scheda modificata.'), 'info');
         return 0;
     }
     await _vcApplica(
-        _vcT('undo_auth_rename', 'Rinomina in anagrafica'),
-        _vcT('msg_auth_renamed', 'Nome aggiornato su {var0} schede.'),
+        window.t('undo_auth_rename', 'Rinomina in anagrafica'),
+        window.t('msg_auth_renamed', 'Nome aggiornato su {var0} schede.'),
         esito.schede,
         foto
     );
@@ -178,8 +161,8 @@ window.collegaAuthorityArchivio = async function(tipo, nome, dati) {
     if (!window.Model.salvaVoceAuthority(appData, tipo, nome, dati)) return false;
     const tolto = !dati.wikidata;
     await _vcApplica(
-        _vcT('undo_auth_link', 'Collegamento in anagrafica'),
-        tolto ? _vcT('auth_link_removed', 'Collegamento rimosso.') : _vcT('auth_link_saved', 'Voce collegata a Wikidata.'),
+        window.t('undo_auth_link', 'Collegamento in anagrafica'),
+        tolto ? window.t('auth_link_removed', 'Collegamento rimosso.') : window.t('auth_link_saved', 'Voce collegata a Wikidata.'),
         0, foto
     );
     return true;
@@ -190,8 +173,8 @@ window.salvaGrafieArchivio = async function(tipo, nome, grafie) {
     const foto = _vcFotografia([]);
     if (!window.Model.salvaVoceAuthority(appData, tipo, nome, { grafie })) return false;
     await _vcApplica(
-        _vcT('undo_auth_forms', 'Grafie in anagrafica'),
-        _vcT('auth_forms_saved', 'Grafie salvate.'),
+        window.t('undo_auth_forms', 'Grafie in anagrafica'),
+        window.t('auth_forms_saved', 'Grafie salvate.'),
         0, foto
     );
     return true;

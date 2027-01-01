@@ -47,10 +47,6 @@ window.SCORCIATOIE = [
     ]}
 ];
 
-function _T(chiave, fallback) {
-    return typeof window.t === 'function' ? window.t(chiave, fallback) : fallback;
-}
-
 window.filtraComandi = function(voci, query) {
     const q = window.normalizzaTesto(query || '').trim();
     if (!q) return (voci || []).slice();
@@ -95,18 +91,18 @@ function _disponibile(nome) {
 
 function comandiAzione() {
     const voci = [];
-    const G = _T('cp_group_actions', 'Azioni');
+    const G = window.t('cp_group_actions', 'Azioni');
     const agg = (cond, v) => { if (cond) voci.push(Object.assign({ gruppo: G }, v)); };
 
     agg(_disponibile('switchTab'), {
         id: 'nuova-scheda', icon: 'plus', scorciatoia: 'Ctrl+N',
-        label: _T('btn_new_record', 'Nuova scheda'),
+        label: window.t('btn_new_record', 'Nuova scheda'),
         chiavi: ['crea', 'inserisci', 'add'],
         esegui: () => switchTab('add')
     });
     agg(_disponibile('apriSidebarTab'), {
         id: 'cerca', icon: 'search', scorciatoia: 'Ctrl+F',
-        label: _T('cp_search', 'Cerca nell\u2019archivio'),
+        label: window.t('cp_search', 'Cerca nell\u2019archivio'),
         chiavi: ['trova', 'find'],
         esegui: () => {
             if (_disponibile('switchTab')) switchTab('list');
@@ -116,41 +112,41 @@ function comandiAzione() {
         }
     });
     agg(_disponibile('cambiaVistaLista'), (window.vistaLista === 'tabella')
-        ? { id: 'vista-griglia', icon: 'layout-grid', label: _T('cp_view_grid', 'Passa alla vista a schede'), chiavi: ['vista', 'griglia'], esegui: () => window.cambiaVistaLista('griglia') }
-        : { id: 'vista-tabella', icon: 'rows-3', label: _T('cp_view_table', 'Passa alla vista a tabella'), chiavi: ['vista', 'tabella', 'colonne'], esegui: () => window.cambiaVistaLista('tabella') });
+        ? { id: 'vista-griglia', icon: 'layout-grid', label: window.t('cp_view_grid', 'Passa alla vista a schede'), chiavi: ['vista', 'griglia'], esegui: () => window.cambiaVistaLista('griglia') }
+        : { id: 'vista-tabella', icon: 'rows-3', label: window.t('cp_view_table', 'Passa alla vista a tabella'), chiavi: ['vista', 'tabella', 'colonne'], esegui: () => window.cambiaVistaLista('tabella') });
     agg(_disponibile('apriPannelloFiltri'), {
         id: 'filtri', icon: 'filter',
-        label: _T('tooltip_filters', 'Filtri avanzati e ricerche salvate'),
+        label: window.t('tooltip_filters', 'Filtri avanzati e ricerche salvate'),
         chiavi: ['filtro', 'ricerche salvate'],
         esegui: () => window.apriPannelloFiltri(document.getElementById('btn-filtri'))
     });
     agg(_disponibile('azzeraFiltriRicerca'), {
         id: 'azzera-filtri', icon: 'filter-x',
-        label: _T('btn_clear_filters', 'Azzera tutti i filtri'),
+        label: window.t('btn_clear_filters', 'Azzera tutti i filtri'),
         chiavi: ['reset', 'pulisci'],
         esegui: () => { window.azzeraFiltriRicerca(); if (_disponibile('renderMain')) renderMain(); }
     });
     agg(_disponibile('apriConcordanza'), {
         id: 'concordanza', icon: 'text-search',
-        label: _T('conc_title', 'Concordanza'),
+        label: window.t('conc_title', 'Concordanza'),
         chiavi: ['parola', 'contesto', 'trascrizioni', 'ricorrenze'],
         esegui: () => window.apriConcordanza()
     });
     agg(_disponibile('apriFormule'), {
         id: 'formule', icon: 'list-end',
-        label: _T('formulas_title', 'Formule e abbreviazioni'),
+        label: window.t('formulas_title', 'Formule e abbreviazioni'),
         chiavi: ['sigla', 'abbreviazione', 'trascrizione'],
         esegui: () => window.apriFormule()
     });
     agg(_disponibile('apriGestioneLingueOcr'), {
         id: 'ocr-lingue', icon: 'languages',
-        label: _T('ocr_langs_title', 'Lingue del riconoscimento'),
+        label: window.t('ocr_langs_title', 'Lingue del riconoscimento'),
         chiavi: ['ocr', 'lingua', 'tesseract', 'riconoscimento'],
         esegui: () => window.apriGestioneLingueOcr()
     });
     agg(_disponibile('apriMenuEtichettaAlbero'), {
         id: 'albero-etichetta', icon: 'text-cursor-input',
-        label: _T('tree_label_title', 'Etichetta secondaria delle schede'),
+        label: window.t('tree_label_title', 'Etichetta secondaria delle schede'),
         chiavi: ['albero', 'sidebar', 'dichiarante', 'struttura', 'notaio'],
         esegui: () => {
             if (_disponibile('apriSidebarTab')) window.apriSidebarTab('folders');
@@ -159,165 +155,165 @@ function comandiAzione() {
     });
     agg(_disponibile('apriNewTypeModal'), {
         id: 'nuovo-modello', icon: 'file-plus-2',
-        label: _T('btn_new_model', 'Nuovo modello'),
+        label: window.t('btn_new_model', 'Nuovo modello'),
         chiavi: ['tipo', 'documento'],
         esegui: () => apriNewTypeModal()
     });
     agg(_disponibile('apriManageTypesModal'), {
         id: 'gestisci-modelli', icon: 'layers',
-        label: _T('btn_manage_models', 'Gestisci Modelli'),
+        label: window.t('btn_manage_models', 'Gestisci Modelli'),
         chiavi: ['tipi', 'documento'],
         esegui: () => apriManageTypesModal()
     });
     agg(_disponibile('aggiungiCartella'), {
         id: 'nuovo-archivio', icon: 'folder-plus',
-        label: _T('btn_new_folder', 'Nuovo archivio'),
+        label: window.t('btn_new_folder', 'Nuovo archivio'),
         chiavi: ['cartella'],
         esegui: () => aggiungiCartella()
     });
     agg(_disponibile('importaManoscritto'), {
         id: 'importa', icon: 'download',
-        label: _T('btn_import', 'Importa'),
+        label: window.t('btn_import', 'Importa'),
         chiavi: ['zip'],
         esegui: () => window.importaManoscritto()
     });
     agg(_disponibile('apriImportCsv'), {
         id: 'importa-csv', icon: 'file-input',
-        label: _T('imp_title', 'Importa da CSV'),
+        label: window.t('imp_title', 'Importa da CSV'),
         chiavi: ['csv', 'excel', 'foglio', 'tabella', 'importa', 'tsv'],
         esegui: () => window.apriImportCsv()
     });
     agg(_disponibile('esportaCartellaAttuale'), {
         id: 'esporta', icon: 'upload',
-        label: _T('btn_export_folder', 'Esporta Cartella'),
+        label: window.t('btn_export_folder', 'Esporta Cartella'),
         chiavi: ['zip', 'backup', 'copia'],
         esegui: () => window.esportaCartellaAttuale()
     });
     agg(_disponibile('esportaCartellaCsv'), {
         id: 'esporta-csv', icon: 'table',
-        label: _T('btn_export_csv', 'Esporta Cartella in CSV'),
+        label: window.t('btn_export_csv', 'Esporta Cartella in CSV'),
         chiavi: ['csv', 'excel', 'tabella', 'foglio'],
         esegui: () => window.esportaCartellaCsv('csv')
     });
     agg(_disponibile('esportaCartellaCsv'), {
         id: 'esporta-tsv', icon: 'table',
-        label: _T('btn_export_tsv', 'Esporta Cartella in TSV'),
+        label: window.t('btn_export_tsv', 'Esporta Cartella in TSV'),
         chiavi: ['tsv', 'tab', 'tabella'],
         esegui: () => window.esportaCartellaCsv('tsv')
     });
     agg(_disponibile('apriStampa'), {
         id: 'stampa', icon: 'printer', scorciatoia: 'Ctrl+P',
-        label: _T('print_title', 'Stampa e PDF'),
+        label: window.t('print_title', 'Stampa e PDF'),
         chiavi: ['stampa', 'pdf', 'print', 'carta'],
         esegui: () => window.apriStampa()
     });
     agg(_disponibile('apriStampa'), {
         id: 'stampa-regesto', icon: 'list',
-        label: _T('print_cmd_regest', 'Stampa il regesto della cartella'),
+        label: window.t('print_cmd_regest', 'Stampa il regesto della cartella'),
         chiavi: ['regesto', 'inventario', 'elenco', 'stampa'],
         esegui: () => { window.impostazioniStampa.layout = 'regesto'; window.apriStampa('cartella'); }
     });
     agg(_disponibile('apriEsportaTesto'), {
         id: 'esporta-trascrizione', icon: 'file-output',
-        label: _T('tx_cmd_transcription', 'Esporta la trascrizione (HTML, Markdown, RTF)'),
+        label: window.t('tx_cmd_transcription', 'Esporta la trascrizione (HTML, Markdown, RTF)'),
         chiavi: ['trascrizione', 'testo', 'html', 'markdown', 'rtf', 'word', 'esporta'],
         esegui: () => window.apriEsportaTesto(null, 'html')
     });
     agg(_disponibile('apriEsportaTesto'), {
         id: 'esporta-citazione', icon: 'quote',
-        label: _T('tx_cmd_citation', 'Esporta la citazione (BibTeX, RIS)'),
+        label: window.t('tx_cmd_citation', 'Esporta la citazione (BibTeX, RIS)'),
         chiavi: ['citazione', 'bibtex', 'ris', 'zotero', 'bibliografia', 'endnote'],
         esegui: () => window.apriEsportaTesto(null, 'bibtex')
     });
     agg(_disponibile('stampaVistaCorrente'), {
         id: 'stampa-vista', icon: 'printer',
-        label: _T('print_current_view', 'Stampa la vista'),
+        label: window.t('print_current_view', 'Stampa la vista'),
         chiavi: ['stampa', 'vista', 'schermo'],
         esegui: () => window.stampaVistaCorrente()
     });
     agg(_disponibile('apriImpostazioni'), {
         id: 'impostazioni', icon: 'settings',
-        label: _T('modal_settings', 'Impostazioni'),
+        label: window.t('modal_settings', 'Impostazioni'),
         chiavi: ['opzioni', 'preferenze', 'lingua'],
         esegui: () => window.apriImpostazioni()
     });
     for (const s of (window.SCHEDE_IMPOSTAZIONI || [])) {
         agg(_disponibile('apriImpostazioni'), {
             id: 'impostazioni-' + s.id, icon: s.icona,
-            label: _T('modal_settings', 'Impostazioni') + ': ' + _T(s.chiave, s.testo),
+            label: window.t('modal_settings', 'Impostazioni') + ': ' + window.t(s.chiave, s.testo),
             chiavi: ['impostazioni', 'preferenze'],
             esegui: () => window.apriImpostazioni(s.id)
         });
     }
     agg(_disponibile('apriShareModal'), {
         id: 'condivisione', icon: 'users',
-        label: _T('tooltip_sharing', 'Condivisione'),
+        label: window.t('tooltip_sharing', 'Condivisione'),
         chiavi: ['collabora', 'invito'],
         esegui: () => window.apriShareModal()
     });
     agg(_disponibile('apriChangelogModal'), {
         id: 'novita', icon: 'sparkles',
-        label: _T('cp_changelog', 'Novit\u00e0 di questa versione'),
+        label: window.t('cp_changelog', 'Novit\u00e0 di questa versione'),
         chiavi: ['changelog', 'aggiornamenti'],
         esegui: () => window.apriChangelogModal()
     });
     agg(_disponibile('avviaTutorial'), {
         id: 'tutorial', icon: 'help-circle',
-        label: _T('tooltip_tutorial', 'Tutorial'),
+        label: window.t('tooltip_tutorial', 'Tutorial'),
         chiavi: ['guida', 'aiuto'],
         esegui: () => window.avviaTutorial()
     });
     agg(_disponibile('apriIssueModal'), {
         id: 'segnala', icon: 'alert-circle',
-        label: _T('btn_report_issue', 'Segnala un problema'),
+        label: window.t('btn_report_issue', 'Segnala un problema'),
         chiavi: ['bug', 'errore'],
         esegui: () => window.apriIssueModal()
     });
     agg(true, {
         id: 'scorciatoie', icon: 'keyboard', scorciatoia: '?',
-        label: _T('cp_shortcuts', 'Scorciatoie da tastiera'),
+        label: window.t('cp_shortcuts', 'Scorciatoie da tastiera'),
         chiavi: ['tasti', 'keyboard'],
         esegui: () => window.apriScorciatoie()
     });
     agg(_disponibile('apriGestioneTag'), {
         id: 'gestione-tag', icon: 'tags',
-        label: _T('tag_manager_title', 'Gestione tag'),
+        label: window.t('tag_manager_title', 'Gestione tag'),
         chiavi: ['etichette', 'tag', 'rinomina', 'fondi', 'colore'],
         esegui: () => window.apriGestioneTag()
     });
     agg(_disponibile('apriVocabolari'), {
         id: 'vocabolari', icon: 'list-tree',
-        label: _T('vocab_title', 'Vocabolari controllati'),
+        label: window.t('vocab_title', 'Vocabolari controllati'),
         chiavi: ['vocabolario', 'valori', 'elenco', 'supporto', 'lingua'],
         esegui: () => window.apriVocabolari()
     });
     agg(_disponibile('apriAnagrafica'), {
         id: 'anagrafica', icon: 'users',
-        label: _T('auth_title', 'Persone e luoghi'),
+        label: window.t('auth_title', 'Persone e luoghi'),
         chiavi: ['persone', 'luoghi', 'authority', 'attori'],
         esegui: () => window.apriAnagrafica()
     });
     agg(_disponibile('apriGrafo'), {
         id: 'grafo', icon: 'git-fork',
-        label: _T('graph_title', 'Grafo dei collegamenti'),
+        label: window.t('graph_title', 'Grafo dei collegamenti'),
         chiavi: ['grafo', 'rete', 'collegamenti', 'mappa'],
         esegui: () => window.apriGrafo()
     });
     agg(_disponibile('apriCestino'), {
         id: 'cestino', icon: 'trash-2',
-        label: _T('trash_title', 'Cestino'),
+        label: window.t('trash_title', 'Cestino'),
         chiavi: ['cestino', 'eliminate', 'recupera', 'ripristina', 'cancellate'],
         esegui: () => window.apriCestino()
     });
     agg(_disponibile('creaSnapshotOra'), {
         id: 'snapshot-crea', icon: 'hard-drive',
-        label: _T('snap_create_cmd', 'Crea uno snapshot dell\'archivio'),
+        label: window.t('snap_create_cmd', 'Crea uno snapshot dell\'archivio'),
         chiavi: ['snapshot', 'backup', 'copia', 'sicurezza', 'cronologia'],
         esegui: () => window.creaSnapshotOra()
     });
     agg(_disponibile('apriDuplicati'), {
         id: 'duplicati', icon: 'copy',
-        label: _T('dup_title', 'Segnature ripetute'),
+        label: window.t('dup_title', 'Segnature ripetute'),
         chiavi: ['duplicati', 'segnatura', 'ripetute'],
         esegui: () => window.apriDuplicati()
     });
@@ -326,7 +322,7 @@ function comandiAzione() {
 
 function comandiNuovaScheda() {
     if (!_disponibile('nuovaSchedaDelTipo')) return [];
-    const G = _T('menu_new_record_type', 'Nuova scheda di tipo');
+    const G = window.t('menu_new_record_type', 'Nuova scheda di tipo');
     const tipi = (typeof appData !== 'undefined' && appData.tipiDocumento) || [];
     return tipi.map(t => {
         const nome = window.t('model_' + t.id) !== 'model_' + t.id ? window.t('model_' + t.id) : t.nome;
@@ -341,7 +337,7 @@ function comandiNuovaScheda() {
 
 function comandiCartella() {
     if (!_disponibile('vaiACartella')) return [];
-    const G = _T('cp_group_folders', 'Vai alla cartella');
+    const G = window.t('cp_group_folders', 'Vai alla cartella');
     const cartelle = (typeof appData !== 'undefined' && appData.cartelle) || [];
     return cartelle.slice().sort((a, b) => window.confrontaNaturale(a, b)).map(c => ({
         id: 'cartella-' + c, gruppo: G, icon: 'folder',
@@ -357,13 +353,13 @@ function comandiScheda(query) {
     const tokens = window.tokenizzaRicerca(query);
     if (tokens.length === 0) return [];
 
-    const G = _T('cp_group_records', 'Vai alla scheda');
+    const G = window.t('cp_group_records', 'Vai alla scheda');
     const voci = [];
     for (const m of ((typeof appData !== 'undefined' && appData.manoscritti) || [])) {
         if (!window.objectMatchesTokens(m, tokens)) continue;
         voci.push({
             id: 'scheda-' + m.id, gruppo: G, icon: 'file-text',
-            label: m.segnatura || m.titolo || _T('untitled_record', 'Senza titolo'),
+            label: m.segnatura || m.titolo || window.t('untitled_record', 'Senza titolo'),
             sottotitolo: [m.titolo, m.cartella].filter(Boolean).join(' \u00b7 '),
             esegui: () => window.rivelaRecordNellaGriglia(m.id)
         });
@@ -374,13 +370,13 @@ function comandiScheda(query) {
 
 function comandiSelezione() {
     const voci = [];
-    const G = _T('cp_group_selection', 'Selezione');
+    const G = window.t('cp_group_selection', 'Selezione');
     const n = (window.selectedRecords && window.selectedRecords.length) || 0;
 
     if (_disponibile('selezionaTuttiIRisultati')) {
         voci.push({
             id: 'seleziona-tutti', gruppo: G, icon: 'check-square', scorciatoia: 'Ctrl+A',
-            label: _T('menu_select_all', 'Seleziona tutti i risultati'),
+            label: window.t('menu_select_all', 'Seleziona tutti i risultati'),
             chiavi: ['selezione', 'tutto'],
             esegui: () => window.selezionaTuttiIRisultati()
         });
@@ -392,78 +388,78 @@ function comandiSelezione() {
 
     agg(_disponibile('azzeraSelezione'), {
         id: 'deseleziona', icon: 'x', scorciatoia: 'Ctrl+D',
-        label: _T('btn_clear_selection', 'Deseleziona') + suffisso,
+        label: window.t('btn_clear_selection', 'Deseleziona') + suffisso,
         esegui: () => window.azzeraSelezione()
     });
     agg(_disponibile('apriAzioneMassa'), {
         id: 'massa-cartella', icon: 'folder-input', scorciatoia: 'Ctrl+Maiusc+M',
-        label: _T('bulk_move_title', 'Sposta in un archivio') + suffisso,
+        label: window.t('bulk_move_title', 'Sposta in un archivio') + suffisso,
         chiavi: ['sposta', 'cartella'],
         esegui: () => window.apriAzioneMassa('cartella')
     });
     agg(_disponibile('apriAzioneMassa'), {
         id: 'massa-tipo', icon: 'shapes', scorciatoia: 'Ctrl+Maiusc+T',
-        label: _T('bulk_type_title', 'Cambia tipo di documento') + suffisso,
+        label: window.t('bulk_type_title', 'Cambia tipo di documento') + suffisso,
         chiavi: ['modello', 'tipo'],
         esegui: () => window.apriAzioneMassa('tipo')
     });
     agg(_disponibile('apriAzioneMassa'), {
         id: 'massa-tag', icon: 'tags', scorciatoia: 'Ctrl+Maiusc+L',
-        label: _T('bulk_tag_title', 'Aggiungi o rimuovi tag') + suffisso,
+        label: window.t('bulk_tag_title', 'Aggiungi o rimuovi tag') + suffisso,
         chiavi: ['etichette', 'tag'],
         esegui: () => window.apriAzioneMassa('tag')
     });
     agg(_disponibile('apriStoriaRecord') && window.selectedRecords && window.selectedRecords.length === 1, {
         id: 'storia-record', icon: 'history',
-        label: _T('rec_history_title', 'Cronologia della scheda'),
+        label: window.t('rec_history_title', 'Cronologia della scheda'),
         chiavi: ['cronologia', 'versioni', 'storia', 'scheda'],
         esegui: () => window.apriStoriaRecord(window.selectedRecords[0])
     });
     agg(_disponibile('apriAzioneMassa'), {
         id: 'massa-sostituisci', icon: 'replace', scorciatoia: 'Ctrl+H',
-        label: _T('bulk_replace_title', 'Trova e sostituisci') + suffisso,
+        label: window.t('bulk_replace_title', 'Trova e sostituisci') + suffisso,
         chiavi: ['sostituzione', 'replace'],
         esegui: () => window.apriAzioneMassa('sostituisci')
     });
     agg(_disponibile('ocrSelezionati'), {
         id: 'massa-ocr', icon: 'scan-text',
-        label: _T('ocr_bulk_title', 'OCR delle schede selezionate') + suffisso,
+        label: window.t('ocr_bulk_title', 'OCR delle schede selezionate') + suffisso,
         chiavi: ['ocr', 'riconosci', 'testo', 'scansione'],
         esegui: () => window.ocrSelezionati()
     });
     agg(_disponibile('esportaSelezionati'), {
         id: 'massa-esporta', icon: 'upload', scorciatoia: 'Ctrl+E',
-        label: _T('tooltip_export', 'Esporta') + suffisso,
+        label: window.t('tooltip_export', 'Esporta') + suffisso,
         chiavi: ['zip'],
         esegui: () => window.esportaSelezionati()
     });
     agg(_disponibile('esportaSelezionatiCsv'), {
         id: 'massa-esporta-csv', icon: 'table', scorciatoia: 'Ctrl+Maiusc+E',
-        label: _T('bulk_export_csv', 'Esporta selezione in CSV') + suffisso,
+        label: window.t('bulk_export_csv', 'Esporta selezione in CSV') + suffisso,
         chiavi: ['csv', 'excel', 'tabella'],
         esegui: () => window.esportaSelezionatiCsv('csv')
     });
     agg(_disponibile('esportaSelezionatiCsv'), {
         id: 'massa-esporta-tsv', icon: 'table',
-        label: _T('bulk_export_tsv', 'Esporta selezione in TSV') + suffisso,
+        label: window.t('bulk_export_tsv', 'Esporta selezione in TSV') + suffisso,
         chiavi: ['tsv', 'tab', 'tabella'],
         esegui: () => window.esportaSelezionatiCsv('tsv')
     });
     agg(_disponibile('apriStampa'), {
         id: 'massa-stampa', icon: 'printer',
-        label: _T('print_cmd_selection', 'Stampa la selezione') + suffisso,
+        label: window.t('print_cmd_selection', 'Stampa la selezione') + suffisso,
         chiavi: ['stampa', 'pdf', 'print'],
         esegui: () => window.apriStampa('selezione')
     });
     agg(_disponibile('apriEsportaTesto'), {
         id: 'massa-esporta-testo', icon: 'file-output',
-        label: _T('tx_cmd_selection', 'Esporta la trascrizione o la citazione') + suffisso,
+        label: window.t('tx_cmd_selection', 'Esporta la trascrizione o la citazione') + suffisso,
         chiavi: ['trascrizione', 'citazione', 'bibtex', 'rtf', 'markdown', 'zotero'],
         esegui: () => window.apriEsportaTesto('selezione')
     });
     agg(_disponibile('eliminaSelezionati'), {
         id: 'massa-elimina', icon: 'trash-2', scorciatoia: 'Canc',
-        label: _T('tooltip_delete', 'Elimina') + suffisso,
+        label: window.t('tooltip_delete', 'Elimina') + suffisso,
         chiavi: ['cancella'],
         esegui: () => window.eliminaSelezionati()
     });
@@ -474,9 +470,9 @@ function comandiConcordanza(query) {
     const testo = String(query || '').trim();
     if (testo.length < 2 || !_disponibile('apriConcordanza')) return [];
     return [{
-        id: 'concordanza-testo', sempre: true, gruppo: _T('cp_group_actions', 'Azioni'), icon: 'text-search',
-        label: _T('conc_palette', 'Concordanza di «{var0}»').replace('{var0}', () => testo),
-        sottotitolo: _T('conc_palette_sub', 'in tutte le trascrizioni'),
+        id: 'concordanza-testo', sempre: true, gruppo: window.t('cp_group_actions', 'Azioni'), icon: 'text-search',
+        label: window.t('conc_palette', 'Concordanza di «{var0}»').replace('{var0}', () => testo),
+        sottotitolo: window.t('conc_palette_sub', 'in tutte le trascrizioni'),
         esegui: () => window.apriConcordanza(testo)
     }];
 }
@@ -541,9 +537,7 @@ function _paletteEsegui() {
         voce.esegui();
     } catch (err) {
         console.error('Comando fallito:', voce.id, err);
-        if (typeof mostraMessaggio === 'function') {
-            mostraMessaggio(_T('cp_error', 'Comando non riuscito.'), 'error');
-        }
+        mostraMessaggio(window.t('cp_error', 'Comando non riuscito.'), 'error');
     }
 }
 
@@ -571,7 +565,7 @@ function _paletteRiempi(query) {
         const vuoto = document.createElement('p');
         vuoto.id = 'cp-vuoto';
         vuoto.className = 'p-6 modello-suggerimento text-center';
-        vuoto.textContent = _T('cp_empty', 'Nessun comando corrisponde.');
+        vuoto.textContent = window.t('cp_empty', 'Nessun comando corrisponde.');
         lista.appendChild(vuoto);
         if (input) input.removeAttribute('aria-activedescendant');
         return;
@@ -625,7 +619,7 @@ function _paletteRiempi(query) {
         frammento.appendChild(riga);
     });
     lista.appendChild(frammento);
-    if (window.lucide) lucide.createIcons({ nodes: [lista] });
+    lucide.createIcons({ nodes: [lista] });
     _paletteEvidenzia();
 }
 
@@ -633,7 +627,7 @@ window.apriCommandPalette = function() {
     if (_palette) { window.chiudiCommandPalette(true); return; }
     _paletteOrigineFocus = document.activeElement;
 
-    const titolo = _T('cp_title', 'Comandi');
+    const titolo = window.t('cp_title', 'Comandi');
     const overlay = document.createElement('div');
     overlay.id = 'command-palette';
     overlay.className = 'cp-overlay';
@@ -643,13 +637,13 @@ window.apriCommandPalette = function() {
                 <i data-lucide="search" class="w-4 h-4 shrink-0 text-stone-400"></i>
                 <input id="cp-input" type="text" role="combobox" aria-expanded="true"
                        aria-controls="cp-lista" aria-autocomplete="list" autocomplete="off"
-                       class="cp-input" placeholder="${escapeHTML(_T('cp_placeholder', 'Cerca un comando, una scheda o una cartella\u2026'))}">
+                       class="cp-input" placeholder="${escapeHTML(window.t('cp_placeholder', 'Cerca un comando, una scheda o una cartella\u2026'))}">
             </div>
             <div id="cp-lista" role="listbox" aria-label="${escapeHTML(titolo)}" class="cp-lista"></div>
             <div class="cp-piede">
-                <span><kbd class="cp-kbd">\u2191</kbd><kbd class="cp-kbd">\u2193</kbd> ${escapeHTML(_T('cp_hint_move', 'scorri'))}</span>
-                <span><kbd class="cp-kbd">\u21b5</kbd> ${escapeHTML(_T('cp_hint_run', 'esegui'))}</span>
-                <span><kbd class="cp-kbd">Esc</kbd> ${escapeHTML(_T('cp_hint_close', 'chiudi'))}</span>
+                <span><kbd class="cp-kbd">\u2191</kbd><kbd class="cp-kbd">\u2193</kbd> ${escapeHTML(window.t('cp_hint_move', 'scorri'))}</span>
+                <span><kbd class="cp-kbd">\u21b5</kbd> ${escapeHTML(window.t('cp_hint_run', 'esegui'))}</span>
+                <span><kbd class="cp-kbd">Esc</kbd> ${escapeHTML(window.t('cp_hint_close', 'chiudi'))}</span>
             </div>
         </div>
     `;
@@ -664,7 +658,7 @@ window.apriCommandPalette = function() {
     input.focus();
 
     document.addEventListener('keydown', _paletteOnKeyDown, true);
-    if (window.lucide) lucide.createIcons({ nodes: [overlay] });
+    lucide.createIcons({ nodes: [overlay] });
 };
 
 window.apriScorciatoie = function() {
@@ -679,7 +673,7 @@ window.apriScorciatoie = function() {
 
         const titolo = document.createElement('h4');
         titolo.className = 'modello-sez mb-1';
-        titolo.textContent = _T(sezione.gruppo, sezione.etichetta);
+        titolo.textContent = window.t(sezione.gruppo, sezione.etichetta);
         blocco.appendChild(titolo);
 
         const dl = document.createElement('dl');
@@ -689,7 +683,7 @@ window.apriScorciatoie = function() {
 
             const dt = document.createElement('dt');
             dt.className = 'text-sm min-w-0';
-            dt.textContent = _T(s.chiave, s.testo);
+            dt.textContent = window.t(s.chiave, s.testo);
 
             const dd = document.createElement('dd');
             dd.className = 'flex items-center gap-1 shrink-0';
@@ -767,6 +761,6 @@ document.addEventListener('keydown', (e) => {
     </div>
         `;
         document.body.insertAdjacentHTML('beforeend', html);
-        if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
+        window.applicaTraduzioniHtml();
     });
 })();

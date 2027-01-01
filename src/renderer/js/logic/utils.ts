@@ -110,9 +110,7 @@ window.salvaStatoPosizione = async function() {
         esportaTesto: window.impostazioniExportTesto || null
     };
     
-    if (window.apiSettings) {
-        await window.apiSettings.patch({ appState: stato });
-    }
+    await window.apiSettings.patch({ appState: stato });
 };
 
 const CONFIG_CAMPI = {
@@ -145,10 +143,10 @@ window.CONFIG_CAMPI = CONFIG_CAMPI;
 window.apriLinkEsternoSicuro = function(url) {
     const u = String(url || '').trim();
     if (!/^(https?:\/\/|mailto:)/i.test(u)) {
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t('msg_link_non_valido', 'Indirizzo non valido.'), 'warning');
+        mostraMessaggio(window.t('msg_link_non_valido', 'Indirizzo non valido.'), 'warning');
         return;
     }
-    if (window.apiBrowser && window.apiBrowser.apriLinkEsterno) window.apiBrowser.apriLinkEsterno(u);
+    window.apiBrowser.apriLinkEsterno(u);
 };
 
 function carteDi(m): any[] {
@@ -238,10 +236,8 @@ function preparaRipristino(prima) {
 function registraAnnullabile(descrizione, testo, ripristina) {
     if (window.gestoreAnnullamento) {
         window.gestoreAnnullamento.registraAzione(descrizione, ripristina);
-        if (typeof mostraMessaggio === 'function') {
-            mostraMessaggio(testo, 'success', () => window.gestoreAnnullamento.annullaUltimaAzione());
-        }
-    } else if (typeof mostraMessaggio === 'function') {
+        mostraMessaggio(testo, 'success', () => window.gestoreAnnullamento.annullaUltimaAzione());
+    } else {
         mostraMessaggio(testo, 'success');
     }
 }
@@ -279,13 +275,13 @@ window.azzeraFiltriRicerca = function() {
 
     if (window.activeTags) window.activeTags.clear();
 
-    if (typeof window.azzeraFiltriAvanzati === 'function') window.azzeraFiltriAvanzati(false);
+    window.azzeraFiltriAvanzati(false);
 
     const btnClearTag = document.getElementById('btn-clear-tag');
     if (btnClearTag) btnClearTag.classList.add('hidden');
 
-    if (typeof renderTagList === 'function') renderTagList();
-    if (typeof renderSearchSuggestions === 'function') renderSearchSuggestions();
+    renderTagList();
+    renderSearchSuggestions();
 };
 
 window.applicaScorciatoieTooltip = function() {
@@ -360,13 +356,13 @@ window.prefLocale = function(chiave, valore?) {
 window.vaiACartella = function(percorso) {
     if (!percorso) return;
     window.cartellaAttuale = percorso;
-    if (typeof window.espandiAntenati === 'function') window.espandiAntenati(percorso);
+    window.espandiAntenati(percorso);
     window.cartelleEspanse.add(percorso);
     window.azzeraFiltriRicerca();
-    if (typeof switchTab === 'function') switchTab('list');
-    if (typeof renderSidebar === 'function') renderSidebar();
-    if (typeof renderMain === 'function') renderMain();
-    if (typeof window.salvaStatoPosizione === 'function') window.salvaStatoPosizione();
+    switchTab('list');
+    renderSidebar();
+    renderMain();
+    window.salvaStatoPosizione();
 };
 
 window.espandiAntenati = function(percorso) {
@@ -390,7 +386,6 @@ window.applicaModalitaPrestazioni = function(attiva) {
 };
 
 window.initModalitaPrestazioni = async function() {
-    if (!window.apiBrowser || !window.apiBrowser.getPerfMode) return;
     try {
         const cfg = await window.apiBrowser.getPerfMode();
         window.applicaModalitaPrestazioni(cfg && cfg.lowPerf);
@@ -401,15 +396,11 @@ window.initModalitaPrestazioni = async function() {
 
 window.cambiaModalitaPrestazioni = async function(attiva) {
     window.applicaModalitaPrestazioni(attiva);
-    if (window.apiBrowser && window.apiBrowser.setPerfMode) {
-        const res = await window.apiBrowser.setPerfMode(!!attiva);
-        if (res && res.success === false) {
-            if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_perf_save_failed", "Impossibile salvare la preferenza: ") + res.error, "error");
-            return;
-        }
+    const res = await window.apiBrowser.setPerfMode(!!attiva);
+    if (res && res.success === false) {
+        mostraMessaggio(window.t("msg_perf_save_failed", "Impossibile salvare la preferenza: ") + res.error, "error");
+        return;
     }
-    if (typeof renderMain === 'function') renderMain();
-    if (typeof mostraMessaggio === 'function') {
-        mostraMessaggio(window.t("msg_perf_mode_saved", "Preferenza salvata. Riavvia l'app per applicare anche la disattivazione dell'accelerazione hardware."), "info");
-    }
+    renderMain();
+    mostraMessaggio(window.t("msg_perf_mode_saved", "Preferenza salvata. Riavvia l'app per applicare anche la disattivazione dell'accelerazione hardware."), "info");
 };

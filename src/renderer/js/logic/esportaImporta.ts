@@ -1,34 +1,22 @@
-window.esportaManoscritto = async function(id) {
-    if (!window.apiBrowser || !window.apiBrowser.exportZip) return;
-    if (typeof window.flushSalvataggio === 'function') await window.flushSalvataggio();
-    const res = await window.apiBrowser.exportZip([id]);
-    if (res.success) {
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_esportazione_completata_c", 'Esportazione completata.'), "success");
-    } else if (!res.canceled) {
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_errore_in_esportazione", "Errore in esportazione: ") + res.error, "error");
-    }
-};
-
 window.esportaCartellaAttuale = async function() {
     window.esportaSpecificaCartella(window.cartellaAttuale);
 };
 
 window.esportaSpecificaCartella = async function(folderName) {
-    if (!window.apiBrowser || !window.apiBrowser.exportZip) return;
     const manoscrittiInCartella = folderName
         ? appData.manoscritti.filter(m => m.cartella === folderName || (m.cartella || '').startsWith(folderName + '/'))
         : appData.manoscritti.slice();
     if (manoscrittiInCartella.length === 0) {
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_l_archivio_vuoto_nulla_da", "La cartella è vuota, nulla da esportare."), "warning");
+        mostraMessaggio(window.t("msg_l_archivio_vuoto_nulla_da", "La cartella è vuota, nulla da esportare."), "warning");
         return;
     }
     const ids = manoscrittiInCartella.map(m => m.id);
-    if (typeof window.flushSalvataggio === 'function') await window.flushSalvataggio();
+    await window.flushSalvataggio();
     const res = await window.apiBrowser.exportZip(ids);
     if (res.success) {
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_esportazione_di_var_recor", '{var0} schede esportate.').replace("{var0}", String(res.count)), "success");
+        mostraMessaggio(window.t("msg_esportazione_di_var_recor", '{var0} schede esportate.').replace("{var0}", String(res.count)), "success");
     } else if (!res.canceled) {
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_errore_in_esportazione", "Errore in esportazione: ") + res.error, "error");
+        mostraMessaggio(window.t("msg_errore_in_esportazione", "Errore in esportazione: ") + res.error, "error");
     }
 };
 
@@ -64,12 +52,11 @@ window.nomiTipiExport = function() {
 };
 
 window.esportaCsv = async function(ids, formato = 'csv') {
-    if (!window.apiBrowser || !window.apiBrowser.exportCsv) return;
     if (!ids || ids.length === 0) {
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_l_archivio_vuoto_nulla_da", "La cartella è vuota, nulla da esportare."), "warning");
+        mostraMessaggio(window.t("msg_l_archivio_vuoto_nulla_da", "La cartella è vuota, nulla da esportare."), "warning");
         return;
     }
-    if (typeof window.flushSalvataggio === 'function') await window.flushSalvataggio();
+    await window.flushSalvataggio();
     const res = await window.apiBrowser.exportCsv(ids, {
         formato,
         titolo: window.t('dialog_export_csv', 'Esporta in CSV/TSV'),
@@ -78,9 +65,9 @@ window.esportaCsv = async function(ids, formato = 'csv') {
         testi: { si: window.t('value_yes', 'Sì'), no: window.t('value_no', 'No') }
     });
     if (res && res.success) {
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_esportazione_di_var_recor", '{var0} schede esportate.').replace("{var0}", String(res.count)), "success");
+        mostraMessaggio(window.t("msg_esportazione_di_var_recor", '{var0} schede esportate.').replace("{var0}", String(res.count)), "success");
     } else if (res && !res.canceled) {
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_errore_in_esportazione", "Errore in esportazione: ") + (res.error || ''), "error");
+        mostraMessaggio(window.t("msg_errore_in_esportazione", "Errore in esportazione: ") + (res.error || ''), "error");
     }
 };
 
@@ -101,9 +88,9 @@ window.esportaSelezionatiCsv = async function(formato = 'csv') {
 
 let importZipInCorso = false;
 window.importaManoscritto = async function() {
-    if (!window.apiBrowser || !window.apiBrowser.importZip || importZipInCorso) return;
+    if (importZipInCorso) return;
     importZipInCorso = true;
-    const stacca = window.apiBrowser.onImportZipAvanzamento?.((p) => window.importZipAvanzamento(p));
+    const stacca = window.apiBrowser.onImportZipAvanzamento((p) => window.importZipAvanzamento(p));
     try {
         await importaZip();
     } catch (e) {
@@ -154,10 +141,10 @@ async function importaZip() {
             addedCount++;
         });
 
-        if (window.salvaStatoPosizione) window.salvaStatoPosizione();
+        window.salvaStatoPosizione();
 
         await window.Store.commit();
-        if (typeof aggiornaSelectCartelle === 'function') aggiornaSelectCartelle();
+        aggiornaSelectCartelle();
         window.importZipRiuscito({
             schede: addedCount,
             cartelle: new Set(res.manoscritti.map(m => m.cartella).filter(Boolean)).size,

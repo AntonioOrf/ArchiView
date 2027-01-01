@@ -1,12 +1,8 @@
-function _ipT(id, fallback) {
-    return typeof window.t === 'function' ? window.t(id, fallback) : fallback;
-}
-
 let _ipStato = null;
 
 function _ipTipoPredefinito() {
     const tipi = appData.tipiDocumento || [];
-    const ultimo = typeof leggiUltimoTipoDocumento === 'function' ? leggiUltimoTipoDocumento() : null;
+    const ultimo = leggiUltimoTipoDocumento();
     if (ultimo && tipi.some(t => t.id === ultimo)) return ultimo;
     return (tipi[0] || {}).id || '';
 }
@@ -20,32 +16,31 @@ function _ipNomeTipo(t) {
 function _ipMotivo(p) {
     const campo = p.campo ? p.campo + ': ' : '';
     switch (p.codice) {
-        case 'obbligatorio': return campo + _ipT('imp_err_required', 'campo obbligatorio mancante');
-        case 'numero': return campo + _ipT('imp_err_number', 'non è un numero');
-        case 'url': return campo + _ipT('imp_err_url', 'non è un indirizzo valido');
-        case 'opzione': return campo + _ipT('imp_err_option', 'valore non fra quelli previsti');
-        case 'booleano': return campo + _ipT('imp_err_boolean', 'non è un sì/no riconoscibile');
-        case 'tipo_sconosciuto': return _ipT('imp_err_type', 'tipo di documento sconosciuto, si usa quello predefinito');
-        case 'riga_corta': return _ipT('imp_err_short', 'la riga ha meno celle dell\'intestazione');
-        case 'doppione': return _ipT('imp_err_dup', 'segnatura già presente in archivio');
-        case 'doppione_file': return _ipT('imp_err_dup_file', 'segnatura ripetuta dentro il file');
+        case 'obbligatorio': return campo + window.t('imp_err_required', 'campo obbligatorio mancante');
+        case 'numero': return campo + window.t('imp_err_number', 'non è un numero');
+        case 'url': return campo + window.t('imp_err_url', 'non è un indirizzo valido');
+        case 'opzione': return campo + window.t('imp_err_option', 'valore non fra quelli previsti');
+        case 'booleano': return campo + window.t('imp_err_boolean', 'non è un sì/no riconoscibile');
+        case 'tipo_sconosciuto': return window.t('imp_err_type', 'tipo di documento sconosciuto, si usa quello predefinito');
+        case 'riga_corta': return window.t('imp_err_short', 'la riga ha meno celle dell\'intestazione');
+        case 'doppione': return window.t('imp_err_dup', 'segnatura già presente in archivio');
+        case 'doppione_file': return window.t('imp_err_dup_file', 'segnatura ripetuta dentro il file');
         default: return campo + p.codice;
     }
 }
 
 window.apriImportCsv = async function() {
-    if (!window.apiBrowser || !window.apiBrowser.importCsvLeggi) return;
 
-    const res = await window.apiBrowser.importCsvLeggi(_ipT('dialog_import_csv', 'Importa da CSV'));
+    const res = await window.apiBrowser.importCsvLeggi(window.t('dialog_import_csv', 'Importa da CSV'));
     if (!res || res.canceled) return;
     if (!res.success) {
-        mostraMessaggio(_ipT('imp_read_error', 'File non leggibile: ') + (res.error || ''), 'error');
+        mostraMessaggio(window.t('imp_read_error', 'File non leggibile: ') + (res.error || ''), 'error');
         return;
     }
 
     const analisi = window.CsvImport.analizzaCsv(res.testo);
     if (!analisi.intestazioni.length || !analisi.righe.length) {
-        mostraMessaggio(_ipT('imp_empty', 'Il file non contiene righe da importare.'), 'warning');
+        mostraMessaggio(window.t('imp_empty', 'Il file non contiene righe da importare.'), 'warning');
         return;
     }
 
@@ -71,8 +66,8 @@ window.apriImportCsv = async function() {
 
 function _ipAggiornaColonne(riproponi) {
     const s = _ipStato;
-    const etichette = window.etichetteColonneExport ? window.etichetteColonneExport() : {};
-    const propri = window.campiPropriArchivio ? window.campiPropriArchivio() : [];
+    const etichette = window.etichetteColonneExport();
+    const propri = window.campiPropriArchivio();
     s.colonne = window.CsvImport.colonneImportabili(_ipTipiConNuovo(), etichette, s.campiNuovi, propri);
     if (riproponi) {
         s.mappatura = window.CsvImport.proponiMappatura(s.analisi.intestazioni, s.colonne);
@@ -132,9 +127,9 @@ function _ipDisegnaPassoModello() {
             () => { s.modelloNuovo = null; s.tipo = t.id; _ipAggiornaColonne(false); _ipDisegna(); }));
     }
 
-    const nomeProposto = String(s.nome || '').replace(/\.[^.]+$/, '') || _ipT('imp_model_new', 'Nuovo modello');
-    cont.appendChild(scelta('__nuovo__', _ipT('imp_model_new', 'Crea un modello nuovo'),
-        _ipT('imp_model_new_desc', 'I campi li costruisci dalle colonne del file, al passo successivo.'),
+    const nomeProposto = String(s.nome || '').replace(/\.[^.]+$/, '') || window.t('imp_model_new', 'Nuovo modello');
+    cont.appendChild(scelta('__nuovo__', window.t('imp_model_new', 'Crea un modello nuovo'),
+        window.t('imp_model_new_desc', 'I campi li costruisci dalle colonne del file, al passo successivo.'),
         !!s.modelloNuovo,
         () => {
             if (!s.modelloNuovo) {
@@ -149,7 +144,7 @@ function _ipDisegnaPassoModello() {
         const riga = document.createElement('div');
         riga.className = 'import-nuovo-modello';
         const et = document.createElement('label');
-        et.textContent = _ipT('imp_model_name', 'Nome del modello');
+        et.textContent = window.t('imp_model_name', 'Nome del modello');
         et.setAttribute('for', 'import-csv-nome-modello');
         const inp = document.createElement('input');
         inp.type = 'text';
@@ -167,7 +162,7 @@ window.importCsvContinua = function() {
     const s = _ipStato;
     if (!s) return;
     if (s.modelloNuovo && !String(s.modelloNuovo.nome || '').trim()) {
-        mostraMessaggio(_ipT('imp_model_name_missing', 'Dai un nome al modello prima di continuare.'), 'error');
+        mostraMessaggio(window.t('imp_model_name_missing', 'Dai un nome al modello prima di continuare.'), 'error');
         return;
     }
     s.passo = 'mappatura';
@@ -224,11 +219,11 @@ function _ipOpzioniDestinazione(indice) {
         else campi.push(voce);
     }
     return [
-        { value: '', label: _ipT('imp_skip', '— non importare —') },
-        { gruppo: _ipT('imp_group_base', 'Dati della scheda'), voci: base },
-        { gruppo: _ipT('imp_group_fields', 'Campi dei modelli'), voci: campi },
-        { gruppo: _ipT('imp_group_new', 'Campi da creare'), voci: nuovi },
-        { value: '__nuovo__', label: _ipT('imp_new_field', '＋ Crea un campo nuovo…') }
+        { value: '', label: window.t('imp_skip', '— non importare —') },
+        { gruppo: window.t('imp_group_base', 'Dati della scheda'), voci: base },
+        { gruppo: window.t('imp_group_fields', 'Campi dei modelli'), voci: campi },
+        { gruppo: window.t('imp_group_new', 'Campi da creare'), voci: nuovi },
+        { value: '__nuovo__', label: window.t('imp_new_field', '＋ Crea un campo nuovo…') }
     ];
 }
 
@@ -271,10 +266,10 @@ function _ipApriNuovoCampo(riga, indice) {
     nome.type = 'text';
     nome.className = 'form-input';
     nome.value = s.analisi.intestazioni[indice] || '';
-    nome.setAttribute('aria-label', _ipT('imp_new_field_name', 'Nome del campo'));
+    nome.setAttribute('aria-label', window.t('imp_new_field_name', 'Nome del campo'));
 
     const tipi = ['text', 'textarea', 'number', 'boolean', 'date', 'url']
-        .map(t => ({ value: t, label: _ipT('field_type_' + t, t) }));
+        .map(t => ({ value: t, label: window.t('field_type_' + t, t) }));
     const tipo = document.createElement('select');
     tipo.className = 'form-input';
     for (const t of tipi) {
@@ -283,24 +278,24 @@ function _ipApriNuovoCampo(riga, indice) {
         opt.textContent = t.label;
         tipo.appendChild(opt);
     }
-    tipo.setAttribute('aria-label', _ipT('imp_new_field_type', 'Tipo del campo'));
+    tipo.setAttribute('aria-label', window.t('imp_new_field_type', 'Tipo del campo'));
 
     const conferma = document.createElement('button');
     conferma.type = 'button';
     conferma.className = 'btn btn-primary justify-center';
-    conferma.textContent = _ipT('btn_create', 'Crea');
+    conferma.textContent = window.t('btn_create', 'Crea');
 
     const annulla = document.createElement('button');
     annulla.type = 'button';
     annulla.className = 'btn btn-ghost justify-center';
-    annulla.textContent = _ipT('btn_cancel', 'Annulla');
+    annulla.textContent = window.t('btn_cancel', 'Annulla');
     const annullaCreazione = () => { s.mappatura[indice] = ''; _ipDisegna(); };
     annulla.onclick = annullaCreazione;
 
     const crea = () => {
         const id = window.CsvImport.idCampoNuovo(nome.value, s.colonne);
         if (!id) {
-            mostraMessaggio(_ipT('imp_new_field_invalid', 'Nome non utilizzabile: è vuoto o coincide con un campo che esiste già.'), 'error');
+            mostraMessaggio(window.t('imp_new_field_invalid', 'Nome non utilizzabile: è vuoto o coincide con un campo che esiste già.'), 'error');
             nome.focus();
             return;
         }
@@ -343,7 +338,7 @@ function _ipDisegnaMappatura(contenitore) {
         if (campione) {
             const esempio = document.createElement('span');
             esempio.className = 'import-map-sample';
-            esempio.textContent = _ipT('imp_sample', 'es.') + ' ' + String(campione).slice(0, 48);
+            esempio.textContent = window.t('imp_sample', 'es.') + ' ' + String(campione).slice(0, 48);
             sinistra.appendChild(esempio);
         }
         riga.appendChild(sinistra);
@@ -363,7 +358,7 @@ function _ipDisegnaMappatura(contenitore) {
             s.mappatura[i] = v;
             _ipDisegna();
         }, 'form-input import-map-select');
-        sel.setAttribute('aria-label', _ipT('imp_dest_for', 'Destinazione della colonna') + ': ' + h);
+        sel.setAttribute('aria-label', window.t('imp_dest_for', 'Destinazione della colonna') + ': ' + h);
         riga.appendChild(sel);
 
         contenitore.appendChild(riga);
@@ -388,24 +383,24 @@ function _ipDisegnaAnteprima(contenitore) {
         t.appendChild(e);
         return t;
     };
-    tessere.appendChild(tessera(r.nuove, _ipT('imp_state_new_p', 'nuove'), 'is-new'));
-    if (r.aggiornate) tessere.appendChild(tessera(r.aggiornate, _ipT('imp_state_updated_p', 'aggiornate'), 'is-upd'));
-    if (r.scartate) tessere.appendChild(tessera(r.scartate, _ipT('imp_state_skipped_p', 'scartate'), 'is-skip'));
-    if (r.conAvvisi) tessere.appendChild(tessera(r.conAvvisi, _ipT('imp_with_warnings', 'con avvisi'), 'is-warn'));
+    tessere.appendChild(tessera(r.nuove, window.t('imp_state_new_p', 'nuove'), 'is-new'));
+    if (r.aggiornate) tessere.appendChild(tessera(r.aggiornate, window.t('imp_state_updated_p', 'aggiornate'), 'is-upd'));
+    if (r.scartate) tessere.appendChild(tessera(r.scartate, window.t('imp_state_skipped_p', 'scartate'), 'is-skip'));
+    if (r.conAvvisi) tessere.appendChild(tessera(r.conAvvisi, window.t('imp_with_warnings', 'con avvisi'), 'is-warn'));
     contenitore.appendChild(tessere);
 
     const nuoveCartelle = (s.esito.cartelleNuove || []).filter(c => !(appData.cartelle || []).includes(c));
     if (nuoveCartelle.length) {
         const p = document.createElement('p');
         p.className = 'import-note';
-        p.textContent = _ipT('imp_new_folders', 'Verranno creati {var0} archivi: ').replace('{var0}', String(nuoveCartelle.length))
+        p.textContent = window.t('imp_new_folders', 'Verranno creati {var0} archivi: ').replace('{var0}', String(nuoveCartelle.length))
             + nuoveCartelle.slice(0, 6).join(', ') + (nuoveCartelle.length > 6 ? '…' : '');
         contenitore.appendChild(p);
     }
     if (s.campiNuovi.length) {
         const p = document.createElement('p');
         p.className = 'import-note';
-        p.textContent = _ipT('imp_new_fields', 'Verranno aggiunti al modello {var0} i campi: ')
+        p.textContent = window.t('imp_new_fields', 'Verranno aggiunti al modello {var0} i campi: ')
             .replace('{var0}', _ipNomeTipo((appData.tipiDocumento || []).find(t => t.id === s.tipo) || { id: s.tipo }))
             + s.campiNuovi.map(c => c.id).join(', ');
         contenitore.appendChild(p);
@@ -424,19 +419,19 @@ function _ipDisegnaAnteprima(contenitore) {
 
         const stato = document.createElement('span');
         stato.className = 'import-state is-' + e.stato;
-        stato.textContent = e.stato === 'scartata' ? _ipT('imp_state_skipped', 'scartata')
-            : e.stato === 'aggiornata' ? _ipT('imp_state_updated', 'aggiornata') : _ipT('imp_state_new', 'nuova');
+        stato.textContent = e.stato === 'scartata' ? window.t('imp_state_skipped', 'scartata')
+            : e.stato === 'aggiornata' ? window.t('imp_state_updated', 'aggiornata') : window.t('imp_state_new', 'nuova');
         riga.appendChild(stato);
 
         const corpo = document.createElement('div');
         corpo.className = 'import-preview-body';
         const testa = document.createElement('div');
         const segn = document.createElement('strong');
-        segn.textContent = e.segnatura || _ipT('record_untitled', 'scheda senza titolo');
+        segn.textContent = e.segnatura || window.t('record_untitled', 'scheda senza titolo');
         segn.translate = false;
         const numero = document.createElement('span');
         numero.className = 'import-preview-row-n';
-        numero.textContent = ' · ' + _ipT('imp_row', 'riga {var0}').replace('{var0}', String(e.riga + 2 + s.analisi.rigaIntestazioni));
+        numero.textContent = ' · ' + window.t('imp_row', 'riga {var0}').replace('{var0}', String(e.riga + 2 + s.analisi.rigaIntestazioni));
         testa.appendChild(segn);
         testa.appendChild(numero);
         corpo.appendChild(testa);
@@ -456,7 +451,7 @@ function _ipDisegnaAnteprima(contenitore) {
     if (restanti > 0) {
         const p = document.createElement('p');
         p.className = 'import-note';
-        p.textContent = _ipT('imp_and_more', '…e altre {var0} righe.').replace('{var0}', String(restanti));
+        p.textContent = window.t('imp_and_more', '…e altre {var0} righe.').replace('{var0}', String(restanti));
         contenitore.appendChild(p);
     }
 }
@@ -498,8 +493,8 @@ function _ipDisegnaPasso() {
     const titolo = document.getElementById('import-csv-file');
     if (titolo) {
         titolo.textContent = s.nome + '  ·  ' +
-            _ipT('imp_rows_found', '{var0} righe').replace('{var0}', String(s.analisi.righe.length)) +
-            '  ·  ' + _ipT('imp_delimiter', 'separatore') + ' ' +
+            window.t('imp_rows_found', '{var0} righe').replace('{var0}', String(s.analisi.righe.length)) +
+            '  ·  ' + window.t('imp_delimiter', 'separatore') + ' ' +
             (s.analisi.delimitatore === '\t' ? 'TAB' : s.analisi.delimitatore);
     }
 
@@ -543,7 +538,7 @@ function _ipDisegnaPasso() {
     const cartellaSlot = document.getElementById('import-csv-cartella-slot');
     if (cartellaSlot) {
         cartellaSlot.innerHTML = '';
-        const opzioni = [{ value: '', label: window.etichettaRadice ? window.etichettaRadice() : _ipT('folder_root_label', 'Radice') }]
+        const opzioni = [{ value: '', label: window.etichettaRadice() }]
             .concat((appData.cartelle || []).slice().sort().map(c => ({ value: c, label: c })));
         cartellaSlot.appendChild(_ipSelect(s.cartella, opzioni, (v) => { s.cartella = v; _ipDisegna(); }));
     }
@@ -568,7 +563,7 @@ function _ipDisegnaPasso() {
     const contatore = document.getElementById('import-csv-map-count');
     if (contatore) {
         const mappate = s.mappatura.filter(Boolean).length;
-        contatore.textContent = _ipT('imp_mapped_count', '{var0} di {var1} colonne importate')
+        contatore.textContent = window.t('imp_mapped_count', '{var0} di {var1} colonne importate')
             .replace('{var0}', String(mappate)).replace('{var1}', String(s.mappatura.length));
     }
 
@@ -582,8 +577,8 @@ function _ipDisegnaPasso() {
         const quante = s.esito.riepilogo.nuove + s.esito.riepilogo.aggiornate;
         conferma.disabled = quante === 0;
         conferma.textContent = quante === 0
-            ? _ipT('imp_nothing', 'Niente da importare')
-            : _ipT('imp_confirm', 'Importa {var0} schede').replace('{var0}', String(quante));
+            ? window.t('imp_nothing', 'Niente da importare')
+            : window.t('imp_confirm', 'Importa {var0} schede').replace('{var0}', String(quante));
     }
 }
 
@@ -647,11 +642,9 @@ window.confermaImportCsv = async function() {
                 appData.deletedCartelle = appData.deletedCartelle.filter(x => x !== c);
             }
         }
-        if (window.Model) {
-            const tag = [];
-            for (const m of nuove.concat(patch)) for (const t of window.Model.tags(m)) tag.push(t);
-            window.Model.registraTag(appData, tag);
-        }
+        const tag = [];
+        for (const m of nuove.concat(patch)) for (const t of window.Model.tags(m)) tag.push(t);
+        window.Model.registraTag(appData, tag);
         rimettiAggiornate = preparaRipristino(primaDi);
         normalizzaCartelle();
         cartelleAggiunte = appData.cartelle.filter(c => !cartellePrima.has(c));
@@ -678,15 +671,15 @@ window.confermaImportCsv = async function() {
     await applica();
     if (window.gestoreAnnullamento) {
         window.gestoreAnnullamento.registraAzione(
-            _ipT('undo_import_csv', 'Import di {var0} schede').replace('{var0}', String(nuove.length + patch.length)),
+            window.t('undo_import_csv', 'Import di {var0} schede').replace('{var0}', String(nuove.length + patch.length)),
             annulla, applica
         );
     }
 
     window.chiudiImportCsv();
-    if (typeof aggiornaSelectCartelle === 'function') aggiornaSelectCartelle();
+    aggiornaSelectCartelle();
     mostraMessaggio(
-        _ipT('imp_done', 'Importate {var0} schede ({var1} aggiornate).')
+        window.t('imp_done', 'Importate {var0} schede ({var1} aggiornate).')
             .replace('{var0}', String(nuove.length)).replace('{var1}', String(patch.length)),
         'success',
         () => window.gestoreAnnullamento && window.gestoreAnnullamento.annullaUltimaAzione()
@@ -768,7 +761,7 @@ window.confermaImportCsv = async function() {
     </div>
         `;
         document.body.insertAdjacentHTML('beforeend', html);
-        if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
-        if (window.lucide) lucide.createIcons({ nodes: [document.getElementById('import-csv-modal')] });
+        window.applicaTraduzioniHtml();
+        lucide.createIcons({ nodes: [document.getElementById('import-csv-modal')] });
     });
 })();

@@ -53,14 +53,13 @@ window.rimuoviTagCsv = function(csv, daRimuovere) {
 };
 
 window.selezionaTuttiIRisultati = function() {
-    if (typeof window.getManoscrittiFiltrati !== 'function') return 0;
     const ids = window.getManoscrittiFiltrati().map(m => m.id);
     window.selectedRecords = ids;
     window.lastSelectedId = ids.length > 0 ? ids[ids.length - 1] : null;
-    if (typeof renderMain === 'function') renderMain();
-    if (typeof renderSidebar === 'function') renderSidebar();
+    renderMain();
+    renderSidebar();
     window.aggiornaStatoSelezione();
-    if (typeof mostraMessaggio === 'function' && ids.length > 0) {
+    if (ids.length > 0) {
         mostraMessaggio(
             window.t('msg_selected_all', '{var0} schede selezionate.').replace('{var0}', String(ids.length)),
             'info'
@@ -111,9 +110,7 @@ window.applicaInMassa = async function(descrizione, mutatore, messaggio) {
     }
 
     if (toccati === 0) {
-        if (typeof mostraMessaggio === 'function') {
-            mostraMessaggio(window.t('msg_bulk_nothing', 'Nessuna scheda è stata modificata.'), 'info');
-        }
+        mostraMessaggio(window.t('msg_bulk_nothing', 'Nessuna scheda è stata modificata.'), 'info');
         return 0;
     }
 
@@ -152,7 +149,7 @@ window.tagSelezionati = function(tags, modo) {
     const lista = window.dividiTag(tags);
     if (lista.length === 0) return Promise.resolve(0);
     const aggiunge = modo !== 'rimuovi';
-    if (aggiunge && typeof window.registraTagUsati === 'function') window.registraTagUsati(lista);
+    if (aggiunge) window.registraTagUsati(lista);
     return window.applicaInMassa(
         aggiunge ? window.t('undo_bulk_tag_add', 'Aggiunta di tag') : window.t('undo_bulk_tag_del', 'Rimozione di tag'),
         (m) => {
@@ -191,11 +188,9 @@ window.campiSostituibili = function(records) {
     return campi;
 };
 
-function _bT(k, d) { return window.t(k, d); }
-
 function _bEtichettaCampo(campo) {
-    if (campo === 'segnatura') return _bT('bulk_field_signature', 'Segnatura');
-    if (campo === 'tags') return _bT('bulk_field_tags', 'Tag');
+    if (campo === 'segnatura') return window.t('bulk_field_signature', 'Segnatura');
+    if (campo === 'tags') return window.t('bulk_field_tags', 'Tag');
     const conf = window.CONFIG_CAMPI[campo] || {};
     const tradotta = window.t('field_' + campo);
     return tradotta !== 'field_' + campo ? tradotta : (conf.label || campo);
@@ -240,9 +235,7 @@ window.chiudiAzioniMassa = function() {
 window.apriAzioneMassa = function(azione) {
     const records = _bRecordSelezionati();
     if (records.length === 0) {
-        if (typeof mostraMessaggio === 'function') {
-            mostraMessaggio(_bT('msg_bulk_no_selection', 'Seleziona almeno una scheda.'), 'info');
-        }
+        mostraMessaggio(window.t('msg_bulk_no_selection', 'Seleziona almeno una scheda.'), 'info');
         return;
     }
     const modal = document.getElementById('bulk-modal');
@@ -258,50 +251,50 @@ window.apriAzioneMassa = function(azione) {
     vecchioConferma.parentNode.replaceChild(conferma, vecchioConferma);
     conferma.disabled = false;
     const etichettaConferma = conferma.querySelector('span');
-    etichettaConferma.textContent = _bT('btn_apply', 'Applica');
+    etichettaConferma.textContent = window.t('btn_apply', 'Applica');
 
     conta.textContent = records.length === 1
-        ? _bT('selection_count_one', '1 scheda selezionata')
-        : _bT('selection_count_many', '{var0} schede selezionate').replace('{var0}', String(records.length));
+        ? window.t('selection_count_one', '1 scheda selezionata')
+        : window.t('selection_count_many', '{var0} schede selezionate').replace('{var0}', String(records.length));
 
     let esegui = null;
 
     if (azione === 'cartella') {
-        titolo.textContent = _bT('bulk_move_title', 'Sposta in un archivio');
-        const opzioni = [{ value: '', label: _bT('folder_root_label', 'Radice') }];
+        titolo.textContent = window.t('bulk_move_title', 'Sposta in un archivio');
+        const opzioni = [{ value: '', label: window.t('folder_root_label', 'Radice') }];
         for (const c of (appData.cartelle || []).slice().sort((a, b) => window.confrontaNaturale(a, b))) {
             opzioni.push({ value: c, label: c });
         }
         const sel = _bSelect('bulk-cartella', opzioni, window.cartellaAttuale || '');
-        corpo.appendChild(_bRiga(_bT('bulk_label_folder', 'Archivio di destinazione'), sel));
+        corpo.appendChild(_bRiga(window.t('bulk_label_folder', 'Archivio di destinazione'), sel));
         esegui = () => window.spostaSelezionatiInCartella(sel.value);
 
     } else if (azione === 'tipo') {
-        titolo.textContent = _bT('bulk_type_title', 'Cambia tipo di documento');
+        titolo.textContent = window.t('bulk_type_title', 'Cambia tipo di documento');
         const opzioni = (appData.tipiDocumento || []).map(t => ({
             value: t.id,
             label: window.t('model_' + t.id) !== 'model_' + t.id ? window.t('model_' + t.id) : t.nome
         }));
         const sel = _bSelect('bulk-tipo', opzioni, records[0].tipoDocumento || 'manoscritto');
-        corpo.appendChild(_bRiga(_bT('bulk_label_type', 'Nuovo tipo'), sel));
-        corpo.appendChild(_bNota(_bT('bulk_type_hint', 'I valori dei campi che il nuovo tipo non prevede restano salvati nella scheda, ma non saranno più visibili nel form finché non si torna al tipo precedente.')));
+        corpo.appendChild(_bRiga(window.t('bulk_label_type', 'Nuovo tipo'), sel));
+        corpo.appendChild(_bNota(window.t('bulk_type_hint', 'I valori dei campi che il nuovo tipo non prevede restano salvati nella scheda, ma non saranno più visibili nel form finché non si torna al tipo precedente.')));
         esegui = () => window.cambiaTipoSelezionati(sel.value);
 
     } else if (azione === 'tag') {
-        titolo.textContent = _bT('bulk_tag_title', 'Aggiungi o rimuovi tag');
+        titolo.textContent = window.t('bulk_tag_title', 'Aggiungi o rimuovi tag');
         const modo = _bSelect('bulk-tag-modo', [
-            { value: 'aggiungi', label: _bT('bulk_tag_add', 'Aggiungi') },
-            { value: 'rimuovi', label: _bT('bulk_tag_remove', 'Rimuovi') }
+            { value: 'aggiungi', label: window.t('bulk_tag_add', 'Aggiungi') },
+            { value: 'rimuovi', label: window.t('bulk_tag_remove', 'Rimuovi') }
         ], 'aggiungi');
-        corpo.appendChild(_bRiga(_bT('bulk_label_action', 'Operazione'), modo));
+        corpo.appendChild(_bRiga(window.t('bulk_label_action', 'Operazione'), modo));
 
         const input = document.createElement('input');
         input.type = 'text';
         input.id = 'bulk-tag-input';
         input.className = 'form-input';
         input.setAttribute('list', 'bulk-tag-list');
-        input.placeholder = _bT('bulk_tag_ph', 'Es. pergamena, notarile');
-        corpo.appendChild(_bRiga(_bT('bulk_label_tags', 'Tag'), input));
+        input.placeholder = window.t('bulk_tag_ph', 'Es. pergamena, notarile');
+        corpo.appendChild(_bRiga(window.t('bulk_label_tags', 'Tag'), input));
 
         const datalist = document.createElement('datalist');
         datalist.id = 'bulk-tag-list';
@@ -311,26 +304,26 @@ window.apriAzioneMassa = function(azione) {
             datalist.appendChild(opt);
         }
         corpo.appendChild(datalist);
-        corpo.appendChild(_bNota(_bT('bulk_tag_hint', 'Più tag si separano con la virgola. La rimozione richiede la corrispondenza esatta del tag.')));
+        corpo.appendChild(_bNota(window.t('bulk_tag_hint', 'Più tag si separano con la virgola. La rimozione richiede la corrispondenza esatta del tag.')));
         esegui = () => window.tagSelezionati(input.value, modo.value);
 
     } else if (azione === 'sostituisci') {
-        titolo.textContent = _bT('bulk_replace_title', 'Trova e sostituisci');
+        titolo.textContent = window.t('bulk_replace_title', 'Trova e sostituisci');
         const campi = window.campiSostituibili(records).map(c => ({ value: c, label: _bEtichettaCampo(c) }));
         const selCampo = _bSelect('bulk-campo', campi, 'segnatura');
-        corpo.appendChild(_bRiga(_bT('bulk_label_field', 'Campo'), selCampo));
+        corpo.appendChild(_bRiga(window.t('bulk_label_field', 'Campo'), selCampo));
 
         const cerca = document.createElement('input');
         cerca.type = 'text';
         cerca.id = 'bulk-cerca';
         cerca.className = 'form-input font-serif';
-        corpo.appendChild(_bRiga(_bT('bulk_label_find', 'Trova'), cerca));
+        corpo.appendChild(_bRiga(window.t('bulk_label_find', 'Trova'), cerca));
 
         const sostituisci = document.createElement('input');
         sostituisci.type = 'text';
         sostituisci.id = 'bulk-sostituisci';
         sostituisci.className = 'form-input font-serif';
-        corpo.appendChild(_bRiga(_bT('bulk_label_replace', 'Sostituisci con'), sostituisci));
+        corpo.appendChild(_bRiga(window.t('bulk_label_replace', 'Sostituisci con'), sostituisci));
 
         const opzioniRiga = document.createElement('div');
         opzioniRiga.className = 'flex items-center gap-4 flex-wrap';
@@ -346,8 +339,8 @@ window.apriAzioneMassa = function(azione) {
             opzioniRiga.appendChild(l);
             return c;
         };
-        const chkCaso = mkChk('bulk-maiuscole', _bT('bulk_case', 'Distingui maiuscole'));
-        const chkIntere = mkChk('bulk-intere', _bT('bulk_whole', 'Solo parole intere'));
+        const chkCaso = mkChk('bulk-maiuscole', window.t('bulk_case', 'Distingui maiuscole'));
+        const chkIntere = mkChk('bulk-intere', window.t('bulk_whole', 'Solo parole intere'));
         corpo.appendChild(opzioniRiga);
 
         const anteprima = document.createElement('p');
@@ -359,18 +352,18 @@ window.apriAzioneMassa = function(azione) {
         const opz = () => ({ maiuscole: chkCaso.checked, intere: chkIntere.checked });
         const aggiornaAnteprima = () => {
             if (!cerca.value) {
-                anteprima.textContent = _bT('bulk_preview_empty', 'Scrivi il testo da cercare per vedere quante schede sarebbero modificate.');
+                anteprima.textContent = window.t('bulk_preview_empty', 'Scrivi il testo da cercare per vedere quante schede sarebbero modificate.');
                 conferma.disabled = true;
                 return;
             }
             const r = window.anteprimaSostituzione(records, selCampo.value, cerca.value, opz());
-            anteprima.textContent = _bT('bulk_preview', '{var0} schede, {var1} occorrenze.')
+            anteprima.textContent = window.t('bulk_preview', '{var0} schede, {var1} occorrenze.')
                 .replace('{var0}', String(r.schede))
                 .replace('{var1}', String(r.occorrenze));
             conferma.disabled = r.occorrenze === 0;
             etichettaConferma.textContent = r.schede > 0
-                ? (r.schede === 1 ? _bT('bulk_replace_in_one', 'Sostituisci in 1 scheda') : _bT('bulk_replace_in_n', 'Sostituisci in {var0} schede').replace('{var0}', String(r.schede)))
-                : _bT('btn_apply', 'Applica');
+                ? (r.schede === 1 ? window.t('bulk_replace_in_one', 'Sostituisci in 1 scheda') : window.t('bulk_replace_in_n', 'Sostituisci in {var0} schede').replace('{var0}', String(r.schede)))
+                : window.t('btn_apply', 'Applica');
         };
         [cerca, selCampo, chkCaso, chkIntere].forEach(el => {
             el.addEventListener('input', aggiornaAnteprima);
@@ -389,9 +382,7 @@ window.apriAzioneMassa = function(azione) {
             await esegui();
         } catch (err) {
             console.error('Azione in massa fallita:', azione, err);
-            if (typeof mostraMessaggio === 'function') {
-                mostraMessaggio(_bT('msg_bulk_error', 'Azione non riuscita.'), 'error');
-            }
+            mostraMessaggio(window.t('msg_bulk_error', 'Azione non riuscita.'), 'error');
         }
         window.chiudiAzioniMassa();
     };
@@ -438,7 +429,7 @@ window.apriAzioneMassa = function(azione) {
     </div>
         `;
         document.body.insertAdjacentHTML('beforeend', html);
-        if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
-        if (window.lucide) lucide.createIcons({ nodes: [document.getElementById('bulk-modal')] });
+        window.applicaTraduzioniHtml();
+        lucide.createIcons({ nodes: [document.getElementById('bulk-modal')] });
     });
 })();

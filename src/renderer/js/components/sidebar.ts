@@ -28,7 +28,7 @@ const AV_AUTO_SECONDARIO = ['dichiarante', 'Notaio', 'autore', 'attori_dinamici'
 let _cacheSecondario = new Map();
 
 function _tipoDiSchedaSidebar(m) {
-    if (typeof window.tipoDiScheda === 'function') return window.tipoDiScheda(m);
+    return window.tipoDiScheda(m);
     return (appData.tipiDocumento || []).find(t => t.id === (m.tipoDocumento || 'manoscritto'))
         || { campi: ['titolo', 'autore', 'note'] };
 }
@@ -115,10 +115,10 @@ function _vaiAPercorso(percorso) {
     if (percorso) return window.vaiACartella(percorso);
     window.cartellaAttuale = '';
     window.azzeraFiltriRicerca();
-    if (typeof switchTab === 'function') switchTab('list');
+    switchTab('list');
     renderSidebar();
     renderMain();
-    if (typeof window.salvaStatoPosizione === 'function') window.salvaStatoPosizione();
+    window.salvaStatoPosizione();
 }
 
 function aggiornaPercorsoTestata() {
@@ -204,7 +204,7 @@ function renderSezioniSidebar() {
             }
             if (!attiva) window.activeTags.add(voce.nome);
             renderMain();
-            if (typeof renderTagList === 'function' && !document.getElementById('sidebar-tags')?.classList.contains('hidden-tab')) renderTagList();
+            if (!document.getElementById('sidebar-tags')?.classList.contains('hidden-tab')) renderTagList();
         });
         const quadro = document.createElement('span');
         const colore = window.Model.coloreTag(appData, voce.nome);
@@ -229,7 +229,7 @@ function renderSidebar() {
 
     const firma = calcolaFirmaSidebar();
     if (firma === _sidebarSignature && container.childElementCount > 0) {
-        if (typeof window.renderSourceControl === 'function') window.renderSourceControl();
+        window.renderSourceControl();
         return;
     }
     _sidebarSignature = firma;
@@ -283,9 +283,7 @@ function renderSidebar() {
             if (!window.selectedRecords.includes(m.id)) {
                 window.selectItem(m.id, e);
             }
-            if (typeof showRecordContextMenu === 'function') {
-                showRecordContextMenu(e, m.id);
-            }
+            showRecordContextMenu(e, m.id);
         };
 
         fileRow.onclick = (e) => {
@@ -294,11 +292,9 @@ function renderSidebar() {
                 window.cartellaAttuale = fullPath;
                 window.azzeraFiltriRicerca();
             }
-            if (typeof switchTab === 'function') switchTab('list');
+            switchTab('list');
 
-            if (typeof window.selectItem === 'function') {
-                window.selectItem(m.id, e);
-            }
+            window.selectItem(m.id, e);
 
             const vList = document.getElementById('view-list');
             const isListaVisibile = vList && !vList.classList.contains('hidden-tab');
@@ -364,9 +360,7 @@ function renderSidebar() {
         riga.style.paddingLeft = `${profondita * 1.25 + 0.25}rem`;
 
         riga.oncontextmenu = (e) => {
-            if (typeof window.showSidebarFolderContextMenu === 'function') {
-                window.showSidebarFolderContextMenu(e, fullPath);
-            }
+            window.showSidebarFolderContextMenu(e, fullPath);
         };
 
         riga.draggable = !isRadice;
@@ -411,7 +405,7 @@ function renderSidebar() {
                 if (isExpanded) window.cartelleEspanse.delete(fullPath);
                 else window.cartelleEspanse.add(fullPath);
                 renderSidebar();
-                if (typeof window.salvaStatoPosizione === 'function') window.salvaStatoPosizione();
+                window.salvaStatoPosizione();
             };
         }
 
@@ -480,7 +474,7 @@ function renderSidebar() {
     renderNode(etichettaRadice(), { path: '', children: root }, fragment, 0);
 
     container.appendChild(fragment);
-    if (window.lucide) lucide.createIcons({ nodes: [container] });
+    lucide.createIcons({ nodes: [container] });
 
     container.ondragover = (e) => { e.preventDefault(); container.classList.add('bg-stone-100'); };
     container.ondragleave = () => { container.classList.remove('bg-stone-100'); };
@@ -501,25 +495,23 @@ function renderSidebar() {
             if (window.cartellaAttuale === '') return;
             window.cartellaAttuale = '';
             window.azzeraFiltriRicerca();
-            if (typeof switchTab === 'function') switchTab('list');
+            switchTab('list');
             renderSidebar();
             renderMain();
-            if (typeof window.salvaStatoPosizione === 'function') window.salvaStatoPosizione();
+            window.salvaStatoPosizione();
         };
         sidebarFoldersContainer.oncontextmenu = (e) => {
             const closestRow = (e.target as Element).closest('.sidebar-row');
             if (!closestRow) {
                 e.preventDefault();
                 e.stopPropagation();
-                if (typeof window.showSidebarFolderContextMenu === 'function') {
-                    window.showSidebarFolderContextMenu(e, 'ROOT');
-                }
+                window.showSidebarFolderContextMenu(e, 'ROOT');
             }
         };
     }
 
-    if (window.lucide) lucide.createIcons({ nodes: [container] });
-    if (typeof window.renderSourceControl === 'function') window.renderSourceControl();
+    lucide.createIcons({ nodes: [container] });
+    window.renderSourceControl();
 }
 
 function campiSecondariDisponibili() {
@@ -541,7 +533,7 @@ function campiSecondariDisponibili() {
 }
 
 function _etichettaCampoAlbero(campo) {
-    if (typeof window.etichettaCampo === 'function') return window.etichettaCampo(campo);
+    return window.etichettaCampo(campo);
     const conf = (window.CONFIG_CAMPI || {})[campo] || {};
     return conf.label || campo;
 }
@@ -551,7 +543,7 @@ function _applicaPreferenzaAlbero(patch) {
     window.alberoSecondario = Object.assign({ modo: 'nessuno', campo: '', ordina: 'segnatura' }, pref, patch);
     window.invalidaCacheSidebar();
     renderSidebar();
-    if (typeof window.salvaStatoPosizione === 'function') window.salvaStatoPosizione();
+    window.salvaStatoPosizione();
 }
 
 window.impostaAlberoSecondario = function(modo, campo) {
@@ -711,13 +703,13 @@ function switchSidebarTab(tabName) {
     if (tabName === 'source-control') {
         if (sourceControl) {
             sourceControl.classList.remove('hidden-tab');
-            if (typeof window.renderSourceControl === 'function') window.renderSourceControl();
+            window.renderSourceControl();
         }
     }
     if (tabName === 'history') {
         if (historyPanel) {
             historyPanel.classList.remove('hidden-tab');
-            if (typeof window.renderHistoryList === 'function') window.renderHistoryList();
+            window.renderHistoryList();
         }
     }
 }
@@ -804,14 +796,10 @@ window.renderSourceControl = function() {
             e.stopPropagation();
             if (isIncoming) {
                 const localeObj = appData.manoscritti.find(x => x.id === m.id);
-                if (typeof window.apriDiffModal === 'function') {
-                    window.apriDiffModal(localeObj || {}, m, window.t('diff_title_cloud', 'Diff dal Cloud: {var0}').replace('{var0}', m.titolo || m.segnatura || window.t('untitled_record', 'Senza titolo')));
-                }
+                window.apriDiffModal(localeObj || {}, m, window.t('diff_title_cloud', 'Diff dal Cloud: {var0}').replace('{var0}', m.titolo || m.segnatura || window.t('untitled_record', 'Senza titolo')));
             } else {
                 const baseObj = appData.baseObjects && appData.baseObjects[m.id];
-                if (typeof window.apriDiffModal === 'function') {
-                    window.apriDiffModal(baseObj || {}, m, window.t('diff_title_local', 'Modifiche locali: {var0}').replace('{var0}', m.titolo || m.segnatura || window.t('untitled_record', 'Senza titolo')));
-                }
+                window.apriDiffModal(baseObj || {}, m, window.t('diff_title_local', 'Modifiche locali: {var0}').replace('{var0}', m.titolo || m.segnatura || window.t('untitled_record', 'Senza titolo')));
             }
         };
 
@@ -890,7 +878,7 @@ window.renderSourceControl = function() {
     }
     
     list.appendChild(fragment);
-    if (window.lucide) lucide.createIcons({ nodes: [list] });
+    lucide.createIcons({ nodes: [list] });
 };
 
 function renderTagList() {
@@ -986,7 +974,7 @@ window.rimuoviVaultDallaLista = async function(event, pathToRemove) {
     `;
     
     document.body.insertAdjacentHTML('beforeend', modalHtml);
-    if (window.lucide) lucide.createIcons();
+    lucide.createIcons();
     
     const modal = document.getElementById('vault-delete-modal');
     
@@ -997,10 +985,8 @@ window.rimuoviVaultDallaLista = async function(event, pathToRemove) {
 
         document.getElementById('btn-delete-files').onclick = async () => {
             modal.remove();
-            if (window.apiBrowser && window.apiBrowser.deleteVaultLocal) {
-                const esito = await window.apiBrowser.deleteVaultLocal(pathToRemove);
-                if (esito && esito.canceled) { resolve(); return; }
-            }
+            const esito = await window.apiBrowser.deleteVaultLocal(pathToRemove);
+            if (esito && esito.canceled) { resolve(); return; }
             await finishRemoval();
             resolve();
         };
@@ -1041,7 +1027,7 @@ window.archivioRecenteNonTrovato = function(percorso) {
         </div>
     `);
     const modal = document.getElementById('vault-missing-modal');
-    if (window.lucide) lucide.createIcons({ nodes: [modal] });
+    lucide.createIcons({ nodes: [modal] });
     const errore = document.getElementById('vault-missing-error');
     const mostraErrore = (testo) => { errore.textContent = testo; errore.classList.remove('hidden-tab'); };
 
@@ -1065,92 +1051,90 @@ window.archivioRecenteNonTrovato = function(percorso) {
 };
 
 window.aggiornaListaVault = async function() {
-    if (window.apiBrowser && window.apiBrowser.getRecentWorkspaces) {
-        const recents = await window.apiBrowser.getRecentWorkspaces();
-        const currentPath = await window.apiBrowser.getWorkspacePath();
-        const list = document.getElementById('vault-switcher-list');
-        if (list) {
-            list.innerHTML = window.sanitizeHTML('');
-            if (recents && recents.length > 0) {
-                recents.forEach(item => {
-                    const path = item.path || item;
-                    const isShared = item.isShared || false;
-                    const isPersonal = item.isPersonal || false;
-                    const name = path.split(/[\/\\]/).pop();
-                    const isCurrent = path === currentPath;
-                    
-                    const divContainer = document.createElement('div');
-                    divContainer.className = 'archivio-voce' + (isCurrent ? ' attiva' : '');
-                    
-                    if (!isCurrent) {
-                        divContainer.onclick = async () => {
-                            if (!(await window.preparaCambioArchivio())) return;
-                            if (!(await window.apiBrowser.openRecentWorkspace(path))) window.archivioRecenteNonTrovato(path);
-                        };
-                    } else {
-                        divContainer.onclick = (e) => { e.stopPropagation(); };
-                    }
-                    
-                    const nameSpan = document.createElement('span');
-                    nameSpan.className = 'archivio-voce-nome';
-                    nameSpan.title = path;
-                    
-                    if (item.provider === 'hub') {
-                        nameSpan.innerHTML = window.sanitizeHTML(`<i data-lucide="server" class="w-4 h-4 testo-successo shrink-0" title="${escapeHTML(window.t('vault_type_hub', 'Hub Condiviso'))}"></i> <span class="truncate">${escapeHTML(name)}</span>`);
-                    } else if (isShared) {
-                        nameSpan.innerHTML = window.sanitizeHTML(`<i data-lucide="cloud" class="w-4 h-4 testo-info shrink-0" title="${escapeHTML(window.t('vault_type_shared', 'Condiviso'))}"></i> <span class="truncate">${escapeHTML(name)}</span>`);
-                    } else if (isPersonal) {
-                        nameSpan.innerHTML = window.sanitizeHTML(`<i data-lucide="cloud" class="w-4 h-4 testo-successo shrink-0" title="${escapeHTML(window.t('vault_type_backup', 'Backup Personale'))}"></i> <span class="truncate">${escapeHTML(name)}</span>`);
-                    } else {
-                        nameSpan.innerHTML = window.sanitizeHTML(`<i data-lucide="folder" class="w-4 h-4 shrink-0" title="${escapeHTML(window.t('vault_type_local', 'Locale'))}"></i> <span class="truncate">${escapeHTML(name)}</span>`);
-                    }
-                    
-                    divContainer.appendChild(nameSpan);
+    const recents = await window.apiBrowser.getRecentWorkspaces();
+    const currentPath = await window.apiBrowser.getWorkspacePath();
+    const list = document.getElementById('vault-switcher-list');
+    if (list) {
+        list.innerHTML = window.sanitizeHTML('');
+        if (recents && recents.length > 0) {
+            recents.forEach(item => {
+                const path = item.path || item;
+                const isShared = item.isShared || false;
+                const isPersonal = item.isPersonal || false;
+                const name = path.split(/[\/\\]/).pop();
+                const isCurrent = path === currentPath;
+                
+                const divContainer = document.createElement('div');
+                divContainer.className = 'archivio-voce' + (isCurrent ? ' attiva' : '');
+                
+                if (!isCurrent) {
+                    divContainer.onclick = async () => {
+                        if (!(await window.preparaCambioArchivio())) return;
+                        if (!(await window.apiBrowser.openRecentWorkspace(path))) window.archivioRecenteNonTrovato(path);
+                    };
+                } else {
+                    divContainer.onclick = (e) => { e.stopPropagation(); };
+                }
+                
+                const nameSpan = document.createElement('span');
+                nameSpan.className = 'archivio-voce-nome';
+                nameSpan.title = path;
+                
+                if (item.provider === 'hub') {
+                    nameSpan.innerHTML = window.sanitizeHTML(`<i data-lucide="server" class="w-4 h-4 testo-successo shrink-0" title="${escapeHTML(window.t('vault_type_hub', 'Hub Condiviso'))}"></i> <span class="truncate">${escapeHTML(name)}</span>`);
+                } else if (isShared) {
+                    nameSpan.innerHTML = window.sanitizeHTML(`<i data-lucide="cloud" class="w-4 h-4 testo-info shrink-0" title="${escapeHTML(window.t('vault_type_shared', 'Condiviso'))}"></i> <span class="truncate">${escapeHTML(name)}</span>`);
+                } else if (isPersonal) {
+                    nameSpan.innerHTML = window.sanitizeHTML(`<i data-lucide="cloud" class="w-4 h-4 testo-successo shrink-0" title="${escapeHTML(window.t('vault_type_backup', 'Backup Personale'))}"></i> <span class="truncate">${escapeHTML(name)}</span>`);
+                } else {
+                    nameSpan.innerHTML = window.sanitizeHTML(`<i data-lucide="folder" class="w-4 h-4 shrink-0" title="${escapeHTML(window.t('vault_type_local', 'Locale'))}"></i> <span class="truncate">${escapeHTML(name)}</span>`);
+                }
+                
+                divContainer.appendChild(nameSpan);
 
-                    if (isCurrent) {
-                        const checkIcon = document.createElement('div');
-                        checkIcon.innerHTML = window.sanitizeHTML('<i data-lucide="check" class="w-4 h-4 testo-accento shrink-0"></i>');
-                        divContainer.appendChild(checkIcon.firstChild);
-                    } else {
-                        const delBtn = document.createElement('button');
-                        delBtn.className = 'btn btn-ghost btn-icon btn-mini shrink-0';
-                        delBtn.setAttribute('aria-label', window.t('tooltip_remove_from_list', 'Rimuovi dalla lista') + ': ' + name);
-                        delBtn.innerHTML = window.sanitizeHTML('<i data-lucide="x" class="w-3.5 h-3.5"></i>');
-                        delBtn.onclick = (e) => window.rimuoviVaultDallaLista(e, path);
-                        delBtn.title = window.t('tooltip_remove_from_list', 'Rimuovi dalla lista');
-                        divContainer.appendChild(delBtn);
-                    }
-                    
-                    list.appendChild(divContainer);
-                });
-                if (window.lucide) lucide.createIcons({ nodes: [list] });
-            }
+                if (isCurrent) {
+                    const checkIcon = document.createElement('div');
+                    checkIcon.innerHTML = window.sanitizeHTML('<i data-lucide="check" class="w-4 h-4 testo-accento shrink-0"></i>');
+                    divContainer.appendChild(checkIcon.firstChild);
+                } else {
+                    const delBtn = document.createElement('button');
+                    delBtn.className = 'btn btn-ghost btn-icon btn-mini shrink-0';
+                    delBtn.setAttribute('aria-label', window.t('tooltip_remove_from_list', 'Rimuovi dalla lista') + ': ' + name);
+                    delBtn.innerHTML = window.sanitizeHTML('<i data-lucide="x" class="w-3.5 h-3.5"></i>');
+                    delBtn.onclick = (e) => window.rimuoviVaultDallaLista(e, path);
+                    delBtn.title = window.t('tooltip_remove_from_list', 'Rimuovi dalla lista');
+                    divContainer.appendChild(delBtn);
+                }
+                
+                list.appendChild(divContainer);
+            });
+            lucide.createIcons({ nodes: [list] });
         }
-        
-        const nameEl = document.getElementById('current-vault-name');
-        if (nameEl && currentPath) {
-            let vaultName = currentPath.split(/[\\/\\\\]/).pop();
-            const currentVaultInfo = recents ? recents.find(r => r.path === currentPath || r === currentPath) : null;
-            const isCurrentHub = (currentVaultInfo && currentVaultInfo.provider === 'hub') || !!window.hubConfig;
-            const isCurrentShared = currentVaultInfo && currentVaultInfo.isShared;
-            const isCurrentPersonal = currentVaultInfo && currentVaultInfo.isPersonal;
+    }
+    
+    const nameEl = document.getElementById('current-vault-name');
+    if (nameEl && currentPath) {
+        let vaultName = currentPath.split(/[\\/\\\\]/).pop();
+        const currentVaultInfo = recents ? recents.find(r => r.path === currentPath || r === currentPath) : null;
+        const isCurrentHub = (currentVaultInfo && currentVaultInfo.provider === 'hub') || !!window.hubConfig;
+        const isCurrentShared = currentVaultInfo && currentVaultInfo.isShared;
+        const isCurrentPersonal = currentVaultInfo && currentVaultInfo.isPersonal;
 
-            if (isCurrentHub) {
-                const hubName = (window.hubConfig && window.hubConfig.name) || vaultName;
-                nameEl.innerHTML = window.sanitizeHTML(`<div class="flex items-center gap-1.5"><i data-lucide="server" class="w-4 h-4 testo-successo shrink-0"></i> <span>${escapeHTML(hubName)}</span></div>`);
-                if (window.lucide) lucide.createIcons({ nodes: [nameEl] });
-            } else if (isCurrentShared) {
-                nameEl.innerHTML = window.sanitizeHTML(`<div class="flex items-center gap-1.5"><i data-lucide="cloud" class="w-4 h-4 testo-info shrink-0"></i> <span>${escapeHTML(vaultName)}</span></div>`);
-                if (window.lucide) lucide.createIcons({ nodes: [nameEl] });
-            } else if (isCurrentPersonal) {
-                nameEl.innerHTML = window.sanitizeHTML(`<div class="flex items-center gap-1.5"><i data-lucide="cloud" class="w-4 h-4 testo-successo shrink-0"></i> <span>${escapeHTML(vaultName)}</span></div>`);
-                if (window.lucide) lucide.createIcons({ nodes: [nameEl] });
-            } else {
-                nameEl.innerHTML = window.sanitizeHTML(`<div class="flex items-center gap-1.5"><i data-lucide="folder" class="w-4 h-4 shrink-0"></i> <span>${escapeHTML(vaultName)}</span></div>`);
-                if (window.lucide) lucide.createIcons({ nodes: [nameEl] });
-            }
-            nameEl.title = currentPath;
+        if (isCurrentHub) {
+            const hubName = (window.hubConfig && window.hubConfig.name) || vaultName;
+            nameEl.innerHTML = window.sanitizeHTML(`<div class="flex items-center gap-1.5"><i data-lucide="server" class="w-4 h-4 testo-successo shrink-0"></i> <span>${escapeHTML(hubName)}</span></div>`);
+            lucide.createIcons({ nodes: [nameEl] });
+        } else if (isCurrentShared) {
+            nameEl.innerHTML = window.sanitizeHTML(`<div class="flex items-center gap-1.5"><i data-lucide="cloud" class="w-4 h-4 testo-info shrink-0"></i> <span>${escapeHTML(vaultName)}</span></div>`);
+            lucide.createIcons({ nodes: [nameEl] });
+        } else if (isCurrentPersonal) {
+            nameEl.innerHTML = window.sanitizeHTML(`<div class="flex items-center gap-1.5"><i data-lucide="cloud" class="w-4 h-4 testo-successo shrink-0"></i> <span>${escapeHTML(vaultName)}</span></div>`);
+            lucide.createIcons({ nodes: [nameEl] });
+        } else {
+            nameEl.innerHTML = window.sanitizeHTML(`<div class="flex items-center gap-1.5"><i data-lucide="folder" class="w-4 h-4 shrink-0"></i> <span>${escapeHTML(vaultName)}</span></div>`);
+            lucide.createIcons({ nodes: [nameEl] });
         }
+        nameEl.title = currentPath;
     }
 };
 

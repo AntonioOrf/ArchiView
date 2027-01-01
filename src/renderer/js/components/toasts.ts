@@ -5,7 +5,7 @@ window.mostraMessaggio = function(testo, tipo = 'info', azioneAnnulla = null, az
     const ugualiCount = existingToasts.filter(t => (t as HTMLElement).innerText.trim().includes(testo.trim())).length;
     if (ugualiCount >= 3) return;
 
-    if (window.annunciaA11y) window.annunciaA11y(testo, tipo === 'error' ? 'assertive' : 'polite');
+    window.annunciaA11y(testo, tipo === 'error' ? 'assertive' : 'polite');
 
     const toast = document.createElement('div');
     const bgClass = tipo === 'error' ? 'bg-red-600' : (tipo === 'success' ? 'bg-green-600' : 'bg-stone-800');
@@ -61,7 +61,7 @@ window.mostraMessaggio = function(testo, tipo = 'info', azioneAnnulla = null, az
     toast.appendChild(btnClose);
 
     container.appendChild(toast);
-    if (window.lucide) lucide.createIcons({ nodes: [toast] });
+    lucide.createIcons({ nodes: [toast] });
 
     requestAnimationFrame(() => requestAnimationFrame(() => toast.classList.remove('opacity-0')));
 

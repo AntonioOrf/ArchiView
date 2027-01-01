@@ -1,7 +1,3 @@
-function _grT(id, fallback) {
-    return typeof window.t === 'function' ? window.t(id, fallback) : fallback;
-}
-
 let _grStato = null;
 
 const GR_MAX_NODI = 400;
@@ -37,7 +33,7 @@ window.costruisciGrafo = function() {
         if (riassunto) riassunto.textContent = '';
         if (avviso) {
             avviso.classList.remove('hidden');
-            avviso.textContent = _grT('graph_empty', 'Nessuna scheda collegata. I collegamenti si aggiungono dal form della scheda, nel blocco "Collegamenti ad altre schede".');
+            avviso.textContent = window.t('graph_empty', 'Nessuna scheda collegata. I collegamenti si aggiungono dal form della scheda, nel blocco "Collegamenti ad altre schede".');
         }
         return;
     }
@@ -54,14 +50,14 @@ window.costruisciGrafo = function() {
     if (avviso) {
         avviso.classList.toggle('hidden', tagliati === 0);
         if (tagliati > 0) {
-            avviso.textContent = _grT('graph_truncated', 'Mostrate le {var0} schede più collegate su {var1}: oltre questa soglia il grafo non si legge più.')
+            avviso.textContent = window.t('graph_truncated', 'Mostrate le {var0} schede più collegate su {var1}: oltre questa soglia il grafo non si legge più.')
                 .replace('{var0}', String(GR_MAX_NODI)).replace('{var1}', String(grafo.nodi.length));
         }
     }
 
     const componenti = window.Model.componentiGrafo({ nodi, archi });
     if (riassunto) {
-        riassunto.textContent = _grT('graph_summary', '{var0} schede, {var1} collegamenti, {var2} gruppi')
+        riassunto.textContent = window.t('graph_summary', '{var0} schede, {var1} collegamenti, {var2} gruppi')
             .replace('{var0}', String(nodi.length))
             .replace('{var1}', String(archi.length))
             .replace('{var2}', String(componenti.length));
@@ -334,7 +330,7 @@ function _grAggancia() {
         const g = (e.target as Element).closest('.grafo-nodo');
         if (!g) return;
         window.chiudiGrafo();
-        if (typeof editItem === 'function') editItem(g.dataset.id);
+        editItem(g.dataset.id);
     });
 
     svg.addEventListener('wheel', (e) => {
@@ -361,7 +357,7 @@ function _grAggiornaDettaglio() {
         const p = document.createElement('p');
         p.className = 'text-xs text-stone-400 italic';
         p.dataset.i18n = 'graph_hint';
-        p.textContent = _grT('graph_hint', 'Clic su un nodo per isolarlo con i suoi vicini, doppio clic per aprire la scheda. Trascina per spostare, rotella per lo zoom.');
+        p.textContent = window.t('graph_hint', 'Clic su un nodo per isolarlo con i suoi vicini, doppio clic per aprire la scheda. Trascina per spostare, rotella per lo zoom.');
         box.appendChild(p);
         return;
     }
@@ -370,7 +366,7 @@ function _grAggiornaDettaglio() {
 
     const titolo = document.createElement('strong');
     titolo.className = 'block truncate font-mono text-sm';
-    titolo.textContent = m.segnatura || _grT('no_signature', 'Senza segnatura');
+    titolo.textContent = m.segnatura || window.t('no_signature', 'Senza segnatura');
     titolo.translate = false;
     box.appendChild(titolo);
 
@@ -378,7 +374,7 @@ function _grAggiornaDettaglio() {
     const sezione = (chiave, fallback, voci) => {
         const h = document.createElement('p');
         h.className = 'modello-sez mt-3 mb-1';
-        h.textContent = _grT(chiave, fallback) + ' (' + voci.length + ')';
+        h.textContent = window.t(chiave, fallback) + ' (' + voci.length + ')';
         box.appendChild(h);
         for (const v of voci) {
             const btn = document.createElement('button');
@@ -391,10 +387,10 @@ function _grAggiornaDettaglio() {
             };
             const t = document.createElement('span');
             t.className = 'rel-tipo';
-            t.textContent = v.tipo || _grT('link_generic', 'collegata a');
+            t.textContent = v.tipo || window.t('link_generic', 'collegata a');
             const s = document.createElement('span');
             s.className = 'truncate';
-            s.textContent = v.scheda.segnatura || _grT('no_signature', 'Senza segnatura');
+            s.textContent = v.scheda.segnatura || window.t('no_signature', 'Senza segnatura');
             s.translate = false;
             btn.append(t, s);
             box.appendChild(btn);
@@ -406,8 +402,8 @@ function _grAggiornaDettaglio() {
     const apri = document.createElement('button');
     apri.type = 'button';
     apri.className = 'btn btn-secondary text-sm w-full justify-center mt-3';
-    apri.textContent = _grT('graph_open_record', 'Apri la scheda');
-    apri.onclick = () => { window.chiudiGrafo(); if (typeof editItem === 'function') editItem(id); };
+    apri.textContent = window.t('graph_open_record', 'Apri la scheda');
+    apri.onclick = () => { window.chiudiGrafo(); editItem(id); };
     box.appendChild(apri);
 }
 
@@ -453,7 +449,7 @@ function _grAggiornaDettaglio() {
         document.body.insertAdjacentHTML('beforeend', html);
         _grAggancia();
         _grAggiornaDettaglio();
-        if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
-        if (window.lucide) lucide.createIcons({ nodes: [document.getElementById('grafo-modal')] });
+        window.applicaTraduzioniHtml();
+        lucide.createIcons({ nodes: [document.getElementById('grafo-modal')] });
     });
 })();

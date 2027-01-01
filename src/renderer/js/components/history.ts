@@ -27,7 +27,7 @@ async function renderCronologiaCloud(list) {
                 <i data-lucide="cloud-off" class="w-8 h-8 text-stone-300"></i>
                 <span class="text-xs text-stone-400 italic">${window.t("history_not_connected", "Connect to Google Drive to see the history.")}</span>
             </li>`;
-        if (window.lucide) lucide.createIcons();
+        lucide.createIcons();
         return;
     }
 
@@ -87,7 +87,7 @@ async function renderCronologiaCloud(list) {
         });
 
         list.appendChild(fragment);
-        if (window.lucide) lucide.createIcons();
+        lucide.createIcons();
 
     } catch (err) {
         console.error("Errore storico cloud:", err);
@@ -117,18 +117,18 @@ function calcolaDiffsManoscritti(oldList, newList) {
 }
 
 async function apriDiffRevisioneCloud(fileId, revisionId, label) {
-    if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_caricamento_revisione", "Caricamento revisione…"), "info");
+    mostraMessaggio(window.t("msg_caricamento_revisione", "Caricamento revisione…"), "info");
     try {
         const revDb = await window.caricaRevisioneCloud(fileId, revisionId);
         if (!revDb || !revDb.manoscritti) {
-            if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_revisione_vuota_o_non_val", "Revisione vuota o non valida."), "warning");
+            mostraMessaggio(window.t("msg_revisione_vuota_o_non_val", "Revisione vuota o non valida."), "warning");
             return;
         }
 
         const diffs = calcolaDiffsManoscritti(revDb.manoscritti, appData.manoscritti || []);
 
         if (diffs.length === 0) {
-            if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_nessuna_differenza_rispet", "Nessuna differenza rispetto alla versione attuale."), "success");
+            mostraMessaggio(window.t("msg_nessuna_differenza_rispet", "Nessuna differenza rispetto alla versione attuale."), "success");
             return;
         }
 
@@ -136,7 +136,7 @@ async function apriDiffRevisioneCloud(fileId, revisionId, label) {
 
     } catch (err) {
         console.error("Errore confronto revisione:", err);
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_errore_nel_caricamento_de", "Errore nel caricamento della revisione: ") + err.message, "error");
+        mostraMessaggio(window.t("msg_errore_nel_caricamento_de", "Errore nel caricamento della revisione: ") + err.message, "error");
     }
 }
 
@@ -258,18 +258,18 @@ async function apriConfermaRipristino(label, onConfirm) {
 
     overlay.querySelector<HTMLElement>('#hist-confirm-restore').onclick = async () => {
         overlay.remove();
-        if (typeof window.toggleSyncProgress === 'function') window.toggleSyncProgress(true, 'download_in_progress');
+        window.toggleSyncProgress(true, 'download_in_progress');
         try {
             const esito = await onConfirm();
             if (esito !== false) {
-                if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_vault_ripristinato_alla_v", 'Archivio ripristinato alla versione selezionata.'), "success");
+                mostraMessaggio(window.t("msg_vault_ripristinato_alla_v", 'Archivio ripristinato alla versione selezionata.'), "success");
             }
-            if (typeof window.renderHistoryList === 'function') window.renderHistoryList();
+            window.renderHistoryList();
         } catch (err) {
             console.error("Errore ripristino:", err);
-            if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_errore_durante_il_riprist", "Errore durante il ripristino: ") + err.message, "error");
+            mostraMessaggio(window.t("msg_errore_durante_il_riprist", "Errore durante il ripristino: ") + err.message, "error");
         } finally {
-            if (typeof window.toggleSyncProgress === 'function') window.toggleSyncProgress(false);
+            window.toggleSyncProgress(false);
         }
     };
 }
@@ -360,7 +360,7 @@ async function renderHubHistoryList(list) {
         });
 
         list.appendChild(fragment);
-        if (window.lucide) lucide.createIcons();
+        lucide.createIcons();
 
     } catch (err) {
         console.error("Errore storico Hub:", err);
@@ -397,7 +397,7 @@ function apriHubHistoryContextMenu(e, entry, versionSet, currentVersion) {
 }
 
 async function apriDiffVersioneHub(oldVersion, newVersionOrNull, label) {
-    if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_caricamento_revisione", "Caricamento revisione…"), "info");
+    mostraMessaggio(window.t("msg_caricamento_revisione", "Caricamento revisione…"), "info");
     try {
         const [oldSnap, newList] = await Promise.all([
             window.caricaVersioneHub(oldVersion),
@@ -409,7 +409,7 @@ async function apriDiffVersioneHub(oldVersion, newVersionOrNull, label) {
         const diffs = calcolaDiffsManoscritti(oldSnap.database.manoscritti || [], newList.database.manoscritti || []);
 
         if (diffs.length === 0) {
-            if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_nessuna_differenza_rispet", "Nessuna differenza rispetto alla versione attuale."), "success");
+            mostraMessaggio(window.t("msg_nessuna_differenza_rispet", "Nessuna differenza rispetto alla versione attuale."), "success");
             return;
         }
 
@@ -422,7 +422,7 @@ async function apriDiffVersioneHub(oldVersion, newVersionOrNull, label) {
         const msg = err.status === 404
             ? window.t("hub_history_pruned", "Versione non più disponibile: eliminata dalla retention del server.")
             : window.t("msg_errore_nel_caricamento_de", "Errore nel caricamento della revisione: ") + (err.message || '');
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(msg, "error");
+        mostraMessaggio(msg, "error");
     }
 }
 
@@ -444,7 +444,7 @@ function _snKb(bytes) {
 }
 
 window.renderSnapshotLocali = async function(list) {
-    if (!list || !window.apiSicurezza) return;
+    if (!list) return;
 
     const intestazione = document.createElement('li');
     intestazione.className = 'storico-intestazione px-3 py-2 flex items-center justify-between gap-2 sticky top-0';
@@ -514,7 +514,7 @@ window.renderSnapshotLocali = async function(list) {
         frammento.appendChild(li);
     }
     list.appendChild(frammento);
-    if (window.lucide) lucide.createIcons({ nodes: [list] });
+    lucide.createIcons({ nodes: [list] });
 };
 
 function _snApriMenu(e, voce) {
@@ -554,18 +554,18 @@ async function _snCarica(nome) {
 }
 
 window.confrontaSnapshot = async function(nome, label) {
-    if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t('msg_caricamento_revisione', 'Caricamento revisione…'), 'info');
+    mostraMessaggio(window.t('msg_caricamento_revisione', 'Caricamento revisione…'), 'info');
     try {
         const db = await _snCarica(nome);
         const diffs = calcolaDiffsManoscritti(db.manoscritti || [], appData.manoscritti || []);
         if (diffs.length === 0) {
-            if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t('msg_nessuna_differenza_rispet', 'Nessuna differenza rispetto alla versione attuale.'), 'success');
+            mostraMessaggio(window.t('msg_nessuna_differenza_rispet', 'Nessuna differenza rispetto alla versione attuale.'), 'success');
             return;
         }
         apriDiffRevisioneModal(diffs, label, window.t('snap_side_label', 'NELLO SNAPSHOT'), window.t('diff_current_version', 'CURRENT VERSION'));
     } catch (err) {
         console.error('Errore confronto snapshot:', err);
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t('msg_errore_nel_caricamento_de', 'Errore nel caricamento della revisione: ') + (err.message || err), 'error');
+        mostraMessaggio(window.t('msg_errore_nel_caricamento_de', 'Errore nel caricamento della revisione: ') + (err.message || err), 'error');
     }
 };
 
@@ -578,24 +578,22 @@ window.ripristinaSnapshot = function(nome, label) {
         }
         const db = await _snCarica(nome);
         const esito = await window.ripristinaDatabase(db);
-        if (typeof mostraMessaggio === 'function') {
-            mostraMessaggio(window.t('snap_restored', 'Archivio riportato allo snapshot: {var0} schede.').replace('{var0}', String(esito.schede)), 'success');
-        }
+        mostraMessaggio(window.t('snap_restored', 'Archivio riportato allo snapshot: {var0} schede.').replace('{var0}', String(esito.schede)), 'success');
         return false;
     });
 };
 
 window.creaSnapshotOra = async function() {
     try {
-        if (typeof window.flushSalvataggio === 'function') await window.flushSalvataggio();
+        await window.flushSalvataggio();
         const res = await window.apiSicurezza.snapshotCrea('manuale');
         if (!res || res.success === false) throw new Error((res && res.error) || 'Creazione non riuscita');
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t('snap_created', 'Snapshot creato.'), 'success');
+        mostraMessaggio(window.t('snap_created', 'Snapshot creato.'), 'success');
     } catch (err) {
         console.error('Errore creazione snapshot:', err);
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t('snap_create_failed', 'Snapshot non creato: ') + (err.message || err), 'error');
+        mostraMessaggio(window.t('snap_create_failed', 'Snapshot non creato: ') + (err.message || err), 'error');
     }
-    if (typeof window.renderHistoryList === 'function') window.renderHistoryList();
+    window.renderHistoryList();
 };
 
 window.eliminaSnapshot = function(nome) {
@@ -605,21 +603,19 @@ window.eliminaSnapshot = function(nome) {
             if (!res || res.success === false) throw new Error((res && res.error) || 'Eliminazione non riuscita');
         } catch (err) {
             console.error('Errore eliminazione snapshot:', err);
-            if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t('snap_delete_failed', 'Snapshot non eliminato: ') + (err.message || err), 'error');
+            mostraMessaggio(window.t('snap_delete_failed', 'Snapshot non eliminato: ') + (err.message || err), 'error');
         }
-        if (typeof window.renderHistoryList === 'function') window.renderHistoryList();
+        window.renderHistoryList();
     };
     const msg = window.t('snap_confirm_delete', 'Eliminare questo snapshot? La cronologia locale di quel momento andrà persa.');
-    if (typeof window.mostraBottomConfirm === 'function') window.mostraBottomConfirm(msg, procedi);
-    else procedi();
+    window.mostraBottomConfirm(msg, procedi);
 };
 
 window.apriStoriaRecord = async function(id) {
-    if (!window.apiSicurezza) return;
     const record = appData.manoscritti.find(x => String(x.id) === String(id));
     const etichetta = record ? (record.segnatura || record.titolo || window.t('record_untitled', 'scheda senza titolo')) : String(id);
 
-    if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t('rec_history_loading', 'Ricostruzione della cronologia…'), 'info');
+    mostraMessaggio(window.t('rec_history_loading', 'Ricostruzione della cronologia…'), 'info');
     let tappe = [];
     try {
         const res = await window.apiSicurezza.storiaRecord(String(id));
@@ -627,12 +623,12 @@ window.apriStoriaRecord = async function(id) {
         tappe = res.tappe || [];
     } catch (err) {
         console.error('Errore cronologia scheda:', err);
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t('rec_history_failed', 'Cronologia non disponibile: ') + (err.message || err), 'error');
+        mostraMessaggio(window.t('rec_history_failed', 'Cronologia non disponibile: ') + (err.message || err), 'error');
         return;
     }
 
     if (tappe.length === 0) {
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t('rec_history_empty', 'Nessuno snapshot contiene questa scheda: la cronologia comincia dal primo snapshot.'), 'info');
+        mostraMessaggio(window.t('rec_history_empty', 'Nessuno snapshot contiene questa scheda: la cronologia comincia dal primo snapshot.'), 'info');
         return;
     }
     _srApriModal(id, etichetta, tappe, record || {});
@@ -706,7 +702,7 @@ function _srApriModal(id, etichetta, tappe, corrente) {
             confronta.onclick = () => {
                 const diffs = calcolaDiffsManoscritti([t.record], [corrente]);
                 if (diffs.length === 0) {
-                    if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t('msg_nessuna_differenza_rispet', 'Nessuna differenza rispetto alla versione attuale.'), 'success');
+                    mostraMessaggio(window.t('msg_nessuna_differenza_rispet', 'Nessuna differenza rispetto alla versione attuale.'), 'success');
                     return;
                 }
                 apriDiffRevisioneModal(diffs, formatRelativeDate(t.creatoIl),
@@ -740,18 +736,18 @@ function _srApriModal(id, etichetta, tappe, corrente) {
 
     document.body.appendChild(overlay);
     overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
-    if (window.lucide) lucide.createIcons({ nodes: [overlay] });
+    lucide.createIcons({ nodes: [overlay] });
 }
 
 window.ripristinaVersioneRecord = async function(id, versione, quando) {
     const indice = appData.manoscritti.findIndex(x => String(x.id) === String(id));
     if (indice === -1) {
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t('rec_history_gone', 'La scheda non è più in archivio: ripristinala dal cestino.'), 'warning');
+        mostraMessaggio(window.t('rec_history_gone', 'La scheda non è più in archivio: ripristinala dal cestino.'), 'warning');
         return;
     }
 
     const prima = JSON.parse(JSON.stringify(appData.manoscritti[indice]));
-    const settings = window.apiSettings ? await window.apiSettings.get() : {};
+    const settings = await window.apiSettings.get();
     const username = settings.username || 'Anonimo';
 
     const dopo = { ...JSON.parse(JSON.stringify(versione)), lastModified: Date.now(), modificatoDa: username };
@@ -770,8 +766,6 @@ window.ripristinaVersioneRecord = async function(id, versione, quando) {
     }
     const modal = document.getElementById('record-history-modal');
     if (modal) modal.remove();
-    if (typeof mostraMessaggio === 'function') {
-        mostraMessaggio(window.t('rec_history_restored', 'Scheda riportata alla versione del {var0}.').replace('{var0}', String(quando)), 'success',
-            () => window.gestoreAnnullamento && window.gestoreAnnullamento.annullaUltimaAzione());
-    }
+    mostraMessaggio(window.t('rec_history_restored', 'Scheda riportata alla versione del {var0}.').replace('{var0}', String(quando)), 'success',
+        () => window.gestoreAnnullamento && window.gestoreAnnullamento.annullaUltimaAzione());
 };

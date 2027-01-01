@@ -79,7 +79,7 @@ window.eliminaCartellaDaSidebar = async function(pathDaEliminare) {
         const cartelleDaEliminare = appData.cartelle.filter(c => c === pathDaEliminare || c.startsWith(prefix));
         const recordSalvati = JSON.parse(JSON.stringify(manoscrittiDaEliminare));
 
-        if (typeof window.cestinaRecord === 'function' && recordSalvati.length) {
+        if (recordSalvati.length) {
             await window.cestinaRecord(recordSalvati, nomeVisivo);
         }
 
@@ -94,7 +94,7 @@ window.eliminaCartellaDaSidebar = async function(pathDaEliminare) {
 
         if (window.cartellaAttuale === pathDaEliminare || window.cartellaAttuale.startsWith(prefix)) {
             window.cartellaAttuale = '';
-            if (typeof switchTab === 'function') switchTab('list');
+            switchTab('list');
         }
         const rimandi = haManoscritti ? await window.Store.eliminaSchede(manoscrittiDaEliminare.map(m => m.id)) : [];
         if (!haManoscritti) await window.Store.commit();
@@ -121,9 +121,9 @@ window.eliminaCartellaDaSidebar = async function(pathDaEliminare) {
 
         if (window.gestoreAnnullamento) {
             window.gestoreAnnullamento.registraAzione(window.t('undo_delete_folder', "Eliminazione archivio \"{var0}\"").replace('{var0}', nomeVisivo), ripristinaFn);
-            if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t ? window.t("msg_folder_deleted") : "Archivio eliminato.", "success", () => window.gestoreAnnullamento.annullaUltimaAzione());
+            mostraMessaggio(window.t("msg_folder_deleted"), "success", () => window.gestoreAnnullamento.annullaUltimaAzione());
         } else {
-            if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t ? window.t("msg_folder_deleted") : "Archivio eliminato.", "success");
+            mostraMessaggio(window.t("msg_folder_deleted"), "success");
         }
     }, 'delete_folder');
 }
@@ -164,7 +164,7 @@ window.applicaRinominaCartella = async function(vecchioPath, nuovoPath) {
     if (!vecchioPath || !nuovoPath || vecchioPath === nuovoPath) return;
     const prefixVecchia = vecchioPath + '/';
 
-    const settings = window.apiSettings ? await window.apiSettings.get() : {};
+    const settings = await window.apiSettings.get();
     const username = settings.username || 'Anonimo';
 
     if (!appData.deletedCartelle) appData.deletedCartelle = [];
@@ -282,7 +282,7 @@ window.apriSpostaCartella = function(pathSorgente) {
                 await spostaCartella(pathSorgente, dest);
             } catch (err) {
                 console.error('Spostamento cartella fallito:', err);
-                if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t('msg_folder_move_error', 'Impossibile spostare la cartella.'), 'error');
+                mostraMessaggio(window.t('msg_folder_move_error', 'Impossibile spostare la cartella.'), 'error');
             }
         };
         azioni.append(annulla, conferma);
@@ -292,5 +292,5 @@ window.apriSpostaCartella = function(pathSorgente) {
     overlay.appendChild(finestra);
     overlay.addEventListener('click', (e) => { if (e.target === overlay) chiudi(); });
     document.body.appendChild(overlay);
-    if (window.lucide) lucide.createIcons({ nodes: [overlay] });
+    lucide.createIcons({ nodes: [overlay] });
 };

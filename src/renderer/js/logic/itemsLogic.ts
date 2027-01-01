@@ -21,7 +21,7 @@ function primoErroreCampi(definizioni, valori) {
         const codice = window.Model.validaValore(def, valori[def.id]);
         if (!codice) continue;
         if (codice === 'opzione') continue;
-        const etichetta = typeof window.etichettaCampo === 'function' ? window.etichettaCampo(def.id) : def.id;
+        const etichetta = window.etichettaCampo(def.id);
         return { campo: def.id, codice, messaggio: (frasi[codice] || codice).replace('{var0}', etichetta) };
     }
     return null;
@@ -41,7 +41,7 @@ function avvisaDuplicati(definizioni, valori, idCorrente, segnatura) {
         if (!def.unico) continue;
         const duplicati = window.Model.duplicatiCampo(appData.manoscritti, def.id, valori[def.id], idCorrente);
         if (!duplicati.length) continue;
-        const etichetta = typeof window.etichettaCampo === 'function' ? window.etichettaCampo(def.id) : def.id;
+        const etichetta = window.etichettaCampo(def.id);
         const altra = appData.manoscritti.find(m => String(m.id) === String(duplicati[0]));
         mostraMessaggio(
             window.t('warn_field_duplicate', 'Attenzione: "{var0}" ha lo stesso valore di un altra scheda ({var1}).')
@@ -56,7 +56,7 @@ let _salvataggioModuloInCorso = false;
 
 async function handleFormSubmit(e) {
     e.preventDefault();
-    if (window.moduloInTrascrizione && window.moduloInTrascrizione()) {
+    if (window.moduloInTrascrizione()) {
         window.salvaSchedaTrascrizioneOra();
         return;
     }
@@ -96,8 +96,8 @@ function leggiModulo(definizioni, valori) {
     window.Model.scriviRelazioni(modulo, relazioniScheda);
     window.Model.scriviCampiPropri(modulo, window.campiPropriForm(), tipo);
     window.Model.scriviOrdineCampi(modulo, window.ordineCampiForm(), window.ordineNaturaleCampiForm());
-    if (typeof window.rimandiEsterniForm === 'function') window.Model.scriviRimandiEsterni(modulo, window.rimandiEsterniForm());
-    if (typeof window.stiliDelForm === 'function') modulo.stiliData = window.stiliDelForm();
+    window.Model.scriviRimandiEsterni(modulo, window.rimandiEsterniForm());
+    modulo.stiliData = window.stiliDelForm();
     for (const k of ['relazioni', 'campiPropri', 'ordineCampi', 'rimandiEsterni', 'stiliData']) {
         if (!Object.prototype.hasOwnProperty.call(modulo, k)) modulo[k] = undefined;
     }
@@ -138,7 +138,7 @@ async function caricaFileInAttesa(files, documentoId) {
     const uploadOne = async (i: number) => {
         const file = files[i];
         try {
-            const filePath = window.apiBrowser.getPathForFile ? window.apiBrowser.getPathForFile(file) : file.path;
+            const filePath = window.apiBrowser.getPathForFile(file);
             const risultato = await window.apiBrowser.salvaAllegato(filePath, documentoId);
             if (risultato) {
                 results[i] = {
@@ -173,18 +173,16 @@ async function salvaSchedaDalForm(automatico) {
     const caricati = (window.pendingFilesToUpload || []).length > 0;
 
     const tipoId = (document.getElementById('form-tipo-documento') as HTMLInputElement).value;
-    if (window.salvaUltimoTipoDocumento) window.salvaUltimoTipoDocumento(tipoId);
+    window.salvaUltimoTipoDocumento(tipoId);
 
     const definizioni = window.campiDefinitiDelForm();
     const dynamicData: Record<string, any> = window.leggiCampiDinamici(definizioni);
 
-    if (window.pulisciErroriCampi) window.pulisciErroriCampi();
+    window.pulisciErroriCampi();
     const errore = primoErroreCampi(definizioni, dynamicData);
     if (errore) {
         if (!automatico) mostraMessaggio(errore.messaggio, 'error');
-        const el = window.segnalaErroreCampo
-            ? window.segnalaErroreCampo(errore.campo, errore.messaggio)
-            : document.getElementById(window.idControlloCampo(errore.campo));
+        const el = window.segnalaErroreCampo(errore.campo, errore.messaggio);
         if (el && !automatico) el.focus();
         return { ok: false, messaggio: errore.messaggio };
     }
@@ -207,7 +205,7 @@ async function salvaSchedaDalForm(automatico) {
     const trovaVecchia = () => appData.manoscritti.find(x => String(x.id) === String(idCorrente));
     if (idCorrente && !trovaVecchia()) return eliminata();
 
-    if (caricati && window.apiBrowser) allegatiCorrenti.push(...await caricaFileInAttesa(window.pendingFilesToUpload, documentoId));
+    if (caricati) allegatiCorrenti.push(...await caricaFileInAttesa(window.pendingFilesToUpload, documentoId));
 
     const mVecchio = idCorrente ? trovaVecchia() : null;
     if (idCorrente && !mVecchio) return eliminata();
@@ -234,7 +232,7 @@ async function salvaSchedaDalForm(automatico) {
     const primaDellaModifica = mVecchio ? JSON.parse(JSON.stringify(mVecchio)) : null;
 
     const modulo = leggiModulo(definizioni, dynamicData);
-    if (typeof window.registraTagUsati === 'function') window.registraTagUsati(modulo.tags);
+    window.registraTagUsati(modulo.tags);
 
     const newData = window.Model.creaScheda({
         ...modulo,
@@ -273,7 +271,7 @@ async function salvaSchedaDalForm(automatico) {
         await window.Store.addManoscritto(newData);
     }
     const salvato = appData.manoscritti.find(x => String(x.id) === String(documentoId));
-    if (salvato && window.ricomponiTrascrizioneFusa) window.ricomponiTrascrizioneFusa(salvato);
+    if (salvato) window.ricomponiTrascrizioneFusa(salvato);
     window.cartellaAttuale = salvato ? salvato.cartella || '' : modulo.cartella;
     await window.Store.commit();
 
@@ -314,7 +312,7 @@ async function salvaSchedaDalForm(automatico) {
             (document.getElementById('form-allegato') as HTMLInputElement).value = '';
             document.getElementById('form-allegati-new-preview')?.classList.add('hidden');
             if (window.renderPendingFiles) window.renderPendingFiles();
-            if (window.renderAllegatiForm) window.renderAllegatiForm(allegatiSalvati);
+            window.renderAllegatiForm(allegatiSalvati);
         }
     }
     return { ok: true };
@@ -322,7 +320,7 @@ async function salvaSchedaDalForm(automatico) {
 
 
 async function editItem(id) {
-    if ((window.moduloInTrascrizione && window.moduloInTrascrizione()) || window.trascrizioneNonSalvata) {
+    if (window.moduloInTrascrizione() || window.trascrizioneNonSalvata) {
         if (!(await window.lasciaTrascrizione())) return;
     }
     if (window.isFormDirty && !(document.getElementById('view-add') as HTMLElement).classList.contains('hidden-tab')) {
@@ -347,19 +345,19 @@ window.caricaSchedaNelForm = function(id) {
     (document.getElementById('form-tipo-documento') as HTMLInputElement).value = m.tipoDocumento || 'manoscritto';
 
     const tipoScheda = (appData.tipiDocumento || []).find(t => t.id === m.tipoDocumento) || null;
-    if (window.scriviCampiPropriForm) window.scriviCampiPropriForm(window.Model.campiPropriConValore(m, tipoScheda, 'note', window.CONFIG_CAMPI));
-    if (window.scriviOrdineCampiForm) window.scriviOrdineCampiForm(window.Model.ordineCampi(m));
-    if (window.riordinoCampiAttivo && window.chiudiRiordinoCampi) window.chiudiRiordinoCampi(true);
-    if (window.azzeraMemoriaCompilazione) window.azzeraMemoriaCompilazione();
-    if (window.caricaStiliForm) window.caricaStiliForm(m.stiliData);
+    window.scriviCampiPropriForm(window.Model.campiPropriConValore(m, tipoScheda, 'note', window.CONFIG_CAMPI));
+    window.scriviOrdineCampiForm(window.Model.ordineCampi(m));
+    if (window.riordinoCampiAttivo) window.chiudiRiordinoCampi(true);
+    window.azzeraMemoriaCompilazione();
+    window.caricaStiliForm(m.stiliData);
     renderDynamicFields();
     
     (document.getElementById('form-segnatura') as HTMLInputElement).value = m.segnatura || '';
     window.aggiornaTitoloScheda();
     (document.getElementById('form-tags') as HTMLInputElement).value = m.tags || '';
     window.aggiornaChipTagForm();
-    if (typeof window.caricaRelazioniForm === 'function') window.caricaRelazioniForm(m);
-    if (typeof window.caricaRimandiEsterniForm === 'function') window.caricaRimandiEsterniForm(m);
+    window.caricaRelazioniForm(m);
+    window.caricaRimandiEsterniForm(m);
     
     let allegatiList: any[] = [];
     if (m.allegati) {
@@ -370,7 +368,7 @@ window.caricaSchedaNelForm = function(id) {
     (document.getElementById('form-allegati') as HTMLInputElement).value = JSON.stringify(allegatiList);
     window.allegatiBaseForm = JSON.parse(JSON.stringify(allegatiList));
     window.noteBaseForm = m.note || '';
-    if(window.renderAllegatiForm) window.renderAllegatiForm(allegatiList);
+    window.renderAllegatiForm(allegatiList);
 
     const definizioni = window.campiDefinitiDelForm();
     window.popolaCampiDinamici(definizioni, m);
@@ -378,59 +376,6 @@ window.caricaSchedaNelForm = function(id) {
     window.moduloBaseForm = { ...leggiModulo(definizioni, window.leggiCampiDinamici(definizioni)), campiPropri: window.Model.campiPropri(m) };
     window.isFormDirty = false;
 };
-
-
-function deleteItem(id) {
-    (document.getElementById('delete-item-id') as HTMLInputElement).value = id;
-    const segnatura = appData.manoscritti.find(x => x.id === id)?.segnatura;
-    document.getElementById('delete-modal-titolo')!.textContent = segnatura
-        ? window.t('delete_item_title', 'Eliminare {var0}?').replace('{var0}', segnatura)
-        : window.t('delete_item_prompt', 'Eliminare questa scheda?');
-    (document.getElementById('delete-modal') as HTMLInputElement).classList.remove('hidden-tab');
-}
-
-function chiudiDeleteModal() {
-    (document.getElementById('delete-modal') as HTMLInputElement).classList.add('hidden-tab');
-}
-
-async function confermaEliminazione() {
-    const id = (document.getElementById('delete-item-id') as HTMLInputElement).value;
-    const manoscritto = appData.manoscritti.find(x => x.id === id);
-    if (!manoscritto) {
-        chiudiDeleteModal();
-        return;
-    }
-    
-    const recordSalvato = JSON.parse(JSON.stringify(manoscritto));
-
-    if (typeof window.cestinaRecord === 'function') {
-        await window.cestinaRecord([recordSalvato], window.origineCestino(1));
-    }
-
-    let rimandi = await window.Store.eliminaSchede([id]);
-    chiudiDeleteModal();
-
-    const ripristinaFn = async () => {
-        window.Store.togliTombstone([recordSalvato.id]);
-        window.Store.rimettiRimandi(rimandi);
-        window.Store.rimettiSchede([recordSalvato]);
-        await window.Store.commit();
-    };
-    
-    const rifaiFn = async () => {
-        const vivo = appData.manoscritti.find(x => String(x.id) === String(recordSalvato.id));
-        if (!vivo) return;
-        if (typeof window.cestinaRecord === 'function') await window.cestinaRecord([vivo], window.origineCestino(1));
-        rimandi = await window.Store.eliminaSchede([recordSalvato.id]);
-    };
-
-    if (window.gestoreAnnullamento) {
-        window.gestoreAnnullamento.registraAzione(window.t('undo_delete_record', "Eliminazione di \"{var0}\"").replace('{var0}', recordSalvato.segnatura || recordSalvato.titolo || window.t('senza_titolo', "Senza Titolo")), ripristinaFn, rifaiFn);
-        mostraMessaggio(window.t("msg_record_deleted"), "success", () => window.gestoreAnnullamento.annullaUltimaAzione());
-    } else {
-        mostraMessaggio(window.t("msg_record_deleted"), "success");
-    }
-}
 
 
 function cancelEdit() { switchTab('list'); }

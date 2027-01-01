@@ -16,9 +16,7 @@ const _oStato = {
     preferite: []
 };
 
-function _oT(k, d) { return window.t(k, d); }
-
-function _oNomeLingua(l) { return _oT('ocr_lang_name_' + l.codice, l.nome); }
+function _oNomeLingua(l) { return window.t('ocr_lang_name_' + l.codice, l.nome); }
 
 function _oRecord() {
     if (!_oStato.recordId) return null;
@@ -160,7 +158,7 @@ function _oBlocccoLingue(preselezione) {
     const installate = _oLingueInstallate();
     if (installate.length === 0) {
         const avviso = _oNota(
-            _oT('ocr_no_langs', 'Nessuna lingua installata: il riconoscimento ha bisogno almeno di una lingua.'),
+            window.t('ocr_no_langs', 'Nessuna lingua installata: il riconoscimento ha bisogno almeno di una lingua.'),
             'text-sm testo-avviso leading-relaxed'
         );
         contenitore.appendChild(avviso);
@@ -172,14 +170,14 @@ function _oBlocccoLingue(preselezione) {
             griglia.appendChild(_oCheckbox('ocr-lang-' + l.codice, _oNomeLingua(l), preselezione.includes(l.codice)));
         }
         contenitore.appendChild(griglia);
-        contenitore.appendChild(_oNota(_oT('ocr_langs_hint',
+        contenitore.appendChild(_oNota(window.t('ocr_langs_hint',
             'Più lingue insieme rallentano il riconoscimento: sceglile solo se il documento le mescola davvero.')));
     }
 
     const gestisci = document.createElement('button');
     gestisci.type = 'button';
     gestisci.className = 'btn-collegamento self-start';
-    gestisci.textContent = _oT('ocr_manage_langs', 'Gestisci lingue…');
+    gestisci.textContent = window.t('ocr_manage_langs', 'Gestisci lingue…');
     gestisci.onclick = () => window.apriGestioneLingueOcr();
     contenitore.appendChild(gestisci);
 
@@ -202,7 +200,6 @@ window.chiudiOcrModal = function() {
 };
 
 window.apriOcrModal = async function(recordId, indice) {
-    if (!window.apiOcr) return;
 
     let id = recordId;
     if (!id) {
@@ -214,9 +211,7 @@ window.apriOcrModal = async function(recordId, indice) {
 
     const allegati = _oAllegati(m);
     if (allegati.length === 0) {
-        if (typeof mostraMessaggio === 'function') {
-            mostraMessaggio(_oT('ocr_no_attachments', 'Questa scheda non ha allegati da riconoscere.'), 'info');
-        }
+        mostraMessaggio(window.t('ocr_no_attachments', 'Questa scheda non ha allegati da riconoscere.'), 'info');
         return;
     }
 
@@ -236,18 +231,18 @@ window.apriOcrModal = async function(recordId, indice) {
     modal.querySelector('#ocr-subtitle').textContent = `${m.segnatura || ''} ${m.titolo ? '— ' + m.titolo : ''}`.trim();
 
     corpo.appendChild(_oRiga(
-        _oT('ocr_source', 'Allegato'),
+        window.t('ocr_source', 'Allegato'),
         _oSelect('ocr-source', [
             ...allegati.map((a, i) => ({ value: i, label: _oEtichettaAllegato(a, i) })),
-            { value: 'tutti', label: _oT('ocr_source_all', 'Tutti gli allegati della scheda') }
+            { value: 'tutti', label: window.t('ocr_source_all', 'Tutti gli allegati della scheda') }
         ], _oStato.indice)
     ));
 
-    corpo.appendChild(_oRiga(_oT('ocr_langs', 'Lingue'), _oBlocccoLingue(preselezione)));
+    corpo.appendChild(_oRiga(window.t('ocr_langs', 'Lingue'), _oBlocccoLingue(preselezione)));
 
     const orientamento = document.createElement('div');
     orientamento.className = 'flex flex-col gap-1';
-    const raddrizza = _oCheckbox('ocr-raddrizza', _oT('ocr_straighten', 'Raddrizza le pagine scansionate di traverso'), _oRaddrizzaPredefinito());
+    const raddrizza = _oCheckbox('ocr-raddrizza', window.t('ocr_straighten', 'Raddrizza le pagine scansionate di traverso'), _oRaddrizzaPredefinito());
     const inputRaddrizza = raddrizza.querySelector('input');
     if (!_oOsdInstallato()) {
         inputRaddrizza.disabled = true;
@@ -255,31 +250,31 @@ window.apriOcrModal = async function(recordId, indice) {
     }
     orientamento.appendChild(raddrizza);
     orientamento.appendChild(_oNota(_oOsdInstallato()
-        ? _oT('ocr_straighten_hint', 'Le pagine girate di 90° o capovolte si ruotano prima del riconoscimento; nel PDF ricercabile appaiono dritte. Se l\'orientamento è incerto si legge nei due versi e si tiene la lettura migliore.')
-        : _oT('ocr_straighten_missing', 'Per usarlo installa «Rilevamento orientamento» da Gestisci lingue.')));
-    corpo.appendChild(_oRiga(_oT('ocr_orientation', 'Orientamento'), orientamento));
+        ? window.t('ocr_straighten_hint', 'Le pagine girate di 90° o capovolte si ruotano prima del riconoscimento; nel PDF ricercabile appaiono dritte. Se l\'orientamento è incerto si legge nei due versi e si tiene la lettura migliore.')
+        : window.t('ocr_straighten_missing', 'Per usarlo installa «Rilevamento orientamento» da Gestisci lingue.')));
+    corpo.appendChild(_oRiga(window.t('ocr_orientation', 'Orientamento'), orientamento));
 
     const destinazione = document.createElement('div');
     destinazione.className = 'flex flex-col gap-1';
-    destinazione.appendChild(_oCheckbox('ocr-dest-bozza', _oT('ocr_dest_draft', 'Inserisci come bozza nella trascrizione'), true));
-    destinazione.appendChild(_oCheckbox('ocr-dest-indice', _oT('ocr_dest_index', 'Rendi il testo cercabile'), true));
-    destinazione.appendChild(_oCheckbox('ocr-dest-pdf', _oT('ocr_dest_pdf', 'Salva una copia come PDF ricercabile'), false));
-    corpo.appendChild(_oRiga(_oT('ocr_destination', 'Destinazione'), destinazione));
-    corpo.appendChild(_oNota(_oT('ocr_dest_hint',
+    destinazione.appendChild(_oCheckbox('ocr-dest-bozza', window.t('ocr_dest_draft', 'Inserisci come bozza nella trascrizione'), true));
+    destinazione.appendChild(_oCheckbox('ocr-dest-indice', window.t('ocr_dest_index', 'Rendi il testo cercabile'), true));
+    destinazione.appendChild(_oCheckbox('ocr-dest-pdf', window.t('ocr_dest_pdf', 'Salva una copia come PDF ricercabile'), false));
+    corpo.appendChild(_oRiga(window.t('ocr_destination', 'Destinazione'), destinazione));
+    corpo.appendChild(_oNota(window.t('ocr_dest_hint',
         'Il testo cercabile resta legato all\'allegato e non tocca la trascrizione: serve a ritrovare la scheda, non a sostituire il lavoro di lettura.')));
 
     const avanzate = document.createElement('details');
     avanzate.className = 'text-sm';
     const riassunto = document.createElement('summary');
     riassunto.className = 'cursor-pointer text-xs text-stone-600';
-    riassunto.textContent = _oT('ocr_advanced', 'Opzioni avanzate');
+    riassunto.textContent = window.t('ocr_advanced', 'Opzioni avanzate');
     avanzate.appendChild(riassunto);
     const corpoAvanzate = document.createElement('div');
     corpoAvanzate.className = 'flex flex-col gap-2 mt-2';
-    corpoAvanzate.appendChild(_oRiga(_oT('ocr_dpi', 'Risoluzione di scansione dei PDF'), _oSelect('ocr-dpi', [
-        { value: 200, label: '200 dpi — ' + _oT('ocr_dpi_fast', 'veloce') },
-        { value: 300, label: '300 dpi — ' + _oT('ocr_dpi_default', 'consigliata') },
-        { value: 400, label: '400 dpi — ' + _oT('ocr_dpi_slow', 'lenta, testo minuto') }
+    corpoAvanzate.appendChild(_oRiga(window.t('ocr_dpi', 'Risoluzione di scansione dei PDF'), _oSelect('ocr-dpi', [
+        { value: 200, label: '200 dpi — ' + window.t('ocr_dpi_fast', 'veloce') },
+        { value: 300, label: '300 dpi — ' + window.t('ocr_dpi_default', 'consigliata') },
+        { value: 400, label: '400 dpi — ' + window.t('ocr_dpi_slow', 'lenta, testo minuto') }
     ], 300)));
     const maxPagine = document.createElement('input');
     maxPagine.type = 'number';
@@ -287,8 +282,8 @@ window.apriOcrModal = async function(recordId, indice) {
     maxPagine.className = 'form-input';
     maxPagine.min = '1';
     maxPagine.value = '20';
-    corpoAvanzate.appendChild(_oRiga(_oT('ocr_max_pages', 'Pagine massime per PDF'), maxPagine));
-    corpoAvanzate.appendChild(_oNota(_oT('ocr_max_pages_hint',
+    corpoAvanzate.appendChild(_oRiga(window.t('ocr_max_pages', 'Pagine massime per PDF'), maxPagine));
+    corpoAvanzate.appendChild(_oNota(window.t('ocr_max_pages_hint',
         'Il limite esiste perché un PDF di trecento carte occuperebbe il programma per ore senza che nessuno lo abbia chiesto.')));
     avanzate.appendChild(corpoAvanzate);
     corpo.appendChild(avanzate);
@@ -318,7 +313,7 @@ function _oPreparaPulsanti(modal) {
     const conferma = vecchio.cloneNode(true);
     vecchio.parentNode.replaceChild(conferma, vecchio);
     conferma.disabled = _oLingueInstallate().length === 0;
-    conferma.querySelector('span').textContent = _oT('ocr_start', 'Riconosci');
+    conferma.querySelector('span').textContent = window.t('ocr_start', 'Riconosci');
     conferma.onclick = () => window.avviaOcr();
 }
 
@@ -336,17 +331,17 @@ function _oAggiornaAvanzamento(dati) {
     barra.style.transform = `scaleX(${frazione})`;
 
     const fasi = {
-        pagina: _oT('ocr_phase_page', 'Pagina'),
-        rasterizzazione: _oT('ocr_phase_raster', 'Preparazione immagine'),
-        orientamento: _oT('ocr_phase_orientation', 'Rilevamento orientamento'),
-        riconoscimento: _oT('ocr_phase_recognize', 'Riconoscimento'),
-        'recognizing text': _oT('ocr_phase_recognize', 'Riconoscimento'),
-        'loading language traineddata': _oT('ocr_phase_lang', 'Caricamento lingua'),
-        'initializing api': _oT('ocr_phase_init', 'Avvio del motore')
+        pagina: window.t('ocr_phase_page', 'Pagina'),
+        rasterizzazione: window.t('ocr_phase_raster', 'Preparazione immagine'),
+        orientamento: window.t('ocr_phase_orientation', 'Rilevamento orientamento'),
+        riconoscimento: window.t('ocr_phase_recognize', 'Riconoscimento'),
+        'recognizing text': window.t('ocr_phase_recognize', 'Riconoscimento'),
+        'loading language traineddata': window.t('ocr_phase_lang', 'Caricamento lingua'),
+        'initializing api': window.t('ocr_phase_init', 'Avvio del motore')
     };
     const nomeFase = fasi[dati.fase] || dati.fase || '';
     testo.textContent = pagine > 1
-        ? `${nomeFase} — ${_oT('ocr_page_of', 'pagina {var0} di {var1}').replace('{var0}', pagina).replace('{var1}', pagine)}`
+        ? `${nomeFase} — ${window.t('ocr_page_of', 'pagina {var0} di {var1}').replace('{var0}', pagina).replace('{var1}', pagine)}`
         : nomeFase;
 }
 
@@ -374,7 +369,7 @@ function _oCartaViva(recordId, nome) {
 
 async function _oEseguiSuAllegato(a, lingue, opzioni) {
     if (!a) return null;
-    const intestazione = _oT('ocr_provenance', 'Bozza generata da OCR ({var0}) il {var1} — da rivedere')
+    const intestazione = window.t('ocr_provenance', 'Bozza generata da OCR ({var0}) il {var1} — da rivedere')
         .replace('{var0}', lingue.join('+'))
         .replace('{var1}', new Date().toLocaleDateString(window.localeAttuale()));
     return window.apiOcr.esegui({
@@ -395,9 +390,7 @@ window.avviaOcr = async function() {
 
     const lingue = _oLingueScelte();
     if (lingue.length === 0) {
-        if (typeof mostraMessaggio === 'function') {
-            mostraMessaggio(_oT('ocr_pick_lang', 'Scegli almeno una lingua.'), 'info');
-        }
+        mostraMessaggio(window.t('ocr_pick_lang', 'Scegli almeno una lingua.'), 'info');
         return;
     }
 
@@ -412,9 +405,7 @@ window.avviaOcr = async function() {
     };
     if (_oOsdInstallato()) _oRicordaRaddrizza(opzioni.raddrizza);
     if (!opzioni.bozza && !opzioni.indice && !opzioni.pdf) {
-        if (typeof mostraMessaggio === 'function') {
-            mostraMessaggio(_oT('ocr_pick_dest', 'Scegli almeno una destinazione per il testo.'), 'info');
-        }
+        mostraMessaggio(window.t('ocr_pick_dest', 'Scegli almeno una destinazione per il testo.'), 'info');
         return;
     }
 
@@ -464,15 +455,13 @@ window.avviaOcr = async function() {
     const pdf = opzioni.pdf ? await _oConcludiPdf(annullato) : null;
 
     if (esiti.length === 0) {
-        if (typeof mostraMessaggio === 'function') {
-            mostraMessaggio(_oT('ocr_failed', 'Nessun testo riconosciuto.'), 'warning');
-        }
+        mostraMessaggio(window.t('ocr_failed', 'Nessun testo riconosciuto.'), 'warning');
         return;
     }
 
     const vivo = _oCartaViva(recordId, '').m;
     if (!vivo) {
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(_oT('ocr_record_gone', 'La scheda non c\'è più: il testo riconosciuto non è stato salvato.'), 'warning');
+        mostraMessaggio(window.t('ocr_record_gone', 'La scheda non c\'è più: il testo riconosciuto non è stato salvato.'), 'warning');
         return;
     }
     const sulleCarte = esiti
@@ -491,10 +480,10 @@ function _oNomePdf(m, sorgente) {
 
 async function _oIniziaPdf(m, sorgente) {
     try {
-        const r = await window.apiOcr.pdfInizia(_oNomePdf(m, sorgente), _oT('ocr_pdf_save_title', 'Salva PDF ricercabile'));
+        const r = await window.apiOcr.pdfInizia(_oNomePdf(m, sorgente), window.t('ocr_pdf_save_title', 'Salva PDF ricercabile'));
         if (r && r.ok) return true;
-        if (r && !r.canceled && typeof mostraMessaggio === 'function') {
-            mostraMessaggio(_oT('ocr_pdf_failed', 'PDF ricercabile non salvato.'), 'error');
+        if (r && !r.canceled) {
+            mostraMessaggio(window.t('ocr_pdf_failed', 'PDF ricercabile non salvato.'), 'error');
         }
     } catch (errore) {
         console.error('[OCR] Avvio PDF ricercabile:', errore);
@@ -505,10 +494,10 @@ async function _oIniziaPdf(m, sorgente) {
 async function _oConcludiPdf(scarta) {
     try {
         const r = await window.apiOcr.pdfConcludi(scarta);
-        if (r && r.ok && r.pagine > 0 && typeof mostraMessaggio === 'function') {
-            mostraMessaggio(_oT('ocr_pdf_saved', 'PDF ricercabile salvato: {var0}').replace('{var0}', r.nome || ''), 'success');
-        } else if ((!r || !r.ok) && typeof mostraMessaggio === 'function') {
-            mostraMessaggio(_oT('ocr_pdf_failed', 'PDF ricercabile non salvato.'), 'error');
+        if (r && r.ok && r.pagine > 0) {
+            mostraMessaggio(window.t('ocr_pdf_saved', 'PDF ricercabile salvato: {var0}').replace('{var0}', r.nome || ''), 'success');
+        } else if (!r || !r.ok) {
+            mostraMessaggio(window.t('ocr_pdf_failed', 'PDF ricercabile non salvato.'), 'error');
         }
         return r || { ok: false };
     } catch (errore) {
@@ -585,7 +574,7 @@ async function _oInserisciBozze(m, esiti) {
     const utili = (esiti || []).filter(e => e.risultato && e.risultato.html);
     if (utili.length === 0) return false;
 
-    if (window.salvaEditorTrascrizioneInMemoria) window.salvaEditorTrascrizioneInMemoria();
+    window.salvaEditorTrascrizioneInMemoria();
     window.migraTrascrizioneSuAllegati(m);
 
     let scritture = _oScritturePerPagina(m, utili);
@@ -613,7 +602,7 @@ async function _oInserisciBozze(m, esiti) {
 
     m.trascrizione = window.componiTrascrizioneRecord(m);
 
-    if (window.ricaricaEditorTrascrizione && window.ricaricaEditorTrascrizione(m)) {
+    if (window.ricaricaEditorTrascrizione(m)) {
         window.trascrizioneNonSalvata = false;
     }
     return true;
@@ -647,14 +636,14 @@ function _oMostraRisultato(esiti, bozzaInserita, opzioni, pdf?) {
 
     const riepilogo = document.createElement('p');
     riepilogo.className = 'text-sm font-medium font-mono';
-    riepilogo.textContent = _oT('ocr_result_summary', '{var0} caratteri riconosciuti, confidenza media {var1}%')
+    riepilogo.textContent = window.t('ocr_result_summary', '{var0} caratteri riconosciuti, confidenza media {var1}%')
         .replace('{var0}', String(caratteri))
         .replace('{var1}', String(media));
     box.appendChild(riepilogo);
 
     if (media && media < 70) {
         box.appendChild(_oNota(
-            _oT('ocr_low_confidence', 'Confidenza bassa: probabilmente la scrittura è corsiva o la scansione è poco leggibile. Il testo va riletto parola per parola.'),
+            window.t('ocr_low_confidence', 'Confidenza bassa: probabilmente la scrittura è corsiva o la scansione è poco leggibile. Il testo va riletto parola per parola.'),
             'text-xs testo-avviso leading-relaxed'
         ));
     }
@@ -665,46 +654,41 @@ function _oMostraRisultato(esiti, bozzaInserita, opzioni, pdf?) {
     box.appendChild(anteprima);
 
     const stato = [];
-    if (opzioni.indice) stato.push(_oT('ocr_saved_index', 'Testo reso cercabile.'));
+    if (opzioni.indice) stato.push(window.t('ocr_saved_index', 'Testo reso cercabile.'));
     if (opzioni.bozza) {
         stato.push(bozzaInserita
-            ? _oT('ocr_saved_draft', 'Bozza inserita nella trascrizione.')
-            : _oT('ocr_draft_skipped', 'Trascrizione lasciata invariata.'));
+            ? window.t('ocr_saved_draft', 'Bozza inserita nella trascrizione.')
+            : window.t('ocr_draft_skipped', 'Trascrizione lasciata invariata.'));
     }
     const pagineOcr = esiti.flatMap(e => e.risultato.pagine || []);
     const raddrizzate = pagineOcr.filter(p => p && p.rotazione).length;
     const incerte = pagineOcr.filter(p => p && p.orientamentoIncerto).length;
     if (raddrizzate) {
-        stato.push(_oT('ocr_straightened', 'Pagine raddrizzate: {var0}.').replace('{var0}', String(raddrizzate)));
+        stato.push(window.t('ocr_straightened', 'Pagine raddrizzate: {var0}.').replace('{var0}', String(raddrizzate)));
     }
     if (incerte) {
-        stato.push(_oT('ocr_orientation_unsure', 'Pagine forse girate ma lasciate com\'erano (orientamento incerto): {var0}.').replace('{var0}', String(incerte)));
+        stato.push(window.t('ocr_orientation_unsure', 'Pagine forse girate ma lasciate com\'erano (orientamento incerto): {var0}.').replace('{var0}', String(incerte)));
     }
     if (opzioni.pdf && pdf && pdf.ok && pdf.pagine > 0) {
-        stato.push(_oT('ocr_pdf_saved', 'PDF ricercabile salvato: {var0}').replace('{var0}', pdf.nome || ''));
+        stato.push(window.t('ocr_pdf_saved', 'PDF ricercabile salvato: {var0}').replace('{var0}', pdf.nome || ''));
     }
     box.appendChild(_oNota(stato.join(' ')));
 
     if (opzioni.pdf && esiti.some(e => e.risultato.pdfErrore)) {
         const cifrati = esiti.some(e => e.risultato.pdfErrore === 'pdf_cifrato');
         box.appendChild(_oNota(cifrati
-            ? _oT('ocr_pdf_encrypted', 'Alcuni PDF sono protetti e non sono stati inclusi nel PDF ricercabile.')
-            : _oT('ocr_pdf_partial', 'Alcuni allegati non sono stati inclusi nel PDF ricercabile.'),
+            ? window.t('ocr_pdf_encrypted', 'Alcuni PDF sono protetti e non sono stati inclusi nel PDF ricercabile.')
+            : window.t('ocr_pdf_partial', 'Alcuni allegati non sono stati inclusi nel PDF ricercabile.'),
             'text-xs testo-avviso leading-relaxed'));
     }
 
-    if (typeof mostraMessaggio === 'function') {
-        mostraMessaggio(_oT('ocr_done', 'Riconoscimento completato.'), 'success');
-    }
+    mostraMessaggio(window.t('ocr_done', 'Riconoscimento completato.'), 'success');
 }
 
 window.ocrSelezionati = async function() {
-    if (!window.apiOcr) return;
     const ids = window.selectedRecords || [];
     if (ids.length === 0) {
-        if (typeof mostraMessaggio === 'function') {
-            mostraMessaggio(_oT('msg_bulk_no_selection', 'Seleziona almeno una scheda.'), 'info');
-        }
+        mostraMessaggio(window.t('msg_bulk_no_selection', 'Seleziona almeno una scheda.'), 'info');
         return;
     }
 
@@ -719,9 +703,7 @@ window.ocrSelezionati = async function() {
     const records = appData.manoscritti.filter(m => set.has(String(m.id)));
     const daFare = records.filter(m => _oAllegati(m).length > 0);
     if (daFare.length === 0) {
-        if (typeof mostraMessaggio === 'function') {
-            mostraMessaggio(_oT('ocr_no_attachments_sel', 'Nessuna delle schede selezionate ha allegati.'), 'info');
-        }
+        mostraMessaggio(window.t('ocr_no_attachments_sel', 'Nessuna delle schede selezionate ha allegati.'), 'info');
         return;
     }
 
@@ -787,14 +769,12 @@ window.ocrSelezionati = async function() {
         await _oSalva();
     }
 
-    if (typeof mostraMessaggio === 'function') {
-        mostraMessaggio(
-            _oT('ocr_bulk_done', 'OCR completato: {var0} allegati in {var1} schede.')
-                .replace('{var0}', String(allegatiFatti))
-                .replace('{var1}', String(schede)),
-            schede > 0 ? 'success' : 'info'
-        );
-    }
+    mostraMessaggio(
+        window.t('ocr_bulk_done', 'OCR completato: {var0} allegati in {var1} schede.')
+            .replace('{var0}', String(allegatiFatti))
+            .replace('{var1}', String(schede)),
+        schede > 0 ? 'success' : 'info'
+    );
 };
 
 function _oAggiornaBulk(fatte, totale, segnatura) {
@@ -802,7 +782,7 @@ function _oAggiornaBulk(fatte, totale, segnatura) {
     const testo = document.getElementById('ocr-bulk-text');
     if (barra) barra.style.transform = `scaleX(${(fatte - 1) / totale})`;
     if (testo) {
-        testo.textContent = _oT('ocr_bulk_progress', 'Scheda {var0} di {var1}: {var2}')
+        testo.textContent = window.t('ocr_bulk_progress', 'Scheda {var0} di {var1}: {var2}')
             .replace('{var0}', String(fatte))
             .replace('{var1}', String(totale))
             .replace('{var2}', segnatura);
@@ -826,7 +806,6 @@ window.chiudiGestioneLingueOcr = async function() {
 };
 
 window.apriGestioneLingueOcr = async function() {
-    if (!window.apiOcr) return;
     const modal = document.getElementById('ocr-langs-modal');
     if (!modal) return;
     modal.classList.remove('hidden-tab');
@@ -837,7 +816,7 @@ async function _oRenderLingue() {
     const box = document.getElementById('ocr-langs-list');
     if (!box) return;
     box.innerHTML = '';
-    box.appendChild(_oNota(_oT('ocr_langs_loading', 'Lettura in corso…')));
+    box.appendChild(_oNota(window.t('ocr_langs_loading', 'Lettura in corso…')));
 
     await _oCaricaLingue();
     box.innerHTML = '';
@@ -861,23 +840,21 @@ async function _oRenderLingue() {
         const azione = document.createElement('button');
         azione.type = 'button';
         azione.className = l.installata ? 'btn btn-ghost' : 'btn btn-secondary';
-        azione.textContent = l.installata ? _oT('ocr_lang_remove', 'Rimuovi') : _oT('ocr_lang_install', 'Installa');
+        azione.textContent = l.installata ? window.t('ocr_lang_remove', 'Rimuovi') : window.t('ocr_lang_install', 'Installa');
         azione.dataset.codice = l.codice;
         azione.onclick = async () => {
             azione.disabled = true;
             azione.textContent = l.installata
-                ? _oT('ocr_lang_removing', 'Rimozione…')
-                : _oT('ocr_lang_installing', 'Download…');
+                ? window.t('ocr_lang_removing', 'Rimozione…')
+                : window.t('ocr_lang_installing', 'Download…');
             const r = l.installata
                 ? await window.apiOcr.rimuoviLingua(l.codice)
                 : await window.apiOcr.installaLingua(l.codice);
             if (!r || !r.ok) {
-                if (typeof mostraMessaggio === 'function') {
-                    mostraMessaggio(
-                        _oT('ocr_lang_error', 'Operazione non riuscita: serve una connessione per scaricare i dati di lingua.'),
-                        'error'
-                    );
-                }
+                mostraMessaggio(
+                    window.t('ocr_lang_error', 'Operazione non riuscita: serve una connessione per scaricare i dati di lingua.'),
+                    'error'
+                );
             }
             await _oRenderLingue();
         };
@@ -979,13 +956,11 @@ async function _oRenderLingue() {
     </div>
         `;
         document.body.insertAdjacentHTML('beforeend', html);
-        if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
-        if (window.lucide) lucide.createIcons({ nodes: [document.getElementById('ocr-modal')] });
+        window.applicaTraduzioniHtml();
+        lucide.createIcons({ nodes: [document.getElementById('ocr-modal')] });
 
-        if (window.apiOcr && window.apiOcr.onProgress) {
-            window.apiOcr.onProgress((dati) => {
-                if (_oStato.inCorso) _oAggiornaAvanzamento(dati || {});
-            });
-        }
+        window.apiOcr.onProgress((dati) => {
+            if (_oStato.inCorso) _oAggiornaAvanzamento(dati || {});
+        });
     });
 })();

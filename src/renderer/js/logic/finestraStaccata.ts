@@ -37,7 +37,7 @@
     }
 
     window.staccaScheda = async function() {
-        if (!window.apiFinestre || window.finestraSatellite) return;
+        if (window.finestraSatellite) return;
         const id = (document.getElementById('trascrizione-id') as HTMLInputElement).value;
         if (!(await window.lasciaSchedaTrascrizione())) return;
         _staccata = 'scheda';
@@ -46,7 +46,7 @@
     };
 
     window.staccaDocumento = async function() {
-        if (!window.apiFinestre || window.finestraSatellite) return;
+        if (window.finestraSatellite) return;
         const doc = window.statoDocumentoScheda();
         if (!doc.id) return;
         window.chiudiDocumentoScheda();
@@ -70,7 +70,7 @@
     async function salvaDallaStaccata({ id, patch, allegatiPrima, notePrima, prima }: any) {
         const vivo = trova(id);
         if (!vivo) throw new Error('scheda non trovata');
-        if (String((document.getElementById('trascrizione-id') as HTMLInputElement)?.value) === String(id) && window.salvaEditorTrascrizioneInMemoria) {
+        if (String((document.getElementById('trascrizione-id') as HTMLInputElement)?.value) === String(id)) {
             window.salvaEditorTrascrizioneInMemoria();
         }
         if (Array.isArray(patch.allegati) && Array.isArray(allegatiPrima)) {
@@ -88,11 +88,11 @@
         await window.Store.updateManoscritto(id, patch);
         const salvato = trova(id);
         if (!salvato) throw new Error('scheda non trovata');
-        if (window.ricomponiTrascrizioneFusa) window.ricomponiTrascrizioneFusa(salvato);
+        window.ricomponiTrascrizioneFusa(salvato);
         await window.Store.commit();
         window.avvisaCampiContesi(contesi);
-        if (String((document.getElementById('trascrizione-id') as HTMLInputElement)?.value) === String(id)) window.riallineaCartaTrascrizione?.();
-        if (window.renderBarraCarte) window.renderBarraCarte(salvato.id);
+        if (String((document.getElementById('trascrizione-id') as HTMLInputElement)?.value) === String(id)) window.riallineaCartaTrascrizione();
+        window.renderBarraCarte(salvato.id);
         return clona(salvato);
     }
 
@@ -106,7 +106,7 @@
             window.Model.impostaCampi(tipo, window.Model.campiDelTipo(tipo, window.CONFIG_CAMPI, appData).concat([def]));
         } else throw new Error('operazione sconosciuta: ' + op);
         await window.Store.commit();
-        if (typeof aggiornaSelectTipiDocumento === 'function') aggiornaSelectTipiDocumento();
+        aggiornaSelectTipiDocumento();
         return true;
     }
 
@@ -203,9 +203,9 @@
             ? 'body > header, body > div.flex-1'
             : 'body > header, #sidebar, #contenuto-principale > :not(#doc-scheda)';
         document.querySelectorAll(sotto).forEach(n => n.setAttribute('inert', ''));
-        if (window.initTheme) await window.initTheme();
-        if (window.initPreferenzeTesto) await window.initPreferenzeTesto();
-        if (window.initLang) await window.initLang();
+        await window.initTheme();
+        await window.initPreferenzeTesto();
+        await window.initLang();
 
         window.gestoreAnnullamento = null;
         window.salvaTutto = async () => {};
@@ -262,7 +262,7 @@
 
         const iniziali = await api.dati();
         await caricaStaccata(iniziali && iniziali.dati);
-        if (window.lucide) lucide.createIcons();
+        lucide.createIcons();
     }
 
     window.riagganciaFinestra = async function() {
@@ -275,10 +275,6 @@
     };
 
     document.addEventListener('DOMContentLoaded', () => {
-        if (!window.apiFinestre) {
-            document.documentElement.classList.add('senza-finestre');
-            return;
-        }
         if (!TIPO_STACCATA) avviaPrincipale();
     });
 })();

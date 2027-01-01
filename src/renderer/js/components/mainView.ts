@@ -58,11 +58,9 @@ function getSearchIndex(m) {
         const t = testoIndicizzabile(m[k]);
         if (t) hay += t.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ') + '\n';
     }
-    if (window.testoOcrRecord) {
-        const ocr = window.testoOcrRecord(m);
-        if (ocr) hay += ocr + '\n';
-    }
-    if (window.Model) hay += window.Model.testoAnnotazioni(m);
+    const ocr = window.testoOcrRecord(m);
+    if (ocr) hay += ocr + '\n';
+    hay += window.Model.testoAnnotazioni(m);
     hay = window.normalizzaTesto(hay);
 
     const entry = { gen: searchCacheGen, fields, hay };
@@ -83,7 +81,6 @@ window.testoRicercabile = (m) => getSearchIndex(m).hay;
 window.sortState = window.sortState || { campo: 'segnatura', dir: 'asc' };
 
 function defCampoDi(m, campo) {
-    if (!window.Model) return { id: campo, tipo: 'text' };
     const tipo = appData.tipiDocumento.find(t => t.id === (m.tipoDocumento || 'manoscritto'));
     return window.Model.definizioneCampo(tipo, campo, CONFIG_CAMPI, appData);
 }
@@ -92,14 +89,13 @@ function valoreMancante(m, campo) {
     if (campo === 'lastModified' || campo === 'allegati' || campo === 'trascrizione') return false;
     const v = m[campo];
     if (v === null || v === undefined || String(v).trim() === '') return true;
-    if (window.DataStorica && defCampoDi(m, campo).tipo === 'date') {
+    if (defCampoDi(m, campo).tipo === 'date') {
         return window.DataStorica.chiaveOrdinamento(v, window.Model.stileData(appData, m, campo)) === null;
     }
     return false;
 }
 
 function campoEDataStorica(a, b, campo) {
-    if (!window.Model || !window.DataStorica) return false;
     return defCampoDi(a, campo).tipo === 'date' || defCampoDi(b, campo).tipo === 'date';
 }
 
@@ -141,7 +137,7 @@ window.impostaOrdinamento = function(campo, dir) {
         dir: dir || (stato.campo === campo && stato.dir === 'asc' ? 'desc' : 'asc')
     };
     renderMain();
-    if (typeof window.salvaStatoPosizione === 'function') window.salvaStatoPosizione();
+    window.salvaStatoPosizione();
 };
 
 window.currentPage = 0;
@@ -230,9 +226,7 @@ function renderIntestazioneVista(isGlobalSearch, search) {
         titolo.textContent = window.t("search_results_title", "Risultati ricerca globale");
         if (icona) icona.setAttribute('data-lucide', 'search');
     } else if (!window.cartellaAttuale) {
-        titolo.textContent = typeof window.etichettaRadice === 'function'
-            ? window.etichettaRadice()
-            : window.t('folder_root_label', 'Radice');
+        titolo.textContent = window.etichettaRadice();
         if (icona) icona.setAttribute('data-lucide', 'library');
     } else {
         const parti = window.cartellaAttuale.split('/');
@@ -256,7 +250,7 @@ function renderIntestazioneVista(isGlobalSearch, search) {
         }
     }
 
-    if (icona && window.lucide) lucide.createIcons({ nodes: [icona.parentElement] });
+    if (icona) lucide.createIcons({ nodes: [icona.parentElement] });
     renderFiltriAttivi(search);
 }
 
@@ -372,7 +366,7 @@ function renderFiltriAttivi(search) {
         chip('search', window.t('filter_search', 'Ricerca') + ': ' + input.value.trim(),
             window.t('filter_remove_search', 'Rimuovi la ricerca'), () => {
                 input.value = '';
-                if (typeof renderSearchSuggestions === 'function') renderSearchSuggestions();
+                renderSearchSuggestions();
                 renderMain();
             });
     }
@@ -380,7 +374,7 @@ function renderFiltriAttivi(search) {
     tags.forEach(tag => {
         chip('bookmark', '#' + tag, window.t('filter_remove_tag', 'Rimuovi questo tag'), () => {
             window.activeTags.delete(tag);
-            if (typeof renderTagList === 'function') renderTagList();
+            renderTagList();
             renderMain();
         });
     });
@@ -403,7 +397,7 @@ function renderFiltriAttivi(search) {
         bar.appendChild(clear);
     }
 
-    if (window.lucide) lucide.createIcons({ nodes: [bar] });
+    lucide.createIcons({ nodes: [bar] });
 }
 
 window.vistaLista = window.vistaLista || 'tabella';
@@ -474,7 +468,7 @@ window.toggleColonnaTabella = function(campo) {
         : disponibili.filter(c => attuali.includes(c) || c === campo);
     window.colonneTabella[chiave] = nuove;
     renderMain(false);
-    if (typeof window.salvaStatoPosizione === 'function') window.salvaStatoPosizione();
+    window.salvaStatoPosizione();
 };
 
 window.vociColonneTabella = function() {
@@ -580,7 +574,7 @@ function renderPannelloScheda() {
         }
         const testo = def.tipo === 'boolean' ? (typeof v === 'boolean' ? window.testoBooleano(v) : '') : cellaTestuale(m, def.id);
         if (!testo) continue;
-        const lettura = def.tipo === 'date' && typeof window.letturaDataBreve === 'function' ? window.letturaDataBreve(testo, window.Model.stileData(appData, m, def.id)) : '';
+        const lettura = def.tipo === 'date' ? window.letturaDataBreve(testo, window.Model.stileData(appData, m, def.id)) : '';
         campi.push({ etichetta, testo, lettura });
     }
 
@@ -591,7 +585,7 @@ function renderPannelloScheda() {
             ? window.t('attachment_count_one', '1 documento allegato')
             : window.t('attachment_count_many', '{var0} documenti allegati').replace('{var0}', String(carte.length));
 
-    const rel = typeof window.relazioniRisolte === 'function' ? window.relazioniRisolte(m.id) : { uscenti: [], entranti: [] };
+    const rel = window.relazioniRisolte(m.id);
     const collegate = rel.uscenti.concat(rel.entranti);
     const tags = window.Model.tags(m);
 
@@ -619,18 +613,18 @@ function renderPannelloScheda() {
         ${tags.length ? `<div class="pannello-scheda-blocco pannello-scheda-tag">${tags.map(t => window.chipTagHTML(t)).join('')}</div>` : ''}
     `;
     const slot = pannello.querySelector('.pannello-scheda-altro');
-    if (slot && typeof window.creaBottoneOverflow === 'function') {
+    if (slot) {
         slot.appendChild(window.creaBottoneOverflow(() => window.vociMenuRecord(m.id), {
             className: 'btn btn-ghost btn-icon',
             label: window.t('tooltip_more_actions', 'Altre azioni')
         }));
     }
-    if (window.lucide) lucide.createIcons({ nodes: [pannello] });
+    lucide.createIcons({ nodes: [pannello] });
 }
 window.renderPannelloScheda = renderPannelloScheda;
 
 function notaData(m, campo: string, testo: string): string {
-    if (!testo || !window.DataStorica || defCampoDi(m, campo).tipo !== 'date') return '';
+    if (!testo || defCampoDi(m, campo).tipo !== 'date') return '';
     const con = window.DataStorica.analizza(testo, window.Model.stileData(appData, m, campo));
     const moderna = window.DataStorica.analizza(testo, 'moderno');
     if (con.da !== moderna.da || con.a !== moderna.a) {
@@ -680,9 +674,9 @@ function renderTabellaSchede(paginated) {
 
         tr.onclick = (e) => {
             if ((e.target as Element).closest('button') || (e.target as Element).closest('a') || (e.target as HTMLElement).tagName.toLowerCase() === 'input') return;
-            if (typeof window.selectItem === 'function') window.selectItem(m.id, e);
+            window.selectItem(m.id, e);
         };
-        tr.ondblclick = () => { if (typeof editItem === 'function') editItem(m.id); };
+        tr.ondblclick = () => { editItem(m.id); };
         tr.draggable = true;
         tr.ondragstart = (e) => {
             e.dataTransfer.setData('text/plain', JSON.stringify({ type: 'manoscritto', id: m.id }));
@@ -693,7 +687,7 @@ function renderTabellaSchede(paginated) {
         tr.oncontextmenu = (e) => {
             e.preventDefault();
             e.stopPropagation();
-            if (typeof showRecordContextMenu === 'function') showRecordContextMenu(e, m.id);
+            showRecordContextMenu(e, m.id);
         };
 
         const allegati = carteDi(m);
@@ -720,7 +714,7 @@ function renderTabellaSchede(paginated) {
     }
 
     tbody.appendChild(fragment);
-    if (window.lucide) lucide.createIcons({ nodes: [table] });
+    lucide.createIcons({ nodes: [table] });
 }
 
 window.cambiaVistaLista = function(vista) {
@@ -728,7 +722,7 @@ window.cambiaVistaLista = function(vista) {
     if (nuova === window.vistaLista) return;
     window.vistaLista = nuova;
     renderMain(false);
-    if (typeof window.salvaStatoPosizione === 'function') window.salvaStatoPosizione();
+    window.salvaStatoPosizione();
 };
 
 window.nuovaSchedaDelTipo = async function(tipoId) {
@@ -737,7 +731,7 @@ window.nuovaSchedaDelTipo = async function(tipoId) {
     const select = document.getElementById('form-tipo-documento');
     if (select && tipoId) {
         select.value = tipoId;
-        if (typeof renderDynamicFields === 'function') renderDynamicFields();
+        renderDynamicFields();
     }
 };
 
@@ -832,7 +826,7 @@ function criteriOrdinamento(records) {
 function aggiornaControlliLista(records) {
     const tabellaAttiva = window.vistaLista === 'tabella';
 
-    if (typeof window.aggiornaStatoSelezione === 'function') window.aggiornaStatoSelezione();
+    window.aggiornaStatoSelezione();
 
     const controlliOrdinamento = document.getElementById('controlli-ordinamento');
     if (controlliOrdinamento) controlliOrdinamento.classList.toggle('hidden-tab', tabellaAttiva);
@@ -897,7 +891,7 @@ function aggiornaControlliLista(records) {
     }
 
     const slot = document.getElementById('context-overflow-slot');
-    if (slot && !slot.firstChild && typeof window.creaBottoneOverflow === 'function') {
+    if (slot && !slot.firstChild) {
         slot.appendChild(window.creaBottoneOverflow(vociMenuContesto, {
             className: 'btn btn-ghost border border-stone-200',
             label: window.t('tooltip_more_actions', 'Altre azioni')
@@ -905,7 +899,7 @@ function aggiornaControlliLista(records) {
     }
 
     const barra = document.getElementById('context-actions');
-    if (barra && window.lucide) lucide.createIcons({ nodes: [barra] });
+    if (barra) lucide.createIcons({ nodes: [barra] });
 }
 
 let _conteggioCollegamenti: Map<string, number> | null = null;
@@ -935,9 +929,7 @@ function creaCardScheda(m) {
     
     div.onclick = (e) => {
         if ((e.target as Element).closest('button') || (e.target as Element).closest('a') || (e.target as HTMLElement).tagName.toLowerCase() === 'input') return;
-        if (typeof window.selectItem === 'function') {
-            window.selectItem(m.id, e);
-        }
+        window.selectItem(m.id, e);
     };
 
 
@@ -953,9 +945,7 @@ function creaCardScheda(m) {
     div.oncontextmenu = (e) => {
         e.preventDefault();
         e.stopPropagation();
-        if (typeof showRecordContextMenu === 'function') {
-            showRecordContextMenu(e, m.id);
-        }
+        showRecordContextMenu(e, m.id);
     };
 
     const allegatiRender = carteDi(m);
@@ -982,13 +972,11 @@ function creaCardScheda(m) {
     }
 
     let collegamentiHTML = '';
-    if (typeof window.relazioniRisolte === 'function') {
-        const r = _conteggioCollegamenti ? null : window.relazioniRisolte(m.id);
-        const n = Number(r ? r.uscenti.length + r.entranti.length : (_conteggioCollegamenti!.get(String(m.id)) || 0));
-        if (n > 0) {
-            const titolo = window.t('link_panel_title', 'Schede collegate') + ' (' + n + ')';
-            collegamentiHTML = `<button type="button" class="card-badge card-badge-link shrink-0" title="${escapeHTML(titolo)}" aria-label="${escapeHTML(titolo)}" ${window.azione('click', 'fermaEChiama', "apriCollegamenti", String((m.id) ?? ''))}><i data-lucide="link" class="w-3 h-3"></i>${n}</button>`;
-        }
+    const r = _conteggioCollegamenti ? null : window.relazioniRisolte(m.id);
+    const n = Number(r ? r.uscenti.length + r.entranti.length : (_conteggioCollegamenti!.get(String(m.id)) || 0));
+    if (n > 0) {
+        const titolo = window.t('link_panel_title', 'Schede collegate') + ' (' + n + ')';
+        collegamentiHTML = `<button type="button" class="card-badge card-badge-link shrink-0" title="${escapeHTML(titolo)}" aria-label="${escapeHTML(titolo)}" ${window.azione('click', 'fermaEChiama', "apriCollegamenti", String((m.id) ?? ''))}><i data-lucide="link" class="w-3 h-3"></i>${n}</button>`;
     }
 
     let tagsHTML = '';
@@ -1082,7 +1070,7 @@ function creaCardScheda(m) {
     `;
 
     const slot = div.querySelector('.card-overflow-slot');
-    if (slot && typeof window.creaBottoneOverflow === 'function') {
+    if (slot) {
         slot.appendChild(window.creaBottoneOverflow(
             () => window.vociMenuRecord(m.id),
             {
@@ -1108,7 +1096,7 @@ function renderMain(resetPage = true) {
     const isGlobalSearch = search !== '' || window.activeTags.size > 0;
 
     renderIntestazioneVista(isGlobalSearch, search);
-    if (typeof window.aggiornaRicercaAltriArchivi === 'function') window.aggiornaRicercaAltriArchivi();
+    window.aggiornaRicercaAltriArchivi();
 
     const filtered = window.getManoscrittiFiltrati();
 
@@ -1116,8 +1104,8 @@ function renderMain(resetPage = true) {
     const counterFallback = isGlobalSearch ? 'Documenti trovati: {var0}' : 'Documenti: {var0}';
     document.getElementById('counter-results').textContent = window.t(counterKey, counterFallback).replace('{var0}', String(filtered.length));
     window.conteggioInVista = filtered.length;
-    if (typeof window.aggiornaBarraStato === 'function') window.aggiornaBarraStato();
-    if (typeof window.renderSezioniSidebar === 'function') window.renderSezioniSidebar();
+    window.aggiornaBarraStato();
+    window.renderSezioniSidebar();
     grid.innerHTML = '';
 
     const paginationControls = document.getElementById('pagination-controls');
@@ -1190,7 +1178,7 @@ function renderMain(resetPage = true) {
         grid.appendChild(fragment);
     }
     renderPannelloScheda();
-    if (window.lucide) lucide.createIcons({ nodes: [grid] });
+    lucide.createIcons({ nodes: [grid] });
 }
 
 window.pendingTabSwitch = null;
@@ -1200,22 +1188,20 @@ function switchTab(tab) {
         window.lasciaTrascrizione().then((ok) => { if (ok) switchTab(tab); });
         return;
     }
-    if (tab !== 'trascrizione' && window.schedaStaccata && window.schedaStaccata()) window.chiudiFinestraStaccata('scheda');
-    if (tab !== 'add' && window.documentoStaccato && window.documentoStaccato()) window.chiudiFinestraStaccata('documento');
-    if (tab !== 'trascrizione' && window.moduloInTrascrizione && window.moduloInTrascrizione() && !window.riponiModuloSePulito()) {
+    if (tab !== 'trascrizione' && window.schedaStaccata()) window.chiudiFinestraStaccata('scheda');
+    if (tab !== 'add' && window.documentoStaccato()) window.chiudiFinestraStaccata('documento');
+    if (tab !== 'trascrizione' && window.moduloInTrascrizione() && !window.riponiModuloSePulito()) {
         window.lasciaSchedaTrascrizione().then((ok) => { if (ok) switchTab(tab); });
         return;
     }
     const vAdd = document.getElementById('view-add');
     if (!vAdd.classList.contains('hidden-tab') && window.isFormDirty && tab !== 'add') {
         window.pendingTabSwitch = tab;
-        if (window.mostraBottomConfirm) {
-            window.mostraBottomConfirm(window.t('unsaved_prompt') || "Ci sono modifiche non salvate alla scheda. Sei sicuro di voler uscire perdendo le modifiche?", () => {
-                window.isFormDirty = false;
-                switchTab(window.pendingTabSwitch);
-            });
-            return;
-        }
+        window.mostraBottomConfirm(window.t('unsaved_prompt') || "Ci sono modifiche non salvate alla scheda. Sei sicuro di voler uscire perdendo le modifiche?", () => {
+            window.isFormDirty = false;
+            switchTab(window.pendingTabSwitch);
+        });
+        return;
     }
 
     const vList = document.getElementById('view-list');
@@ -1232,13 +1218,13 @@ function switchTab(tab) {
         vAdd.classList.remove('hidden-tab');
         aggiornaSelectCartelle();
         aggiornaSelectTipiDocumento();
-        if (typeof window.aggiornaSelettoriRelazione === 'function') window.aggiornaSelettoriRelazione();
+        window.aggiornaSelettoriRelazione();
         document.getElementById('form-segnatura')?.focus({ preventScroll: true });
     } else if (tab === 'trascrizione') {
         if (vTrascrizione) vTrascrizione.classList.remove('hidden-tab');
     }
     
-    if (typeof window.salvaStatoPosizione === 'function') window.salvaStatoPosizione();
+    window.salvaStatoPosizione();
 }
 
 function buildSnippet(clean, lower, norm, token) {
@@ -1413,9 +1399,7 @@ window.rivelaRecordNellaGriglia = async function(id) {
 
     const targetCard = document.getElementById('card-' + id);
     if (!targetCard) {
-        if (typeof mostraMessaggio === 'function') {
-            mostraMessaggio(window.t('msg_record_non_in_vista', 'Documento non visibile nella vista corrente.'), 'info');
-        }
+        mostraMessaggio(window.t('msg_record_non_in_vista', 'Documento non visibile nella vista corrente.'), 'info');
         return;
     }
 

@@ -162,7 +162,7 @@
     </div>
             `;
             document.body.insertAdjacentHTML('beforeend', html);
-            if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
+            window.applicaTraduzioniHtml();
 
         }
     });
@@ -173,16 +173,12 @@
         window.creazioneVaultHub = (tipo === 'hub');
         document.getElementById('welcome-buttons').classList.add('hidden-tab');
         document.getElementById('welcome-create-form').classList.remove('hidden-tab');
-        if (window.apiBrowser && window.apiBrowser.getDocumentsPath) {
-            let initialPath = await window.apiBrowser.getDocumentsPath();
-            if (window.apiSettings) {
-                const settings = await window.apiSettings.get();
-                if (settings.lastVaultBasePath) initialPath = settings.lastVaultBasePath;
-            }
-            const pathInput = document.getElementById('welcome-new-folder-path');
-            if (pathInput && !pathInput.value) {
-                pathInput.value = initialPath;
-            }
+        let initialPath = await window.apiBrowser.getDocumentsPath();
+        const settings = await window.apiSettings.get();
+        if (settings.lastVaultBasePath) initialPath = settings.lastVaultBasePath;
+        const pathInput = document.getElementById('welcome-new-folder-path');
+        if (pathInput && !pathInput.value) {
+            pathInput.value = initialPath;
         }
         setTimeout(() => document.getElementById('welcome-new-folder-name').focus(), 100);
     };
@@ -194,7 +190,6 @@
     };
 
     window.mostraCloudExplorer = async function() {
-        if (!window.apiDrive) return;
         
         mostraMessaggio(window.t("msg_autenticazione_e_ricerca_", "Autenticazione e ricerca archivi in corso…"), "info");
         try {
@@ -231,7 +226,7 @@
                     div.onclick = () => window.eseguiRipristinoCloud(v.id, v.name);
                     listContainer.appendChild(div);
                 });
-                if (window.lucide) lucide.createIcons({ nodes: [listContainer] });
+                lucide.createIcons({ nodes: [listContainer] });
             }
         } catch(e) {
             mostraMessaggio(window.t("msg_errore_cloud", "Errore Cloud: ") + window.testoErroreDrive(e), "error");
@@ -288,7 +283,7 @@
         if (code.startsWith('archiview://join/')) code = code.slice('archiview://join/'.length);
         if (!code) { updateJoinStepBadge(1, 'pending'); setDriveStepVisible(false); return; }
 
-        const hubInvite = window.decodeHubInvite ? window.decodeHubInvite(rawCode) : null;
+        const hubInvite = window.decodeHubInvite(rawCode);
         if (hubInvite) {
             window.welcomeHubInvite = hubInvite;
             window.welcomeDriveInvite = null;
@@ -298,7 +293,7 @@
             if (okText) okText.textContent =
                 `${archiveLabel} — ${window.t("hub_join_ok_suffix", "nessun accesso Google richiesto: scegli la cartella locale e connettiti.")}`;
             okDiv?.classList.remove('hidden-tab');
-            if (window.lucide) lucide.createIcons({ nodes: [okDiv] });
+            lucide.createIcons({ nodes: [okDiv] });
             updateJoinStepBadge(1, 'done');
             updateJoinStepBadge(3, 'active');
             setDriveStepVisible(false);
@@ -321,7 +316,7 @@
             if (okText) okText.textContent =
                 `"${displayName}" ${window.t("join_code_ok_suffix", "— now click \"Browse Google Drive\" to authorize access.")}`;
             okDiv?.classList.remove('hidden-tab');
-            if (window.lucide) lucide.createIcons({ nodes: [okDiv] });
+            lucide.createIcons({ nodes: [okDiv] });
 
             setDriveStepVisible(true);
 
@@ -346,17 +341,13 @@
         joinForm?.classList.remove('hidden-tab');
         const modalWin = document.querySelector('#welcome-modal .modal-window') as HTMLElement;
         if (modalWin) { modalWin.classList.remove('max-w-lg', 'p-8'); modalWin.classList.add('max-w-3xl'); }
-        if (window.lucide) lucide.createIcons({ nodes: [joinForm] });
+        lucide.createIcons({ nodes: [joinForm] });
 
-        if (window.apiBrowser?.getDocumentsPath) {
-            let initialPath = await window.apiBrowser.getDocumentsPath();
-            if (window.apiSettings) {
-                const settings = await window.apiSettings.get();
-                if (settings.lastVaultBasePath) initialPath = settings.lastVaultBasePath;
-            }
-            const pathInput = document.getElementById('welcome-join-folder-path') as HTMLInputElement;
-            if (pathInput && !pathInput.value) pathInput.value = initialPath;
-        }
+        let initialPath = await window.apiBrowser.getDocumentsPath();
+        const settings = await window.apiSettings.get();
+        if (settings.lastVaultBasePath) initialPath = settings.lastVaultBasePath;
+        const pathInput = document.getElementById('welcome-join-folder-path') as HTMLInputElement;
+        if (pathInput && !pathInput.value) pathInput.value = initialPath;
     };
 
     window.nascondiJoinForm = function() {
@@ -368,18 +359,15 @@
     };
 
     window.selezionaPercorsoBaseJoin = async function() {
-        if (window.apiBrowser?.selectBaseDirectory) {
-            const basePath = await window.apiBrowser.selectBaseDirectory(
-                window.t("dialog_select_folder", "Seleziona la posizione per la nuova cartella")
-            );
-            if (basePath) {
-                (document.getElementById('welcome-join-folder-path') as HTMLInputElement).value = basePath;
-            }
+        const basePath = await window.apiBrowser.selectBaseDirectory(
+            window.t("dialog_select_folder", "Seleziona la posizione per la nuova cartella")
+        );
+        if (basePath) {
+            (document.getElementById('welcome-join-folder-path') as HTMLInputElement).value = basePath;
         }
     };
 
     window.apriGooglePicker = async function() {
-        if (!window.apiDrive) return;
         try {
             mostraMessaggio(
                 window.t("msg_autenticazione_e_ricerca_", "Apertura di Google Picker nel browser… Attendi."),
@@ -399,7 +387,7 @@
                 if (pickerName) pickerName.textContent = cleanName;
                 if (pickerOk) {
                     pickerOk.classList.remove('hidden-tab');
-                    if (window.lucide) lucide.createIcons({ nodes: [pickerOk] });
+                    lucide.createIcons({ nodes: [pickerOk] });
                 }
 
                 if (!window.welcomeDriveInvite) updateJoinStepBadge(1, 'done');
@@ -488,18 +476,16 @@
             
             mostraMessaggio(window.t("msg_archivio_scaricato_selezi", 'Archivio scaricato. Scegli dove salvarlo sul PC.'), "info");
             
-            if (window.apiBrowser && window.apiBrowser.selectBaseDirectory) {
-                const basePath = await window.apiBrowser.selectBaseDirectory(window.t("dialog_select_folder", "Seleziona la posizione per la nuova cartella"));
-                if (basePath) {
-                    if (!(await window.preparaCambioArchivio())) return;
-                    const driveConfig = vaultId ? { isSharedVault: true, sharedVaultId: vaultId } : null;
-                    const success = await window.apiBrowser.cloneWorkspaceHub(basePath, defaultName, driveConfig, driveData.database);
-                    if (success) {
-                        document.getElementById('welcome-modal').classList.add('hidden-tab');
-                        mostraMessaggio(window.t("msg_archivio_ripristinato_con", 'Archivio ripristinato. Riavvio in corso…'), "success");
-                    } else {
-                        throw new Error(window.t("msg_error_creating_files", "Error creating local files."));
-                    }
+            const basePath = await window.apiBrowser.selectBaseDirectory(window.t("dialog_select_folder", "Seleziona la posizione per la nuova cartella"));
+            if (basePath) {
+                if (!(await window.preparaCambioArchivio())) return;
+                const driveConfig = vaultId ? { isSharedVault: true, sharedVaultId: vaultId } : null;
+                const success = await window.apiBrowser.cloneWorkspaceHub(basePath, defaultName, driveConfig, driveData.database);
+                if (success) {
+                    document.getElementById('welcome-modal').classList.add('hidden-tab');
+                    mostraMessaggio(window.t("msg_archivio_ripristinato_con", 'Archivio ripristinato. Riavvio in corso…'), "success");
+                } else {
+                    throw new Error(window.t("msg_error_creating_files", "Error creating local files."));
                 }
             }
         } catch (e) {
@@ -509,11 +495,9 @@
     };
 
     window.selezionaPercorsoBase = async function() {
-        if (window.apiBrowser && window.apiBrowser.selectBaseDirectory) {
-            const basePath = await window.apiBrowser.selectBaseDirectory(window.t("dialog_select_folder", "Seleziona la posizione per la nuova cartella"));
-            if (basePath) {
-                document.getElementById('welcome-new-folder-path').value = basePath;
-            }
+        const basePath = await window.apiBrowser.selectBaseDirectory(window.t("dialog_select_folder", "Seleziona la posizione per la nuova cartella"));
+        if (basePath) {
+            document.getElementById('welcome-new-folder-path').value = basePath;
         }
     };
 
@@ -527,31 +511,29 @@
         if (btn) {
             btn.disabled = true;
             btn.innerHTML = window.sanitizeHTML(`<i data-lucide="loader-2" class="w-4 h-4 mr-2 animate-spin"></i> ${window.t("btn_creating", "Creating…")}`);
-            if (window.lucide) lucide.createIcons({ nodes: [btn] });
+            lucide.createIcons({ nodes: [btn] });
         }
         
-        if (window.apiBrowser && window.apiBrowser.createWorkspaceInPath) {
-            let config = null;
-            if (window.creazioneVaultHub) config = { autoStartCreaHub: true };
-            else if (window.creazioneVaultCondiviso) config = { autoStartTrasformaCondiviso: true };
-            else if (window.creazioneVaultPersonale) config = { autoStartTrasformaPersonale: true };
-            
-            let success = false;
-            let motivo = '';
-            try {
-                success = await window.apiBrowser.createWorkspaceInPath(basePath, name, config);
-            } catch (e) {
-                console.error('Creazione dell\'archivio non riuscita:', e);
-                motivo = e && e.message ? e.message : String(e);
-            }
-            if (success) {
-                document.getElementById('welcome-modal').classList.add('hidden-tab');
-            } else {
-                mostraMessaggio(window.t('msg_create_archive_failed', 'L\'archivio non è stato creato: ') + (motivo || name), 'error');
-                if (btn) {
-                    btn.disabled = false;
-                    btn.innerHTML = window.sanitizeHTML(`<span data-i18n="btn_create_and_start">${escapeHTML(window.t('btn_create_and_start', 'Crea e Avvia'))}</span>`);
-                }
+        let config = null;
+        if (window.creazioneVaultHub) config = { autoStartCreaHub: true };
+        else if (window.creazioneVaultCondiviso) config = { autoStartTrasformaCondiviso: true };
+        else if (window.creazioneVaultPersonale) config = { autoStartTrasformaPersonale: true };
+        
+        let success = false;
+        let motivo = '';
+        try {
+            success = await window.apiBrowser.createWorkspaceInPath(basePath, name, config);
+        } catch (e) {
+            console.error('Creazione dell\'archivio non riuscita:', e);
+            motivo = e && e.message ? e.message : String(e);
+        }
+        if (success) {
+            document.getElementById('welcome-modal').classList.add('hidden-tab');
+        } else {
+            mostraMessaggio(window.t('msg_create_archive_failed', 'L\'archivio non è stato creato: ') + (motivo || name), 'error');
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = window.sanitizeHTML(`<span data-i18n="btn_create_and_start">${escapeHTML(window.t('btn_create_and_start', 'Crea e Avvia'))}</span>`);
             }
         }
     };
@@ -569,25 +551,23 @@
         if (!modal) return;
         
         const closeBtn = document.getElementById('welcome-close-btn');
-        if (window.apiBrowser && window.apiBrowser.getWorkspacePath) {
-            const currentPath = await window.apiBrowser.getWorkspacePath();
-            if (currentPath) {
-                closeBtn.classList.remove('hidden');
-            } else {
-                closeBtn.classList.add('hidden');
-            }
+        const currentPath = await window.apiBrowser.getWorkspacePath();
+        if (currentPath) {
+            closeBtn.classList.remove('hidden');
+        } else {
+            closeBtn.classList.add('hidden');
         }
 
         await disegnaArchiviRecenti();
         modal.classList.remove('hidden-tab');
         modal.style.setProperty('display', 'flex', 'important');
-        if (window.lucide) lucide.createIcons({ nodes: [modal] });
+        lucide.createIcons({ nodes: [modal] });
     };
 
     async function disegnaArchiviRecenti() {
         const sezione = document.getElementById('welcome-recenti');
         const lista = document.getElementById('welcome-recenti-lista');
-        if (!sezione || !lista || !window.apiBrowser?.getRecentWorkspaces) return;
+        if (!sezione || !lista) return;
         let recenti = [];
         let attuale = '';
         try {

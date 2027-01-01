@@ -1,7 +1,3 @@
-function _vpT(id, fallback) {
-    return typeof window.t === 'function' ? window.t(id, fallback) : fallback;
-}
-
 let _vpAperto = null;
 
 window.apriVocabolari = function(idDaAprire) {
@@ -52,7 +48,7 @@ window.disegnaVocabolari = function() {
     if (!corrente) {
         const vuoto = document.createElement('div');
         vuoto.className = 'p-6 modello-suggerimento text-center';
-        vuoto.textContent = _vpT('vocab_none', 'Nessun vocabolario. Creane uno per condividere una lista di valori con tutto il gruppo.');
+        vuoto.textContent = window.t('vocab_none', 'Nessun vocabolario. Creane uno per condividere una lista di valori con tutto il gruppo.');
         valori.appendChild(vuoto);
         return;
     }
@@ -70,7 +66,7 @@ window.disegnaVocabolari = function() {
     for (const valore of corrente.valori || []) {
         valori.appendChild(_vpRigaValore(corrente, valore, conteggio[window.Model.chiaveTesto(valore)] || 0));
     }
-    if (window.lucide) lucide.createIcons({ nodes: [valori, lista] });
+    lucide.createIcons({ nodes: [valori, lista] });
 };
 
 function _vpRigaValore(voc, valore, usi) {
@@ -84,17 +80,17 @@ function _vpRigaValore(voc, valore, usi) {
 
     const conta = document.createElement('span');
     conta.className = 'vocab-usi';
-    conta.textContent = usi === 0 ? _vpT('vocab_uses_none', 'nessuna scheda')
-        : usi === 1 ? _vpT('vocab_uses_one', '1 scheda')
-        : _vpT('vocab_uses_n', '{var0} schede').replace('{var0}', String(usi));
-    conta.title = _vpT('vocab_used_by', 'Schede che usano questo valore');
+    conta.textContent = usi === 0 ? window.t('vocab_uses_none', 'nessuna scheda')
+        : usi === 1 ? window.t('vocab_uses_one', '1 scheda')
+        : window.t('vocab_uses_n', '{var0} schede').replace('{var0}', String(usi));
+    conta.title = window.t('vocab_used_by', 'Schede che usano questo valore');
     riga.appendChild(conta);
 
     const rinomina = document.createElement('button');
     rinomina.type = 'button';
     rinomina.className = 'btn btn-ghost btn-icon shrink-0';
-    rinomina.title = _vpT('tag_rename', 'Rinomina');
-    rinomina.setAttribute('aria-label', _vpT('tag_rename', 'Rinomina') + ': ' + valore);
+    rinomina.title = window.t('tag_rename', 'Rinomina');
+    rinomina.setAttribute('aria-label', window.t('tag_rename', 'Rinomina') + ': ' + valore);
     rinomina.innerHTML = '<i data-lucide="pencil" class="w-4 h-4"></i>';
     rinomina.onclick = () => _vpRinominaInLoco(riga, voc, valore);
     riga.appendChild(rinomina);
@@ -102,8 +98,8 @@ function _vpRigaValore(voc, valore, usi) {
     const elimina = document.createElement('button');
     elimina.type = 'button';
     elimina.className = 'btn btn-danger-ghost btn-icon shrink-0';
-    elimina.title = _vpT('vocab_remove_value', 'Togli dall\'elenco');
-    elimina.setAttribute('aria-label', _vpT('vocab_remove_value', 'Togli dall\'elenco') + ': ' + valore);
+    elimina.title = window.t('vocab_remove_value', 'Togli dall\'elenco');
+    elimina.setAttribute('aria-label', window.t('vocab_remove_value', 'Togli dall\'elenco') + ': ' + valore);
     elimina.innerHTML = '<i data-lucide="trash-2" class="w-4 h-4"></i>';
     elimina.onclick = async () => {
         await window.eliminaValoreVocabolario(voc.id, valore);
@@ -138,7 +134,7 @@ window.creaVocabolarioDalPannello = async function() {
     const id = window.Model.idVocabolario(nome);
     if (!id) return;
     if (window.Model.vocabolario(appData, id)) {
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(_vpT('msg_vocab_exists', 'Esiste già un vocabolario con questo nome.'), 'error');
+        mostraMessaggio(window.t('msg_vocab_exists', 'Esiste già un vocabolario con questo nome.'), 'error');
         return;
     }
     await window.salvaVocabolarioArchivio({ id, nome, valori: [] });
@@ -175,8 +171,8 @@ window.disegnaDuplicati = function() {
 
     if (riassunto) {
         riassunto.textContent = gruppi.length === 0
-            ? _vpT('dup_none', 'Nessuna segnatura ripetuta.')
-            : _vpT('dup_found', '{var0} segnature ripetute.').replace('{var0}', String(gruppi.length));
+            ? window.t('dup_none', 'Nessuna segnatura ripetuta.')
+            : window.t('dup_found', '{var0} segnature ripetute.').replace('{var0}', String(gruppi.length));
     }
     if (gruppi.length === 0) return;
 
@@ -199,12 +195,12 @@ window.disegnaDuplicati = function() {
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'dup-scheda';
-            const dove = m.cartella || _vpT('folder_root_label', 'Archivio');
+            const dove = m.cartella || window.t('folder_root_label', 'Archivio');
             const quando = m.lastModified ? new Date(m.lastModified).toLocaleDateString(window.localeAttuale()) : '';
             btn.textContent = dove + (quando ? ' · ' + quando : '');
             btn.onclick = () => {
                 window.chiudiDuplicati();
-                if (typeof editItem === 'function') editItem(m.id);
+                editItem(m.id);
             };
             box.appendChild(btn);
         }
@@ -295,7 +291,7 @@ window.disegnaDuplicati = function() {
         if (nuovo) nuovo.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); window.aggiungiValoreDalPannello(); } };
         const nuovoNome = document.getElementById('vocab-new-name');
         if (nuovoNome) nuovoNome.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); window.creaVocabolarioDalPannello(); } };
-        if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
-        if (window.lucide) lucide.createIcons({ nodes: [document.getElementById('vocab-modal'), document.getElementById('duplicati-modal')] });
+        window.applicaTraduzioniHtml();
+        lucide.createIcons({ nodes: [document.getElementById('vocab-modal'), document.getElementById('duplicati-modal')] });
     });
 })();

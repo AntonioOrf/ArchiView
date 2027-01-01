@@ -208,7 +208,7 @@
         el('conc-inizio').addEventListener('change', () => { el('conc-scorre').scrollTop = 0; cerca(); });
         el('conc-ordine').addEventListener('change', () => { el('conc-scorre').scrollTop = 0; disegna(); });
         el('conc-righe').addEventListener('click', apriRiga);
-        if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
-        if (window.lucide) lucide.createIcons({ nodes: [document.getElementById('concordanza-modal')] });
+        window.applicaTraduzioniHtml();
+        lucide.createIcons({ nodes: [document.getElementById('concordanza-modal')] });
     });
 })();

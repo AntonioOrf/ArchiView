@@ -22,16 +22,14 @@ window.ripristinaImpostazioniExportTesto = function(salvate) {
     if (typeof salvate.intestazione === 'boolean') o.intestazione = salvate.intestazione;
 };
 
-function _xT(k, d) { return window.t(k, d); }
-
 function _xSalvaImpostazioni() {
-    if (typeof window.salvaStatoPosizione === 'function') window.salvaStatoPosizione();
+    window.salvaStatoPosizione();
 }
 
 function _xAmbiti() {
-    if (typeof window.ambitiSelezione === 'function') return window.ambitiSelezione();
-    const ids = (typeof window.getManoscrittiFiltrati === 'function' ? window.getManoscrittiFiltrati() : []).map(m => m.id);
-    return [{ id: 'risultati', label: _xT('print_scope_results', 'Risultati correnti'), ids }];
+    return window.ambitiSelezione();
+    const ids = window.getManoscrittiFiltrati().map(m => m.id);
+    return [{ id: 'risultati', label: window.t('print_scope_results', 'Risultati correnti'), ids }];
 }
 
 function _xIdsAmbito(id) {
@@ -69,8 +67,8 @@ function _xBloccoFormati(scelto) {
         const titoloGruppo = document.createElement('span');
         titoloGruppo.className = 'form-label mb-0';
         titoloGruppo.textContent = gruppo === 'trascrizione'
-            ? _xT('tx_group_text', 'Il testo della trascrizione')
-            : _xT('tx_group_citation', 'La citazione bibliografica');
+            ? window.t('tx_group_text', 'Il testo della trascrizione')
+            : window.t('tx_group_citation', 'La citazione bibliografica');
         box.appendChild(titoloGruppo);
 
         const griglia = document.createElement('div');
@@ -94,7 +92,7 @@ function _xBloccoFormati(scelto) {
             titolo.textContent = f.label;
             const desc = document.createElement('span');
             desc.className = 'scelta-riga-nota';
-            desc.textContent = _xT(f.chiave + '_desc', f.desc);
+            desc.textContent = window.t(f.chiave + '_desc', f.desc);
             testo.append(titolo, desc);
             wrap.append(radio, testo);
             griglia.appendChild(wrap);
@@ -116,9 +114,9 @@ function _xRiempi() {
         ambiti.map(a => ({ value: a.id, label: `${a.label} (${a.ids.length})` })),
         window.__txAmbito);
     selAmbito.addEventListener('change', () => { window.__txAmbito = selAmbito.value; _xAggiornaConteggio(); });
-    corpo.appendChild(_xRiga(_xT('tx_scope', 'Cosa esportare'), selAmbito));
+    corpo.appendChild(_xRiga(window.t('tx_scope', 'Cosa esportare'), selAmbito));
 
-    corpo.appendChild(_xRiga(_xT('tx_format', 'Formato'), _xBloccoFormati(o.formato)));
+    corpo.appendChild(_xRiga(window.t('tx_format', 'Formato'), _xBloccoFormati(o.formato)));
 
     if (_xTipoFormato(o.formato) === 'trascrizione') {
         const wrap = document.createElement('label');
@@ -130,7 +128,7 @@ function _xRiempi() {
 
         input.addEventListener('change', () => { o.intestazione = input.checked; });
         const span = document.createElement('span');
-        span.textContent = _xT('tx_opt_header', 'Intestazione con segnatura, date e archivio');
+        span.textContent = window.t('tx_opt_header', 'Intestazione con segnatura, date e archivio');
         wrap.append(input, span);
         corpo.appendChild(wrap);
     }
@@ -149,11 +147,11 @@ function _xAggiornaConteggio() {
     const bottone = document.getElementById('tx-export') as HTMLButtonElement;
     if (bottone) bottone.disabled = ids.length === 0;
     if (_xTipoFormato(window.impostazioniExportTesto.formato) === 'citazione') {
-        nota.textContent = _xT('tx_count_citations', '{var0} citazioni da esportare.').replace('{var0}', String(ids.length));
+        nota.textContent = window.t('tx_count_citations', '{var0} citazioni da esportare.').replace('{var0}', String(ids.length));
         return;
     }
     const conTesto = _xConTrascrizione(ids);
-    nota.textContent = _xT('tx_count', '{var0} schede, di cui {var1} con trascrizione.')
+    nota.textContent = window.t('tx_count', '{var0} schede, di cui {var1} con trascrizione.')
         .replace('{var0}', String(ids.length)).replace('{var1}', String(conTesto));
 }
 
@@ -183,25 +181,25 @@ function _xOpzioniIpc() {
         intestazione: o.intestazione,
         fondo: stampa.fondo || '',
         intestazioneDocumento: { fondo: stampa.fondo || '', autore: stampa.autore || '', data: stampa.data || '' },
-        etichette: typeof window.etichetteColonneExport === 'function' ? window.etichetteColonneExport() : {},
-        nomiTipi: typeof window.nomiTipiExport === 'function' ? window.nomiTipiExport() : {},
+        etichette: window.etichetteColonneExport(),
+        nomiTipi: window.nomiTipiExport(),
         apri: true,
-        titolo: _xT('dialog_export_text', 'Esporta'),
+        titolo: window.t('dialog_export_text', 'Esporta'),
         testi: {
-            tx_doc_title: _xT('tx_doc_title', 'Trascrizioni'),
-            tx_field_folder: _xT('th_folder', 'Archivio'),
-            tx_field_type: _xT('col_type', 'Tipo documento'),
-            tx_field_tags: _xT('th_tags', 'Tag'),
-            tx_field_attachments: _xT('th_attachments', 'Allegati'),
-            tx_untitled: _xT('print_untitled', 'Senza segnatura'),
-            tx_empty: _xT('tx_empty', 'Nessuna trascrizione.'),
-            tx_ocr_notice: _xT('tx_ocr_notice', 'Bozza generata da OCR: testo non riletto, i tratti incerti sono segnalati.'),
-            tx_author: _xT('print_cover_author', 'Schedatura a cura di'),
-            tx_date: _xT('print_cover_date', 'Data'),
-            cit_type: _xT('cit_type', 'Manoscritto'),
-            cit_shelfmark: _xT('th_signature', 'Segnatura'),
-            cit_chronic_date: _xT('field_dataCronica', 'Data cronica'),
-            cit_untitled: _xT('cit_untitled', 'Senza titolo')
+            tx_doc_title: window.t('tx_doc_title', 'Trascrizioni'),
+            tx_field_folder: window.t('th_folder', 'Archivio'),
+            tx_field_type: window.t('col_type', 'Tipo documento'),
+            tx_field_tags: window.t('th_tags', 'Tag'),
+            tx_field_attachments: window.t('th_attachments', 'Allegati'),
+            tx_untitled: window.t('print_untitled', 'Senza segnatura'),
+            tx_empty: window.t('tx_empty', 'Nessuna trascrizione.'),
+            tx_ocr_notice: window.t('tx_ocr_notice', 'Bozza generata da OCR: testo non riletto, i tratti incerti sono segnalati.'),
+            tx_author: window.t('print_cover_author', 'Schedatura a cura di'),
+            tx_date: window.t('print_cover_date', 'Data'),
+            cit_type: window.t('cit_type', 'Manoscritto'),
+            cit_shelfmark: window.t('th_signature', 'Segnatura'),
+            cit_chronic_date: window.t('field_dataCronica', 'Data cronica'),
+            cit_untitled: window.t('cit_untitled', 'Senza titolo')
         }
     };
 }
@@ -209,7 +207,7 @@ function _xOpzioniIpc() {
 window.esportaTesto = async function() {
     const ids = _xIdsAmbito(window.__txAmbito);
     if (!ids.length) {
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(_xT('tx_none', 'Non c\'è nessuna scheda da esportare.'), 'warning');
+        mostraMessaggio(window.t('tx_none', 'Non c\'è nessuna scheda da esportare.'), 'warning');
         return;
     }
     const bottone = document.getElementById('tx-export') as HTMLButtonElement;
@@ -218,7 +216,7 @@ window.esportaTesto = async function() {
         if (window.trascrizioneNonSalvata && !(await window.salvaTestoTrascrizioneOra())) {
             throw new Error(window.t('unsaved_trasc_title', 'La trascrizione non è stata salvata'));
         }
-        if (typeof window.flushSalvataggio === 'function') await window.flushSalvataggio();
+        await window.flushSalvataggio();
         const opzioni = _xOpzioniIpc();
         const citazione = _xTipoFormato(opzioni.formato) === 'citazione';
         const res = citazione
@@ -227,16 +225,14 @@ window.esportaTesto = async function() {
         if (res && res.success) {
             _xSalvaImpostazioni();
             window.chiudiEsportaTesto();
-            if (typeof mostraMessaggio === 'function') {
-                mostraMessaggio(_xT('tx_done', 'Esportate {var0} schede.').replace('{var0}', String(res.count)), 'success');
-            }
+            mostraMessaggio(window.t('tx_done', 'Esportate {var0} schede.').replace('{var0}', String(res.count)), 'success');
         } else if (res && !res.canceled) {
-            if (typeof mostraMessaggio === 'function') mostraMessaggio(_xT('tx_failed', 'Esportazione non riuscita: ') + (res.error || ''), 'error');
+            mostraMessaggio(window.t('tx_failed', 'Esportazione non riuscita: ') + (res.error || ''), 'error');
         }
         return res;
     } catch (errore) {
         console.error('[Export testo] Esecuzione fallita:', errore);
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(_xT('tx_failed', 'Esportazione non riuscita: ') + errore.message, 'error');
+        mostraMessaggio(window.t('tx_failed', 'Esportazione non riuscita: ') + errore.message, 'error');
         return { success: false, error: errore.message };
     } finally {
         if (bottone) bottone.disabled = false;
@@ -269,7 +265,7 @@ window.esportaTesto = async function() {
     </div>
         `;
         document.body.insertAdjacentHTML('beforeend', html);
-        if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
-        if (window.lucide) lucide.createIcons({ nodes: [document.getElementById('export-text-modal')] });
+        window.applicaTraduzioniHtml();
+        lucide.createIcons({ nodes: [document.getElementById('export-text-modal')] });
     });
 })();

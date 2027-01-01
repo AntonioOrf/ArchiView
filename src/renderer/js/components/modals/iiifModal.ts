@@ -1,22 +1,18 @@
-function _iiT(id, fallback) {
-    return typeof window.t === 'function' ? window.t(id, fallback) : fallback;
-}
-
 let _iiStato = null;
 
 function _iiMotivo(codice, extra?) {
     switch (codice) {
-        case 'url_non_valido': return _iiT('iiif_err_url', "L'indirizzo non e' valido: serve un URL http o https.");
-        case 'timeout': return _iiT('iiif_err_timeout', 'Il server della biblioteca non ha risposto in tempo.');
-        case 'rete': return _iiT('iiif_err_net', 'Impossibile raggiungere il server della biblioteca.');
-        case 'http': return _iiT('iiif_err_http', 'Il server ha risposto con un errore.') + (extra ? ` (${extra})` : '');
-        case 'troppo_grande': return _iiT('iiif_err_big', 'Il file e\' troppo grande per essere un manifest.');
-        case 'non_json': return _iiT('iiif_err_json', "L'indirizzo non restituisce un manifest: forse e' la pagina del manoscritto e non il suo manifest IIIF.");
-        case 'non_manifest': return _iiT('iiif_err_shape', 'Il file scaricato non e\' un manifest IIIF.');
-        case 'collection': return _iiT('iiif_err_collection', 'Questo indirizzo e\' una collezione di manoscritti, non un manoscritto: aprila nel sito della biblioteca e copia il manifest di un singolo manoscritto.');
-        case 'nessuna_carta': return _iiT('iiif_err_empty', 'Il manifest non contiene nessuna carta.');
-        case 'servizio_assente': return _iiT('iiif_warn_static', 'Questo manifest pubblica immagini a misura fissa: la risoluzione scelta verra\' ignorata.');
-        case 'versione_ignota': return _iiT('iiif_warn_version', 'Il manifest non dichiara la sua versione: e\' stata dedotta dalla struttura.');
+        case 'url_non_valido': return window.t('iiif_err_url', "L'indirizzo non e' valido: serve un URL http o https.");
+        case 'timeout': return window.t('iiif_err_timeout', 'Il server della biblioteca non ha risposto in tempo.');
+        case 'rete': return window.t('iiif_err_net', 'Impossibile raggiungere il server della biblioteca.');
+        case 'http': return window.t('iiif_err_http', 'Il server ha risposto con un errore.') + (extra ? ` (${extra})` : '');
+        case 'troppo_grande': return window.t('iiif_err_big', 'Il file e\' troppo grande per essere un manifest.');
+        case 'non_json': return window.t('iiif_err_json', "L'indirizzo non restituisce un manifest: forse e' la pagina del manoscritto e non il suo manifest IIIF.");
+        case 'non_manifest': return window.t('iiif_err_shape', 'Il file scaricato non e\' un manifest IIIF.');
+        case 'collection': return window.t('iiif_err_collection', 'Questo indirizzo e\' una collezione di manoscritti, non un manoscritto: aprila nel sito della biblioteca e copia il manifest di un singolo manoscritto.');
+        case 'nessuna_carta': return window.t('iiif_err_empty', 'Il manifest non contiene nessuna carta.');
+        case 'servizio_assente': return window.t('iiif_warn_static', 'Questo manifest pubblica immagini a misura fissa: la risoluzione scelta verra\' ignorata.');
+        case 'versione_ignota': return window.t('iiif_warn_version', 'Il manifest non dichiara la sua versione: e\' stata dedotta dalla struttura.');
         default: return codice;
     }
 }
@@ -45,7 +41,7 @@ function _iiNomeTipo(t) {
 }
 
 function _iiEtichettaCarta(c, i) {
-    return (c && c.etichetta) || _iiT('iiif_page_n', 'Carta {var0}').replace('{var0}', String(i + 1));
+    return (c && c.etichetta) || window.t('iiif_page_n', 'Carta {var0}').replace('{var0}', String(i + 1));
 }
 
 window.apriImportIiif = function(opzioni) {
@@ -59,27 +55,27 @@ window.apriImportIiif = function(opzioni) {
     _iiEl('iiif-url').value = (scheda && scheda.iiifManifestUrl) || '';
     _iiEl('iiif-anteprima').classList.add('hidden-tab');
     (_iiEl('iiif-conferma') as HTMLButtonElement).disabled = true;
-    _iiEl('iiif-conferma').textContent = _iiT('iiif_import', 'Importa');
+    _iiEl('iiif-conferma').textContent = window.t('iiif_import', 'Importa');
     _iiMostraErrore('');
 
     _iiEl('iiif-campi-scheda').classList.toggle('hidden-tab', _iiStato.modalita === 'aggiungi');
     _iiEl('iiif-titolo-modale').textContent = _iiStato.modalita === 'aggiungi'
-        ? _iiT('iiif_title_add', 'Aggiungi carte da un manifest IIIF')
-        : _iiT('iiif_title', 'Importa un manoscritto da un manifest IIIF');
+        ? window.t('iiif_title_add', 'Aggiungi carte da un manifest IIIF')
+        : window.t('iiif_title', 'Importa un manoscritto da un manifest IIIF');
 
     if (_iiStato.modalita === 'nuova') {
         const selTipo = _iiEl('iiif-tipo');
         selTipo.innerHTML = window.sanitizeHTML(
             (appData.tipiDocumento || []).map(t => `<option value="${escapeHTML(t.id)}">${escapeHTML(_iiNomeTipo(t))}</option>`).join('')
         );
-        const ultimo = typeof leggiUltimoTipoDocumento === 'function' ? leggiUltimoTipoDocumento() : null;
+        const ultimo = leggiUltimoTipoDocumento();
         if (ultimo && (appData.tipiDocumento || []).some(t => t.id === ultimo)) selTipo.value = ultimo;
 
         const selCartella = _iiEl('iiif-cartella');
         const cartelle = ['', ...(appData.cartelle || [])];
         selCartella.innerHTML = window.sanitizeHTML(
             cartelle.map(c => {
-                const etichetta = c || (window.etichettaRadice ? window.etichettaRadice() : _iiT('folder_root_label', 'Radice'));
+                const etichetta = c || window.etichettaRadice();
                 return `<option value="${escapeHTML(c)}">${escapeHTML(etichetta)}</option>`;
             }).join('')
         );
@@ -89,8 +85,8 @@ window.apriImportIiif = function(opzioni) {
     if (scheda && Number.isFinite(Number(scheda.iiifLato))) _iiEl('iiif-lato').value = String(Number(scheda.iiifLato));
 
     modal.classList.remove('hidden-tab');
-    if (typeof window.applicaTraduzioniHtml === 'function') window.applicaTraduzioniHtml();
-    if (window.lucide) lucide.createIcons({ nodes: [modal] });
+    window.applicaTraduzioniHtml();
+    lucide.createIcons({ nodes: [modal] });
     _iiEl('iiif-url').focus();
 };
 
@@ -130,7 +126,7 @@ window.leggiManifestIiif = async function(event) {
             const codice = norm.avvisi.find(a => a === 'collection' || a === 'nessuna_carta') || 'non_manifest';
             let testo = _iiMotivo(codice);
             if (codice === 'collection' && norm.contenuti) {
-                testo += ' ' + _iiT('iiif_collection_count', 'Manoscritti contenuti: {var0}.').replace('{var0}', String(norm.contenuti));
+                testo += ' ' + window.t('iiif_collection_count', 'Manoscritti contenuti: {var0}.').replace('{var0}', String(norm.contenuti));
             }
             _iiMostraErrore(testo);
             return;
@@ -151,9 +147,9 @@ window.leggiManifestIiif = async function(event) {
 function _iiDisegnaAnteprima() {
     const { norm } = _iiStato;
 
-    _iiEl('iiif-titolo').textContent = norm.etichetta || _iiT('iiif_untitled', 'Manoscritto senza titolo');
+    _iiEl('iiif-titolo').textContent = norm.etichetta || window.t('iiif_untitled', 'Manoscritto senza titolo');
     if (_iiStato.modalita === 'nuova') _iiEl('iiif-segnatura').value = norm.etichetta || '';
-    _iiEl('iiif-conteggio').textContent = _iiT('iiif_pages_count', '{var0} carte').replace('{var0}', String(norm.carte.length));
+    _iiEl('iiif-conteggio').textContent = window.t('iiif_pages_count', '{var0} carte').replace('{var0}', String(norm.carte.length));
 
     const riga = [];
     if (norm.attribuzione) riga.push(norm.attribuzione);
@@ -206,13 +202,13 @@ function _iiSincronizzaCaselle() {
 function _iiAggiornaConteggio() {
     const n = _iiStato.selezione.size;
     const totale = _iiStato.norm.carte.length;
-    _iiEl('iiif-selezionate').textContent = _iiT('iiif_selected_count', '{var0} di {var1} carte selezionate')
+    _iiEl('iiif-selezionate').textContent = window.t('iiif_selected_count', '{var0} di {var1} carte selezionate')
         .replace('{var0}', String(n)).replace('{var1}', String(totale));
     const conferma = _iiEl('iiif-conferma') as HTMLButtonElement;
     conferma.disabled = n === 0;
-    conferma.textContent = n === 0 ? _iiT('iiif_import', 'Importa')
-        : n === 1 ? _iiT('iiif_import_one', 'Importa una carta')
-        : _iiT('iiif_import_n', 'Importa {var0} carte').replace('{var0}', String(n));
+    conferma.textContent = n === 0 ? window.t('iiif_import', 'Importa')
+        : n === 1 ? window.t('iiif_import_one', 'Importa una carta')
+        : window.t('iiif_import_n', 'Importa {var0} carte').replace('{var0}', String(n));
 }
 
 window.applicaIntervalloIiif = function() {
@@ -278,16 +274,16 @@ window.confermaImportIiif = async function() {
             await applica();
             if (window.gestoreAnnullamento) {
                 window.gestoreAnnullamento.registraAzione(
-                    _iiT('undo_add_iiif', 'Aggiunta di {var0} carte IIIF').replace('{var0}', String(nuovi.length)),
+                    window.t('undo_add_iiif', 'Aggiunta di {var0} carte IIIF').replace('{var0}', String(nuovi.length)),
                     annulla, applica
                 );
             }
 
             window.chiudiImportIiif();
-            if (typeof window.renderBarraCarte === 'function') window.renderBarraCarte(m.id);
-            if (typeof renderMain === 'function') renderMain();
+            window.renderBarraCarte(m.id);
+            renderMain();
             mostraMessaggio(
-                _iiT('iiif_added', 'Aggiunte {var0} carte alla scheda.').replace('{var0}', String(nuovi.length)),
+                window.t('iiif_added', 'Aggiunte {var0} carte alla scheda.').replace('{var0}', String(nuovi.length)),
                 'success',
                 () => window.gestoreAnnullamento && window.gestoreAnnullamento.annullaUltimaAzione()
             );
@@ -328,20 +324,20 @@ window.confermaImportIiif = async function() {
 
         if (window.gestoreAnnullamento) {
             window.gestoreAnnullamento.registraAzione(
-                _iiT('undo_import_iiif', 'Import IIIF di {var0} carte').replace('{var0}', String(indici.length)),
+                window.t('undo_import_iiif', 'Import IIIF di {var0} carte').replace('{var0}', String(indici.length)),
                 annulla, applica
             );
         }
 
         window.chiudiImportIiif();
         mostraMessaggio(
-            _iiT('iiif_done', 'Manoscritto importato: {var0} carte.').replace('{var0}', String(indici.length)),
+            window.t('iiif_done', 'Manoscritto importato: {var0} carte.').replace('{var0}', String(indici.length)),
             'success',
             () => window.gestoreAnnullamento && window.gestoreAnnullamento.annullaUltimaAzione()
         );
     } catch (e) {
         console.error('[IIIF] Import fallito:', e);
-        _iiMostraErrore(e.message || _iiT('iiif_err_import', "Import non riuscito."));
+        _iiMostraErrore(e.message || window.t('iiif_err_import', "Import non riuscito."));
         btn.disabled = false;
     }
 };

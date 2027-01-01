@@ -36,7 +36,7 @@ window.rilevaConflitti = function(locali, esterni, loadedAt, baseHashes = {}, ba
             if (localHash === externalHash) continue;
 
             const base = baseObjects && baseObjects[id];
-            if (base && window.Model && typeof window.Model.fondiRecord === 'function') {
+            if (base && typeof window.Model.fondiRecord === 'function') {
                 const esito = window.Model.fondiRecord(base, local, external);
                 if (esito.conflitti.length > 0) conflitto(id, local, external, esito.conflitti, { fusa: esito.fuso, baseCard: base });
                 continue;

@@ -225,7 +225,7 @@ function _apriSottomenu(btn, dallaTastiera) {
 
     const menu = _costruisciMenu(btn.__submenu, livelloFiglio);
     document.body.appendChild(menu);
-    if (window.lucide) lucide.createIcons({ nodes: [menu] });
+    lucide.createIcons({ nodes: [menu] });
     _menuStack.push({ el: menu, voceGenitore: btn });
     btn.setAttribute('aria-expanded', 'true');
     btn.__submenuAperto = true;
@@ -264,7 +264,7 @@ window.apriMenuContestuale = function(origine, voci) {
 
     const menu = _costruisciMenu(elenco, 0);
     document.body.appendChild(menu);
-    if (window.lucide) lucide.createIcons({ nodes: [menu] });
+    lucide.createIcons({ nodes: [menu] });
     _menuStack.push({ el: menu, voceGenitore: null });
 
     const larghezza = menu.offsetWidth;

@@ -52,7 +52,7 @@ window.apriCampoProprioModal = function() {
     propri.value = '';
     propri.textContent = window.t('vocab_own_values', '— valori scritti qui sotto —');
     selVoc.appendChild(propri);
-    for (const voc of (window.elencoVocabolari ? window.elencoVocabolari() : [])) {
+    for (const voc of window.elencoVocabolari()) {
         const opt = document.createElement('option');
         opt.value = voc.id;
         opt.textContent = voc.nome;
@@ -134,7 +134,7 @@ window.confermaCampoProprio = function() {
     window.chiudiCampoProprioModal();
     _ridisegnaConservandoValori();
     window.isFormDirty = true;
-    if (window.focusCampoDinamico) window.focusCampoDinamico(id);
+    window.focusCampoDinamico(id);
 };
 
 window.rimuoviCampoProprio = function(id) {

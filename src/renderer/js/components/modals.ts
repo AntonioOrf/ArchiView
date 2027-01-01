@@ -3,9 +3,7 @@ window.apriPdfInterno = async function(fileName) {
         console.warn('[Allegati] Non è un PDF, non si apre nel visualizzatore:', fileName);
         return;
     }
-    if (window.apiBrowser) {
-        apriModal(window.srcAllegato(fileName, { frammento: '#pagemode=none' }), 'pdf');
-    }
+    apriModal(window.srcAllegato(fileName, { frammento: '#pagemode=none' }), 'pdf');
 }
 
 
@@ -24,10 +22,8 @@ function apriModal(sorgente, tipo = 'img') {
         document.getElementById('image-modal').classList.remove('hidden-tab');
         if (viewport) {
             viewport.classList.remove('hidden-tab');
-            if (window.attivaVisualizzatoreImmagini) {
-                const viewer = window.attivaVisualizzatoreImmagini(viewport, modalImg);
-                if (viewer) viewer.reimposta();
-            }
+            const viewer = window.attivaVisualizzatoreImmagini(viewport, modalImg);
+            if (viewer) viewer.reimposta();
         }
         modalImg.alt = window.t('attachment_image', 'Immagine');
         modalImg.src = sorgente;
@@ -133,7 +129,7 @@ window.apriModalDocumenti = async function(id) {
 
                 m.modificatoDa = await _mdAutore();
                 await salvaTutto();
-                if (typeof renderMain === 'function') renderMain();
+                renderMain();
                 window.apriModalDocumenti(id);
             }
         };
@@ -147,10 +143,8 @@ window.apriModalDocumenti = async function(id) {
             `;
         } else {
             let src = '', srcPieno = '';
-            if (window.apiBrowser) {
-                src = window.srcAllegato(al, { lato: 320 });
-                srcPieno = window.srcAllegato(al, { lato: 2000 });
-            }
+            src = window.srcAllegato(al, { lato: 320 });
+            srcPieno = window.srcAllegato(al, { lato: 2000 });
             previewHtml = `
                 <div ${window.azione('click', 'apriModal', String((srcPieno) ?? ''), "img")} class="doc-carta-anteprima relative">
                      <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex justify-center items-center text-white transition-opacity"><i data-lucide="zoom-in"></i></div>
@@ -181,7 +175,7 @@ window.apriModalDocumenti = async function(id) {
         fragment.appendChild(div);
     }
     container.appendChild(fragment);
-    if (window.lucide) lucide.createIcons({ nodes: [container] });
+    lucide.createIcons({ nodes: [container] });
 }
 
 window.chiudiModalDocumenti = function() {
@@ -205,7 +199,7 @@ function _mdRegistraUndoAllegati(id, descrizione, prima, dopo) {
         m.allegati = JSON.parse(JSON.stringify(stato));
         m.lastModified = Date.now();
         await salvaTutto();
-        if (typeof renderMain === 'function') renderMain();
+        renderMain();
         const aperto = document.getElementById('docs-modal');
         if (aperto && !aperto.classList.contains('hidden-tab')) window.apriModalDocumenti(id);
     };
@@ -229,7 +223,7 @@ window.rinominaAllegatoDaModal = function(id, index) {
 
         m.modificatoDa = await _mdAutore();
         await salvaTutto();
-        if (typeof renderMain === 'function') renderMain();
+        renderMain();
         window.apriModalDocumenti(id);
     });
 }
@@ -247,7 +241,7 @@ window.spostaAllegatoDaModal = async function(id, index, direction) {
 
     m.modificatoDa = await _mdAutore();
     await salvaTutto();
-    if (typeof renderMain === 'function') renderMain();
+    renderMain();
     await window.apriModalDocumenti(id);
 
     const container = document.getElementById('docs-modal-content');

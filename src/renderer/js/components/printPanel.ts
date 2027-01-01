@@ -27,10 +27,8 @@ window.ripristinaImpostazioniStampa = function(salvate) {
 };
 
 function _sSalvaImpostazioni() {
-    if (typeof window.salvaStatoPosizione === 'function') window.salvaStatoPosizione();
+    window.salvaStatoPosizione();
 }
-
-function _sT(k, d) { return window.t(k, d); }
 
 function _sRecordCorrente() {
     const vAdd = document.getElementById('view-add');
@@ -50,16 +48,14 @@ function _sAmbiti() {
     const voci = [];
     const selezionati = (window.selectedRecords || []).slice();
     if (selezionati.length) {
-        voci.push({ id: 'selezione', label: _sT('print_scope_selection', 'Schede selezionate'), ids: selezionati });
+        voci.push({ id: 'selezione', label: window.t('print_scope_selection', 'Schede selezionate'), ids: selezionati });
     }
     const corrente = _sRecordCorrente();
     if (corrente) {
-        voci.push({ id: 'corrente', label: _sT('print_scope_current', 'Scheda aperta'), ids: [corrente] });
+        voci.push({ id: 'corrente', label: window.t('print_scope_current', 'Scheda aperta'), ids: [corrente] });
     }
-    const risultati = typeof window.getManoscrittiFiltrati === 'function'
-        ? window.getManoscrittiFiltrati().map(m => m.id)
-        : [];
-    voci.push({ id: 'risultati', label: _sT('print_scope_results', 'Risultati correnti'), ids: risultati });
+    const risultati = window.getManoscrittiFiltrati().map(m => m.id);
+    voci.push({ id: 'risultati', label: window.t('print_scope_results', 'Risultati correnti'), ids: risultati });
 
     const cartella = window.cartellaAttuale || '';
     const inCartella = (appData.manoscritti || [])
@@ -68,8 +64,8 @@ function _sAmbiti() {
     voci.push({
         id: 'cartella',
         label: cartella
-            ? _sT('print_scope_folder', 'Archivio corrente') + ' — ' + cartella
-            : _sT('print_scope_all', 'Tutto l\'archivio'),
+            ? window.t('print_scope_folder', 'Archivio corrente') + ' — ' + cartella
+            : window.t('print_scope_all', 'Tutto l\'archivio'),
         ids: inCartella
     });
     return voci;
@@ -119,9 +115,9 @@ function _sBloccoLayout(scelto) {
     const box = document.createElement('div');
     box.className = 'flex flex-col';
     const voci = [
-        { id: 'scheda', label: _sT('print_layout_card', 'Scheda singola'), desc: _sT('print_layout_card_desc', 'Una scheda per pagina, con tutti i campi, gli allegati come miniature e la trascrizione.') },
-        { id: 'regesto', label: _sT('print_layout_regest', 'Regesto / inventario'), desc: _sT('print_layout_regest_desc', 'Elenco ordinato: segnatura, data e sintesi del contenuto. È il formato di un inventario a stampa.') },
-        { id: 'tabella', label: _sT('print_layout_table', 'Elenco tabellare'), desc: _sT('print_layout_table_desc', 'Le colonne della vista tabella, una riga per scheda.') }
+        { id: 'scheda', label: window.t('print_layout_card', 'Scheda singola'), desc: window.t('print_layout_card_desc', 'Una scheda per pagina, con tutti i campi, gli allegati come miniature e la trascrizione.') },
+        { id: 'regesto', label: window.t('print_layout_regest', 'Regesto / inventario'), desc: window.t('print_layout_regest_desc', 'Elenco ordinato: segnatura, data e sintesi del contenuto. È il formato di un inventario a stampa.') },
+        { id: 'tabella', label: window.t('print_layout_table', 'Elenco tabellare'), desc: window.t('print_layout_table_desc', 'Le colonne della vista tabella, una riga per scheda.') }
     ];
     for (const v of voci) {
         const wrap = document.createElement('label');
@@ -168,22 +164,22 @@ function _sRiempi() {
         ambiti.map(a => ({ value: a.id, label: `${a.label} (${a.ids.length})` })),
         window.__printAmbito);
     selAmbito.addEventListener('change', () => { window.__printAmbito = selAmbito.value; _sAggiornaConteggio(); });
-    corpo.appendChild(_sRiga(_sT('print_scope', 'Cosa stampare'), selAmbito));
+    corpo.appendChild(_sRiga(window.t('print_scope', 'Cosa stampare'), selAmbito));
 
-    corpo.appendChild(_sRiga(_sT('print_layout', 'Formato'), _sBloccoLayout(o.layout)));
+    corpo.appendChild(_sRiga(window.t('print_layout', 'Formato'), _sBloccoLayout(o.layout)));
 
     const box = document.createElement('div');
     box.className = 'grid grid-cols-1 sm:grid-cols-3 gap-2';
-    const fondo = _sInput('print-fondo', o.fondo, _sT('print_fund_ph', 'Es. ASP, Notarile'));
-    const autore = _sInput('print-autore', o.autore, _sT('print_author_ph', 'Nome e cognome'));
-    const data = _sInput('print-data', o.data, _sT('print_date_ph', 'Es. giugno 2026'));
+    const fondo = _sInput('print-fondo', o.fondo, window.t('print_fund_ph', 'Es. ASP, Notarile'));
+    const autore = _sInput('print-autore', o.autore, window.t('print_author_ph', 'Nome e cognome'));
+    const data = _sInput('print-data', o.data, window.t('print_date_ph', 'Es. giugno 2026'));
     fondo.addEventListener('input', () => { o.fondo = fondo.value; });
     autore.addEventListener('input', () => { o.autore = autore.value; });
     data.addEventListener('input', () => { o.data = data.value; });
     box.append(
-        _sRiga(_sT('print_fund', 'Fondo'), fondo),
-        _sRiga(_sT('print_author', 'Schedatura di'), autore),
-        _sRiga(_sT('print_date', 'Data'), data)
+        _sRiga(window.t('print_fund', 'Fondo'), fondo),
+        _sRiga(window.t('print_author', 'Schedatura di'), autore),
+        _sRiga(window.t('print_date', 'Data'), data)
     );
     corpo.appendChild(box);
 
@@ -194,19 +190,19 @@ function _sRiempi() {
         c.querySelector('input').addEventListener('change', (e) => { o[chiave] = (e.target as HTMLInputElement).checked; });
         opzioni.appendChild(c);
     };
-    aggiungi('print-opt-cover', _sT('print_opt_cover', 'Frontespizio'), 'frontespizio');
-    aggiungi('print-opt-pages', _sT('print_opt_pages', 'Numeri di pagina'), 'numeriPagina');
+    aggiungi('print-opt-cover', window.t('print_opt_cover', 'Frontespizio'), 'frontespizio');
+    aggiungi('print-opt-pages', window.t('print_opt_pages', 'Numeri di pagina'), 'numeriPagina');
     if (o.layout === 'scheda') {
-        aggiungi('print-opt-thumbs', _sT('print_opt_thumbs', 'Miniature degli allegati'), 'miniature');
-        aggiungi('print-opt-transcription', _sT('print_opt_transcription', 'Includi la trascrizione'), 'trascrizione');
-        aggiungi('print-opt-empty', _sT('print_opt_empty', 'Mostra anche i campi vuoti'), 'campiVuoti');
+        aggiungi('print-opt-thumbs', window.t('print_opt_thumbs', 'Miniature degli allegati'), 'miniature');
+        aggiungi('print-opt-transcription', window.t('print_opt_transcription', 'Includi la trascrizione'), 'trascrizione');
+        aggiungi('print-opt-empty', window.t('print_opt_empty', 'Mostra anche i campi vuoti'), 'campiVuoti');
     }
     const orientamento = creaSelect('print-orientation', [
-        { value: 'portrait', label: _sT('print_portrait', 'Verticale') },
-        { value: 'landscape', label: _sT('print_landscape', 'Orizzontale') }
+        { value: 'portrait', label: window.t('print_portrait', 'Verticale') },
+        { value: 'landscape', label: window.t('print_landscape', 'Orizzontale') }
     ], o.orientamento);
     orientamento.addEventListener('change', () => { o.orientamento = orientamento.value; });
-    opzioni.appendChild(_sRiga(_sT('print_orientation', 'Orientamento'), orientamento));
+    opzioni.appendChild(_sRiga(window.t('print_orientation', 'Orientamento'), orientamento));
     corpo.appendChild(opzioni);
 
     _sAggiornaConteggio();
@@ -226,7 +222,7 @@ function _sAggiornaConteggio() {
     const nota = document.getElementById('print-count');
     if (!nota) return;
     const n = _sIdsAmbito(window.__printAmbito).length;
-    nota.textContent = _sT('print_count', '{var0} schede da stampare.').replace('{var0}', String(n));
+    nota.textContent = window.t('print_count', '{var0} schede da stampare.').replace('{var0}', String(n));
     for (const id of ['print-pdf', 'print-now']) {
         const b = document.getElementById(id) as HTMLButtonElement;
         if (b) b.disabled = n === 0;
@@ -262,23 +258,23 @@ function _sOpzioniIpc() {
         includiVuoti: o.layout === 'scheda' && o.campiVuoti,
         intestazione: { fondo: o.fondo, autore: o.autore, data: o.data },
         testoIntestazione: o.fondo,
-        colonne: typeof window.colonneTabellaCorrenti === 'function' ? window.colonneTabellaCorrenti() : [],
-        etichette: typeof window.etichetteColonneExport === 'function' ? window.etichetteColonneExport() : {},
-        nomiTipi: typeof window.nomiTipiExport === 'function' ? window.nomiTipiExport() : {},
-        titolo: _sT('dialog_print_pdf', 'Salva in PDF'),
+        colonne: window.colonneTabellaCorrenti(),
+        etichette: window.etichetteColonneExport(),
+        nomiTipi: window.nomiTipiExport(),
+        titolo: window.t('dialog_print_pdf', 'Salva in PDF'),
         testi: {
-            print_doc_title: _sT('print_doc_title', 'Schedatura'),
-            print_cover_fund: _sT('print_cover_fund', 'Fondo'),
-            print_cover_author: _sT('print_cover_author', 'Schedatura a cura di'),
-            print_cover_date: _sT('print_cover_date', 'Data'),
-            print_cover_count: _sT('print_cover_count', 'Schede'),
-            print_section_transcription: _sT('print_section_transcription', 'Trascrizione'),
-            print_section_attachments: _sT('print_section_attachments', 'Allegati'),
-            print_field_signature: _sT('th_signature', 'Segnatura'),
-            print_no_records: _sT('print_no_records', 'Nessuna scheda da stampare.'),
-            print_untitled: _sT('print_untitled', 'Senza segnatura'),
-            value_yes: _sT('value_yes', 'Sì'),
-            value_no: _sT('value_no', 'No')
+            print_doc_title: window.t('print_doc_title', 'Schedatura'),
+            print_cover_fund: window.t('print_cover_fund', 'Fondo'),
+            print_cover_author: window.t('print_cover_author', 'Schedatura a cura di'),
+            print_cover_date: window.t('print_cover_date', 'Data'),
+            print_cover_count: window.t('print_cover_count', 'Schede'),
+            print_section_transcription: window.t('print_section_transcription', 'Trascrizione'),
+            print_section_attachments: window.t('print_section_attachments', 'Allegati'),
+            print_field_signature: window.t('th_signature', 'Segnatura'),
+            print_no_records: window.t('print_no_records', 'Nessuna scheda da stampare.'),
+            print_untitled: window.t('print_untitled', 'Senza segnatura'),
+            value_yes: window.t('value_yes', 'Sì'),
+            value_no: window.t('value_no', 'No')
         }
     };
 }
@@ -286,17 +282,17 @@ function _sOpzioniIpc() {
 async function _sEsegui(modo) {
     const ids = _sIdsAmbito(window.__printAmbito);
     if (!ids.length) {
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(_sT('print_empty', 'Non c\'è nessuna scheda da stampare.'), 'warning');
+        mostraMessaggio(window.t('print_empty', 'Non c\'è nessuna scheda da stampare.'), 'warning');
         return;
     }
     const bottoni = ['print-pdf', 'print-now'].map(id => document.getElementById(id) as HTMLButtonElement).filter(Boolean);
     bottoni.forEach(b => { b.disabled = true; });
-    if (typeof mostraMessaggio === 'function') mostraMessaggio(_sT('print_working', 'Preparazione del documento…'), 'info');
+    mostraMessaggio(window.t('print_working', 'Preparazione del documento…'), 'info');
     try {
         if (window.trascrizioneNonSalvata && !(await window.salvaTestoTrascrizioneOra())) {
             throw new Error(window.t('unsaved_trasc_title', 'La trascrizione non è stata salvata'));
         }
-        if (typeof window.flushSalvataggio === 'function') await window.flushSalvataggio();
+        await window.flushSalvataggio();
         const opzioni = _sOpzioniIpc();
         const res = modo === 'stampa'
             ? await window.apiBrowser.printDirect(ids, opzioni)
@@ -304,18 +300,16 @@ async function _sEsegui(modo) {
         if (res && res.success) {
             _sSalvaImpostazioni();
             window.chiudiStampa();
-            if (typeof mostraMessaggio === 'function') {
-                mostraMessaggio(modo === 'stampa'
-                    ? _sT('print_sent', 'Documento inviato alla stampante.')
-                    : _sT('print_saved', 'PDF salvato.'), 'success');
-            }
+            mostraMessaggio(modo === 'stampa'
+                ? window.t('print_sent', 'Documento inviato alla stampante.')
+                : window.t('print_saved', 'PDF salvato.'), 'success');
         } else if (res && !res.canceled) {
-            if (typeof mostraMessaggio === 'function') mostraMessaggio(_sT('print_failed', 'Stampa non riuscita: ') + (res.error || ''), 'error');
+            mostraMessaggio(window.t('print_failed', 'Stampa non riuscita: ') + (res.error || ''), 'error');
         }
         return res;
     } catch (errore) {
         console.error('[Stampa] Esecuzione fallita:', errore);
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(_sT('print_failed', 'Stampa non riuscita: ') + errore.message, 'error');
+        mostraMessaggio(window.t('print_failed', 'Stampa non riuscita: ') + errore.message, 'error');
         return { success: false, error: errore.message };
     } finally {
         bottoni.forEach(b => { b.disabled = false; });
@@ -374,7 +368,7 @@ document.addEventListener('keydown', (e) => {
     </div>
         `;
         document.body.insertAdjacentHTML('beforeend', html);
-        if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
-        if (window.lucide) lucide.createIcons({ nodes: [document.getElementById('print-modal')] });
+        window.applicaTraduzioniHtml();
+        lucide.createIcons({ nodes: [document.getElementById('print-modal')] });
     });
 })();

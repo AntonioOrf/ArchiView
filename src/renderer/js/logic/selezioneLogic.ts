@@ -44,13 +44,13 @@ window.selectItem = function(id, event) {
         }
     }
 
-    if (typeof renderSidebar === 'function') renderSidebar();
-    if (typeof renderMain === 'function') renderMain();
+    renderSidebar();
+    renderMain();
     window.aggiornaStatoSelezione();
 };
 
 window.aggiornaStatoSelezione = function() {
-    if (typeof window.aggiornaBarraStato === 'function') window.aggiornaBarraStato();
+    window.aggiornaBarraStato();
     const ind = document.getElementById('selection-indicator');
     if (!ind) return;
     const n = (window.selectedRecords && window.selectedRecords.length) || 0;
@@ -68,23 +68,22 @@ window.azzeraSelezione = function() {
     window.selectedRecords = [];
     window.lastSelectedId = null;
     window.aggiornaStatoSelezione();
-    if (typeof renderMain === 'function') renderMain();
-    if (typeof renderSidebar === 'function') renderSidebar();
+    renderMain();
+    renderSidebar();
 };
 
 window.esportaSelezionati = async function() {
     if (window.selectedRecords.length === 0) return;
-    if (!window.apiBrowser || !window.apiBrowser.exportZip) return;
-    if (typeof window.flushSalvataggio === 'function') await window.flushSalvataggio();
+    await window.flushSalvataggio();
     const res = await window.apiBrowser.exportZip(window.selectedRecords);
     if (res.success) {
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_esportazione_di_var_recor", '{var0} schede esportate.').replace("{var0}", String(res.count)), "success");
+        mostraMessaggio(window.t("msg_esportazione_di_var_recor", '{var0} schede esportate.').replace("{var0}", String(res.count)), "success");
         window.selectedRecords = [];
         window.aggiornaStatoSelezione();
-        if (typeof renderMain === 'function') renderMain();
-        if (typeof renderSidebar === 'function') renderSidebar();
+        renderMain();
+        renderSidebar();
     } else if (!res.canceled) {
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_errore_in_esportazione", "Errore in esportazione: ") + res.error, "error");
+        mostraMessaggio(window.t("msg_errore_in_esportazione", "Errore in esportazione: ") + res.error, "error");
     }
 };
 
@@ -96,9 +95,7 @@ window.eliminaSelezionati = async function() {
         const recordDaEliminare = appData.manoscritti.filter(m => window.selectedRecords.includes(m.id));
         const recordSalvati = JSON.parse(JSON.stringify(recordDaEliminare));
 
-        if (typeof window.cestinaRecord === 'function') {
-            await window.cestinaRecord(recordSalvati, window.origineCestino(count));
-        }
+        await window.cestinaRecord(recordSalvati, window.origineCestino(count));
 
         const idsEliminati = recordSalvati.map(r => String(r.id));
         let rimandi = await window.Store.eliminaSchede(idsEliminati);
@@ -115,26 +112,20 @@ window.eliminaSelezionati = async function() {
         const rifaiFn = async () => {
             const vivi = appData.manoscritti.filter(m => idsEliminati.includes(String(m.id)));
             if (vivi.length === 0) return;
-            if (typeof window.cestinaRecord === 'function') {
-                await window.cestinaRecord(vivi, window.origineCestino(vivi.length));
-            }
+            await window.cestinaRecord(vivi, window.origineCestino(vivi.length));
             rimandi = await window.Store.eliminaSchede(idsEliminati);
         };
 
         if (window.gestoreAnnullamento) {
             window.gestoreAnnullamento.registraAzione(window.t('undo_delete_records', "Eliminazione di {var0} schede").replace('{var0}', String(count)), ripristinaFn, rifaiFn);
-            if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_var_record_eliminati", "{var0} record eliminati.").replace("{var0}", String(count)), "success", () => window.gestoreAnnullamento.annullaUltimaAzione());
+            mostraMessaggio(window.t("msg_var_record_eliminati", "{var0} record eliminati.").replace("{var0}", String(count)), "success", () => window.gestoreAnnullamento.annullaUltimaAzione());
         }
     };
 
-    if (typeof window.mostraBottomConfirm === 'function') {
-        const msg = count > 1 
-            ? window.t("confirm_delete_multiple", "Sei sicuro di voler eliminare {var0} record selezionati? L\'operazione è irreversibile.").replace("{var0}", String(count))
-            : window.t("confirm_delete_single", "Sei sicuro di voler eliminare questo record? L\'operazione è irreversibile.");
-        window.mostraBottomConfirm(msg, procediEliminazione);
-    } else {
-        await procediEliminazione();
-    }
+    const msg = count > 1 
+        ? window.t("confirm_delete_multiple", "Sei sicuro di voler eliminare {var0} record selezionati? L\'operazione è irreversibile.").replace("{var0}", String(count))
+        : window.t("confirm_delete_single", "Sei sicuro di voler eliminare questo record? L\'operazione è irreversibile.");
+    window.mostraBottomConfirm(msg, procediEliminazione);
 };
 
 window.copiaSelezionati = function() {
@@ -142,12 +133,12 @@ window.copiaSelezionati = function() {
     window.copiedRecordIds = [...window.selectedRecords];
     window.cutRecordIds = [];
     const count = window.copiedRecordIds.length;
-    if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_var_record_copiati_negli_", "{var0} record copiati negli appunti di ArchiView. Tasto destro per incollarli in un altro archivio.").replace("{var0}", String(count)), "info");
+    mostraMessaggio(window.t("msg_var_record_copiati_negli_", "{var0} record copiati negli appunti di ArchiView. Tasto destro per incollarli in un altro archivio.").replace("{var0}", String(count)), "info");
     window.selectedRecords = [];
     window.aggiornaStatoSelezione();
     setTimeout(() => {
-        if (typeof renderMain === 'function') renderMain();
-        if (typeof renderSidebar === 'function') renderSidebar();
+        renderMain();
+        renderSidebar();
     }, 50);
 };
 
@@ -156,12 +147,12 @@ window.tagliaSelezionati = function() {
     window.cutRecordIds = [...window.selectedRecords];
     window.copiedRecordIds = [];
     const count = window.cutRecordIds.length;
-    if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_var_record_tagliati_tasto", "{var0} record tagliati. Tasto destro per spostarli in un altro archivio.").replace("{var0}", String(count)), "info");
+    mostraMessaggio(window.t("msg_var_record_tagliati_tasto", "{var0} record tagliati. Tasto destro per spostarli in un altro archivio.").replace("{var0}", String(count)), "info");
     window.selectedRecords = [];
     window.aggiornaStatoSelezione();
     setTimeout(() => {
-        if (typeof renderMain === 'function') renderMain();
-        if (typeof renderSidebar === 'function') renderSidebar();
+        renderMain();
+        renderSidebar();
     }, 50);
 };
 
@@ -170,7 +161,7 @@ window.copiaCartella = function(folderPath) {
     window.cutFolderPath = null;
     window.cutRecordIds = [];
     window.copiedRecordIds = [];
-    if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_cartella_copiata_tasto_de", "Cartella copiata. Tasto destro su un'altra cartella per incollarla."), "info");
+    mostraMessaggio(window.t("msg_cartella_copiata_tasto_de", "Cartella copiata. Tasto destro su un'altra cartella per incollarla."), "info");
 };
 
 window.tagliaCartella = function(folderPath) {
@@ -179,17 +170,15 @@ window.tagliaCartella = function(folderPath) {
     window.copiedFolderPath = null;
     window.cutRecordIds = [];
     window.copiedRecordIds = [];
-    if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_cartella_tagliata_tasto_d", "Cartella tagliata. Tasto destro per spostarla."), "info");
+    mostraMessaggio(window.t("msg_cartella_tagliata_tasto_d", "Cartella tagliata. Tasto destro per spostarla."), "info");
 };
 window.incollaRecord = async function(targetFolderOverride) {
     const targetFolder = targetFolderOverride ?? window.cartellaAttuale ?? '';
 
     if (window.cutFolderPath) {
-        if (typeof spostaCartella === 'function') {
-            await spostaCartella(window.cutFolderPath, targetFolder === '' ? 'ROOT' : targetFolder);
-            window.cutFolderPath = null;
-            if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_archivio_spostato_con_suc", 'Archivio spostato.'), "success");
-        }
+        await spostaCartella(window.cutFolderPath, targetFolder === '' ? 'ROOT' : targetFolder);
+        window.cutFolderPath = null;
+        mostraMessaggio(window.t("msg_archivio_spostato_con_suc", 'Archivio spostato.'), "success");
         return;
     }
 
@@ -198,13 +187,11 @@ window.incollaRecord = async function(targetFolderOverride) {
         const manoscrittiDaCopiare = appData.manoscritti.filter(m => m.cartella === window.copiedFolderPath || (m.cartella && m.cartella.startsWith(prefix)));
         
         if (manoscrittiDaCopiare.length === 0) {
-            if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_l_archivio_copiato_vuoto", "La cartella copiata è vuota."), "warning");
+            mostraMessaggio(window.t("msg_l_archivio_copiato_vuoto", "La cartella copiata è vuota."), "warning");
             window.copiedFolderPath = null;
             return;
         }
 
-        const idsToCopy = manoscrittiDaCopiare.map(m => m.id);
-        
         const nomeArchivioCopiato = window.copiedFolderPath.split('/').pop();
         const baseTarget = (targetFolder === 'ROOT' || targetFolder === '') ? nomeArchivioCopiato : `${targetFolder}/${nomeArchivioCopiato}`;
 
@@ -214,12 +201,12 @@ window.incollaRecord = async function(targetFolderOverride) {
         if (tombe) appData.deletedCartelle = tombe.filter(c => !stiliCopiati.includes(c));
         try {
             const n = await duplicaSchede(manoscrittiDaCopiare, m => baseTarget + (m.cartella.startsWith(radice + '/') ? m.cartella.slice(radice.length) : ''));
-            if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_archivio_duplicato_con_su", 'Archivio duplicato ({var0} schede).').replace("{var0}", String(n)), "success");
+            mostraMessaggio(window.t("msg_archivio_duplicato_con_su", 'Archivio duplicato ({var0} schede).').replace("{var0}", String(n)), "success");
             window.copiedFolderPath = null;
         } catch (e) {
             for (const c of stiliCopiati) window.Model.impostaStileCartella(appData, c, '');
             if (tombe) appData.deletedCartelle = tombe;
-            if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_errore_in_duplicazione_ar", "Errore in duplicazione archivio: ") + (e && e.message ? e.message : String(e)), "error");
+            mostraMessaggio(window.t("msg_errore_in_duplicazione_ar", "Errore in duplicazione archivio: ") + (e && e.message ? e.message : String(e)), "error");
         }
         return;
     }
@@ -252,7 +239,7 @@ window.incollaRecord = async function(targetFolderOverride) {
                 );
             }
             await window.Store.commit();
-            if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_var_record_spostati_con_s", '{var0} schede spostate.').replace("{var0}", String(movedCount)), "success");
+            mostraMessaggio(window.t("msg_var_record_spostati_con_s", '{var0} schede spostate.').replace("{var0}", String(movedCount)), "success");
             window.cutRecordIds = [];
         }
         return;
@@ -264,9 +251,9 @@ window.incollaRecord = async function(targetFolderOverride) {
     if (originali.length === 0) return;
     try {
         const n = await duplicaSchede(originali, () => targetFolder);
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_var_record_duplicati_con_", '{var0} schede duplicate.').replace("{var0}", String(n)), "success");
+        mostraMessaggio(window.t("msg_var_record_duplicati_con_", '{var0} schede duplicate.').replace("{var0}", String(n)), "success");
     } catch (e) {
-        if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t("msg_errore_in_incolla", "Errore in incolla: ") + (e && e.message ? e.message : String(e)), "error");
+        mostraMessaggio(window.t("msg_errore_in_incolla", "Errore in incolla: ") + (e && e.message ? e.message : String(e)), "error");
     }
 };
 

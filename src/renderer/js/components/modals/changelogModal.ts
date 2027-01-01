@@ -25,7 +25,7 @@
             document.body.insertAdjacentHTML('beforeend', html);
             const contenuto = document.getElementById('changelog-content');
             if (contenuto) contenuto.innerHTML = window.sanitizeHTML(dati.html || '');
-            if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
+            window.applicaTraduzioniHtml();
         }
     });
 
@@ -34,9 +34,7 @@
         const modal = document.getElementById('changelog-modal');
         if (modal) {
             modal.classList.remove('hidden-tab');
-            if (window.lucide) {
-                lucide.createIcons({ nodes: [modal] });
-            }
+            lucide.createIcons({ nodes: [modal] });
         }
     };
 

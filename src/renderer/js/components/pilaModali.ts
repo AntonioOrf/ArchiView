@@ -11,7 +11,6 @@ const modalClosers = {
     'new-type-modal': 'chiudiNewTypeModal',
     'campo-proprio-modal': 'chiudiCampoProprioModal',
     'manage-types-modal': 'chiudiManageTypesModal',
-    'delete-modal': 'chiudiDeleteModal',
     'import-zip-modal': 'chiudiImportZip',
     'unsaved-modal': 'chiudiUnsavedModal',
     'cloud-modal': 'chiudiCloudModal',
@@ -43,7 +42,7 @@ function chiudiModaleTop(top) {
 
     if (top.id === 'welcome-modal') {
         const closeBtn = document.getElementById('welcome-close-btn');
-        if (closeBtn && !closeBtn.classList.contains('hidden') && window.chiudiWelcomeModal) {
+        if (closeBtn && !closeBtn.classList.contains('hidden')) {
             window.chiudiWelcomeModal();
             return true;
         }
@@ -53,7 +52,7 @@ function chiudiModaleTop(top) {
     if (top.id === 'bottom-confirm-banner') {
         const btnCancel = top.querySelector('.btn-ghost');
         if (btnCancel) btnCancel.click();
-        else if (window.chiudiBottomConfirm) window.chiudiBottomConfirm();
+        else window.chiudiBottomConfirm();
     } else {
         const fnName = modalClosers[top.id];
         const btnAnnulla = top.querySelector('[data-modal-cancel]');

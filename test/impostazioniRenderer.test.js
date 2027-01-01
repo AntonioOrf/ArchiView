@@ -16,7 +16,7 @@ assert.deepStrictEqual(ostile, {});
 const prefs = {
   lang: 'en', theme: 'dark', username: 'Maria', appState: { vista: 'tabella' },
   lastSyncTime: 1730000000000, lastSeenVersion: '3.2.2',
-  syncAttachments: true, tutorialCompleted: true, promptCloudAuth: false,
+  syncAttachments: true, tutorialCompleted: true,
   autofetchEnabled: true, autofetchInterval: 5, autoStartCreaHub: true,
   autoStartTrasformaCondiviso: false, autoStartTrasformaPersonale: false,
   hubJustCreated: false, hubJustMigrated: false, snapshotAutomatici: true,

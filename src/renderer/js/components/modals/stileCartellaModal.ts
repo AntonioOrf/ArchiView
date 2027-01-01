@@ -113,6 +113,6 @@
         elemento('stile-cartella-chiudi').addEventListener('click', () => window.chiudiStileCartella());
         elemento('stile-cartella-annulla').addEventListener('click', () => window.chiudiStileCartella());
         elemento('stile-cartella-applica').addEventListener('click', conferma);
-        if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
+        window.applicaTraduzioniHtml();
     });
 })();

@@ -16,11 +16,9 @@ window.avviaTutorial = async function () {
     }
 
     let isTutorialWorkspace = false;
-    if (window.apiBrowser && window.apiBrowser.getWorkspacePath) {
-        const wp = await window.apiBrowser.getWorkspacePath();
-        if (wp && wp.endsWith('Tutorial_Archive')) {
-            isTutorialWorkspace = true;
-        }
+    const wp = await window.apiBrowser.getWorkspacePath();
+    if (wp && wp.endsWith('Tutorial_Archive')) {
+        isTutorialWorkspace = true;
     }
     const isCloud = !!(window.statoCloud && window.statoCloud.vaultCloud);
 
@@ -30,49 +28,26 @@ window.avviaTutorial = async function () {
             (appData.manoscritti.length === 1 && appData.manoscritti[0].id === 'test-doc-tutorial');
 
         if (isEmptyOrFake) {
-            if (window.mostraBottomConfirm && window.apiBrowser && window.apiBrowser.loadTutorialWorkspace) {
-                window.mostraBottomConfirm(
-                    window.t('tutorial_offri_archivio', "L'archivio è vuoto. Vuoi caricare l'Archivio Tutorial preimpostato (con file PDF e schede d'esempio) per seguire al meglio la guida?"),
-                    async () => {
-                        if (!(await window.preparaCambioArchivio())) return;
-                        localStorage.setItem('startTutorialOnBoot', 'true');
-                        try {
-                            const res = await window.apiBrowser.loadTutorialWorkspace();
-                            if (!res.success) {
-                                console.error("Errore caricamento Tutorial:", res.error);
-                                localStorage.removeItem('startTutorialOnBoot');
-                                if (window.mostraMessaggio) window.mostraMessaggio(window.t('tutorial_err_caricamento', "Errore nel caricamento del Tutorial: ") + res.error, 'error');
-                            }
-                        } catch (e) {
-                            console.error("Eccezione caricamento Tutorial:", e);
+            window.mostraBottomConfirm(
+                window.t('tutorial_offri_archivio', "L'archivio è vuoto. Vuoi caricare l'Archivio Tutorial preimpostato (con file PDF e schede d'esempio) per seguire al meglio la guida?"),
+                async () => {
+                    if (!(await window.preparaCambioArchivio())) return;
+                    localStorage.setItem('startTutorialOnBoot', 'true');
+                    try {
+                        const res = await window.apiBrowser.loadTutorialWorkspace();
+                        if (!res.success) {
+                            console.error("Errore caricamento Tutorial:", res.error);
                             localStorage.removeItem('startTutorialOnBoot');
-                            if (window.mostraMessaggio) window.mostraMessaggio(window.t('tutorial_err_imprevisto', "Errore imprevisto nel caricamento del Tutorial."), 'error');
+                            window.mostraMessaggio(window.t('tutorial_err_caricamento', "Errore nel caricamento del Tutorial: ") + res.error, 'error');
                         }
+                    } catch (e) {
+                        console.error("Eccezione caricamento Tutorial:", e);
+                        localStorage.removeItem('startTutorialOnBoot');
+                        window.mostraMessaggio(window.t('tutorial_err_imprevisto', "Errore imprevisto nel caricamento del Tutorial."), 'error');
                     }
-                );
-                return;
-            } else {
-                if (!appData.cartelle) appData.cartelle = [];
-                if (!appData.cartelle.includes('Tutorial')) {
-                    appData.cartelle.push('Tutorial');
                 }
-                appData.manoscritti.push({
-                    id: 'test-doc-tutorial',
-                    cartella: 'Tutorial',
-                    tipoDocumento: 'manoscritto',
-                    titolo: 'Esempio di Scheda',
-                    segnatura: 'Documento di Esempio',
-                    tags: 'tutorial, esempio',
-                    note: 'Questo è un documento generato automaticamente per farti esplorare le funzionalità di ArchiView.',
-                    allegati: [],
-                    trascrizione: '<p>Benvenuto nell\'editor di trascrizione! Qui puoi annotare i tuoi documenti in modo strutturato.</p>'
-                });
-                try {
-                    await window.Store.commit();
-                } catch (e) {
-                    console.error("Errore salvataggio dati tutorial:", e);
-                }
-            }
+            );
+            return;
         }
     }
 
@@ -90,8 +65,8 @@ window.avviaTutorial = async function () {
     }
 
     function ridisegna() {
-        if (window.renderSidebar) window.renderSidebar();
-        if (window.renderMain) window.renderMain();
+        window.renderSidebar();
+        window.renderMain();
     }
 
     function seleziona(record) {
@@ -200,7 +175,7 @@ window.avviaTutorial = async function () {
             },
             onHighlighted: () => attachModalButtons('#new-type-modal button', ['chiudiNewTypeModal', 'confermaCreaTipo']),
             onPrevClick: () => {
-                if (window.chiudiNewTypeModal) window.chiudiNewTypeModal();
+                window.chiudiNewTypeModal();
                 setTimeout(() => window.dInstance?.movePrevious(), 150);
             }
         },
@@ -337,7 +312,7 @@ window.avviaTutorial = async function () {
                 stepAC = new AbortController();
                 const modale = document.getElementById('share-modal');
                 if (!modale) return;
-                if (modale.classList.contains('hidden-tab') && window.apriShareModal) window.apriShareModal();
+                if (modale.classList.contains('hidden-tab')) window.apriShareModal();
                 const oss = new MutationObserver(() => {
                     if (!modale.classList.contains('hidden-tab')) return;
                     oss.disconnect();
@@ -347,7 +322,7 @@ window.avviaTutorial = async function () {
                 stepAC.signal.addEventListener('abort', () => oss.disconnect());
             },
             onPrevClick: () => {
-                if (window.chiudiShareModal) window.chiudiShareModal();
+                window.chiudiShareModal();
                 setTimeout(() => window.dInstance?.movePrevious(), 150);
             }
         });
@@ -383,14 +358,14 @@ window.avviaTutorial = async function () {
             showButtons: ['close']
         },
         onHighlightStarted: () => {
-            if (window.chiudiCloudModal) window.chiudiCloudModal();
+            window.chiudiCloudModal();
         },
         onHighlighted: (el) => {
             stepAC?.abort();
             stepAC = new AbortController();
             if (el) el.addEventListener('click', () => {
                 const vList = document.getElementById('view-list');
-                if (vList && vList.classList.contains('hidden-tab') && window.switchTab) {
+                if (vList && vList.classList.contains('hidden-tab')) {
                     window.switchTab('list');
                 }
                 setTimeout(() => window.dInstance?.moveNext(), 150);
@@ -473,7 +448,7 @@ window.avviaTutorial = async function () {
         },
         onPrevClick: () => {
             const vList = document.getElementById('view-list');
-            if (vList && vList.classList.contains('hidden-tab') && window.switchTab) {
+            if (vList && vList.classList.contains('hidden-tab')) {
                 window.switchTab('list');
             }
             setTimeout(() => window.dInstance?.movePrevious(), 150);
@@ -491,7 +466,7 @@ window.avviaTutorial = async function () {
         },
         onHighlighted: (el) => attachOnce(el, 200),
         onPrevClick: () => {
-            if (window.switchTab) window.switchTab('add');
+            window.switchTab('add');
             setTimeout(() => window.dInstance?.movePrevious(), 150);
         }
     });
@@ -506,7 +481,7 @@ window.avviaTutorial = async function () {
         },
         onPrevClick: () => {
             const vList = document.getElementById('view-list');
-            if (vList && vList.classList.contains('hidden-tab') && window.switchTab) {
+            if (vList && vList.classList.contains('hidden-tab')) {
                 window.switchTab('list');
             }
             setTimeout(() => window.dInstance?.movePrevious(), 150);
@@ -543,12 +518,8 @@ window.avviaTutorial = async function () {
         },
         onHighlightStarted: () => {
             return new Promise<void>((resolve) => {
-                if (window.switchTab) {
-                    window.switchTab('list');
-                    setTimeout(resolve, 100);
-                } else {
-                    resolve();
-                }
+                window.switchTab('list');
+                setTimeout(resolve, 100);
             });
         }
     });
@@ -584,14 +555,12 @@ window.avviaTutorial = async function () {
 
     window.dInstance.drive();
 
-    if (window.apiSettings) {
-        try {
-            const settings = await window.apiSettings.get();
-            if (!settings.tutorialCompleted) {
-                await window.apiSettings.patch({ tutorialCompleted: true });
-            }
-        } catch (e) {
-            console.error("Errore persistenza tutorialCompleted:", e);
+    try {
+        const settings = await window.apiSettings.get();
+        if (!settings.tutorialCompleted) {
+            await window.apiSettings.patch({ tutorialCompleted: true });
         }
+    } catch (e) {
+        console.error("Errore persistenza tutorialCompleted:", e);
     }
 };

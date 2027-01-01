@@ -194,7 +194,7 @@
             } catch (err) {
                 if (gen !== generazioneElab) return;
                 console.error('[Visualizzatore] Elaborazione non riuscita:', err);
-                if (typeof mostraMessaggio === 'function') mostraMessaggio(window.t('enhance_failed', 'Elaborazione dell\'immagine non riuscita.'), 'error');
+                mostraMessaggio(window.t('enhance_failed', 'Elaborazione dell\'immagine non riuscita.'), 'error');
                 stato.elaborazione = '';
                 const sel = q('elaborazione');
                 if (sel) sel.value = '';
@@ -403,7 +403,7 @@
                 li.append(sel, nota, elimina);
                 return li;
             }));
-            if (window.lucide) lucide.createIcons({ nodes: [elencoRegioni] });
+            lucide.createIcons({ nodes: [elencoRegioni] });
         }
 
         function scegliRegione(id, fuoco = false) {
@@ -723,8 +723,8 @@
             new ResizeObserver(() => applica()).observe(viewport);
         }
 
-        if (window.applicaTraduzioniHtml) window.applicaTraduzioniHtml();
-        if (window.lucide) lucide.createIcons({ nodes: [viewport] });
+        window.applicaTraduzioniHtml();
+        lucide.createIcons({ nodes: [viewport] });
         applica();
 
         const controller = { stato, reimposta, adatta, ruota, zoomVerso, applica, impostaRegioni, scegliRegione };
